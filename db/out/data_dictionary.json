@@ -1,0 +1,4286 @@
+[
+ {
+  "table": "schema_migration",
+  "module": "V000",
+  "module_name": "migrations",
+  "comment": "Журнал применённых версий миграций схемы",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор записи",
+    "secret": false
+   },
+   {
+    "name": "version",
+    "type": "VARCHAR(14)",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "Версия миграции (V001 ...)",
+    "secret": false
+   },
+   {
+    "name": "name",
+    "type": "VARCHAR(100)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Название миграции",
+    "secret": false
+   },
+   {
+    "name": "checksum",
+    "type": "CHAR(64)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "SHA-256 файла up-скрипта (контроль изменений)",
+    "secret": false
+   },
+   {
+    "name": "applied_by",
+    "type": "VARCHAR(60)",
+    "null": false,
+    "key": "",
+    "default": "current_user",
+    "comment": "Роль БД, применившая миграцию",
+    "secret": false
+   },
+   {
+    "name": "applied_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время применения",
+    "secret": false
+   },
+   {
+    "name": "execution_ms",
+    "type": "INTEGER",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Длительность применения, мс",
+    "secret": false
+   }
+  ],
+  "fks": [],
+  "checks": [],
+  "indexes": [
+   {
+    "name": "uniq_schema_migration_version",
+    "unique": true,
+    "rest": "(version)"
+   }
+  ]
+ },
+ {
+  "table": "user_role",
+  "module": "V001",
+  "module_name": "reference_users",
+  "comment": "Роли пользователей (RBAC) и их разрешения",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор роли",
+    "secret": false
+   },
+   {
+    "name": "code",
+    "type": "VARCHAR(30)",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "Уникальный код роли: guest, user, organizer, moderator, admin",
+    "secret": false
+   },
+   {
+    "name": "name",
+    "type": "VARCHAR(60)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Название роли для интерфейса",
+    "secret": false
+   },
+   {
+    "name": "description",
+    "type": "VARCHAR(200)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Описание полномочий роли",
+    "secret": false
+   },
+   {
+    "name": "permissions",
+    "type": "JSONB",
+    "null": false,
+    "key": "",
+    "default": "'{}'::jsonb",
+    "comment": "Разрешения роли: {сущность: [действия]}, например {\"event\": [\"read\",\"create\"]}",
+    "secret": false
+   },
+   {
+    "name": "is_assignable",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "TRUE",
+    "comment": "Можно ли назначить роль учётной записи (FALSE для guest — режим без входа)",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время создания записи",
+    "secret": false
+   }
+  ],
+  "fks": [],
+  "checks": [
+   {
+    "name": "chk_user_role_code_format",
+    "sql": "CHECK (code ~ '^[a-z_]{2,30}$')"
+   },
+   {
+    "name": "chk_user_role_permissions_object",
+    "sql": "CHECK (jsonb_typeof(permissions) = 'object')"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_user_role_code",
+    "unique": true,
+    "rest": "(code)"
+   }
+  ]
+ },
+ {
+  "table": "city",
+  "module": "V001",
+  "module_name": "reference_users",
+  "comment": "Справочник городов (привязка пользователей и площадок, прогноз погоды)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор города",
+    "secret": false
+   },
+   {
+    "name": "name",
+    "type": "VARCHAR(100)",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "Название города",
+    "secret": false
+   },
+   {
+    "name": "slug",
+    "type": "VARCHAR(30)",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "Код города в KudaGo (msk, spb, kzn ...), используется при синхронизации",
+    "secret": false
+   },
+   {
+    "name": "country_code",
+    "type": "CHAR(2)",
+    "null": false,
+    "key": "",
+    "default": "'RU'",
+    "comment": "Код страны по ISO 3166-1 alpha-2",
+    "secret": false
+   },
+   {
+    "name": "timezone",
+    "type": "VARCHAR(40)",
+    "null": false,
+    "key": "",
+    "default": "'Europe/Moscow'",
+    "comment": "Часовой пояс IANA, например Europe/Moscow",
+    "secret": false
+   },
+   {
+    "name": "latitude",
+    "type": "NUMERIC(9,6)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Широта центра города, градусы",
+    "secret": false
+   },
+   {
+    "name": "longitude",
+    "type": "NUMERIC(9,6)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Долгота центра города, градусы",
+    "secret": false
+   },
+   {
+    "name": "is_active",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "TRUE",
+    "comment": "Показывать город в фильтрах",
+    "secret": false
+   }
+  ],
+  "fks": [],
+  "checks": [
+   {
+    "name": "chk_city_latitude_range",
+    "sql": "CHECK (latitude BETWEEN -90 AND 90)"
+   },
+   {
+    "name": "chk_city_longitude_range",
+    "sql": "CHECK (longitude BETWEEN -180 AND 180)"
+   },
+   {
+    "name": "chk_city_coordinates_pair",
+    "sql": "CHECK ((latitude IS NULL) = (longitude IS NULL))"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_city_slug",
+    "unique": true,
+    "rest": "(slug)"
+   },
+   {
+    "name": "uniq_city_name",
+    "unique": true,
+    "rest": "(name)"
+   }
+  ]
+ },
+ {
+  "table": "category",
+  "module": "V001",
+  "module_name": "reference_users",
+  "comment": "Справочник категорий мероприятий",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор категории",
+    "secret": false
+   },
+   {
+    "name": "name",
+    "type": "VARCHAR(80)",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "Название категории",
+    "secret": false
+   },
+   {
+    "name": "slug",
+    "type": "VARCHAR(50)",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "Служебный код категории (латиница)",
+    "secret": false
+   },
+   {
+    "name": "external_slug",
+    "type": "VARCHAR(50)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Код категории во внешнем API (KudaGo) для сопоставления при импорте",
+    "secret": false
+   },
+   {
+    "name": "description",
+    "type": "TEXT",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Описание категории",
+    "secret": false
+   },
+   {
+    "name": "sort_order",
+    "type": "SMALLINT",
+    "null": false,
+    "key": "",
+    "default": "100",
+    "comment": "Порядок вывода в фильтрах и на главной",
+    "secret": false
+   }
+  ],
+  "fks": [],
+  "checks": [],
+  "indexes": [
+   {
+    "name": "uniq_category_name",
+    "unique": true,
+    "rest": "(name)"
+   },
+   {
+    "name": "uniq_category_slug",
+    "unique": true,
+    "rest": "(slug)"
+   }
+  ]
+ },
+ {
+  "table": "interest",
+  "module": "V001",
+  "module_name": "reference_users",
+  "comment": "Справочник интересов (тематические теги внутри категорий) — сущность «Интерес»",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор интереса",
+    "secret": false
+   },
+   {
+    "name": "category_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → category",
+    "default": "",
+    "comment": "Категория, к которой относится интерес",
+    "secret": false
+   },
+   {
+    "name": "name",
+    "type": "VARCHAR(80)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Название интереса, например «Джаз»",
+    "secret": false
+   },
+   {
+    "name": "slug",
+    "type": "VARCHAR(60)",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "Служебный код интереса (латиница)",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "category_id",
+    "ref": "category",
+    "on_delete": "RESTRICT"
+   }
+  ],
+  "checks": [],
+  "indexes": [
+   {
+    "name": "uniq_interest_slug",
+    "unique": true,
+    "rest": "(slug)"
+   },
+   {
+    "name": "uniq_interest_category_name",
+    "unique": true,
+    "rest": "(category_id, name)"
+   }
+  ]
+ },
+ {
+  "table": "api_source",
+  "module": "V001",
+  "module_name": "reference_users",
+  "comment": "Внешние API-источники и их настройки (адрес, ключ, таймауты, лимиты, TTL кеша)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор источника",
+    "secret": false
+   },
+   {
+    "name": "code",
+    "type": "VARCHAR(30)",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "Уникальный код источника: kudago, nominatim, open_meteo, ticketmaster",
+    "secret": false
+   },
+   {
+    "name": "name",
+    "type": "VARCHAR(100)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Отображаемое название источника",
+    "secret": false
+   },
+   {
+    "name": "base_url",
+    "type": "VARCHAR(255)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Базовый URL API",
+    "secret": false
+   },
+   {
+    "name": "auth_type",
+    "type": "VARCHAR(10)",
+    "null": false,
+    "key": "",
+    "default": "'none'",
+    "comment": "Тип авторизации: none, api_key, oauth2",
+    "secret": false
+   },
+   {
+    "name": "api_key_encrypted",
+    "type": "BYTEA",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "API-ключ, зашифрованный pgp_sym_encrypt; в открытом виде не хранится",
+    "secret": true
+   },
+   {
+    "name": "user_agent",
+    "type": "VARCHAR(200)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Значение заголовка User-Agent (обязательно для Nominatim)",
+    "secret": false
+   },
+   {
+    "name": "timeout_sec",
+    "type": "SMALLINT",
+    "null": false,
+    "key": "",
+    "default": "10",
+    "comment": "Таймаут запроса, секунд",
+    "secret": false
+   },
+   {
+    "name": "retry_count",
+    "type": "SMALLINT",
+    "null": false,
+    "key": "",
+    "default": "3",
+    "comment": "Число повторных попыток при ошибке",
+    "secret": false
+   },
+   {
+    "name": "retry_delay_ms",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "500",
+    "comment": "Базовая задержка между повторами, мс (растёт экспоненциально)",
+    "secret": false
+   },
+   {
+    "name": "rate_limit_per_sec",
+    "type": "NUMERIC(5,2)",
+    "null": false,
+    "key": "",
+    "default": "1",
+    "comment": "Допустимое число запросов в секунду",
+    "secret": false
+   },
+   {
+    "name": "cache_ttl_sec",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "3600",
+    "comment": "Время актуальности кеша ответов источника, секунд",
+    "secret": false
+   },
+   {
+    "name": "auto_sync_enabled",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "FALSE",
+    "comment": "Включена ли автоматическая синхронизация",
+    "secret": false
+   },
+   {
+    "name": "sync_interval_min",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "360",
+    "comment": "Период автосинхронизации, минут",
+    "secret": false
+   },
+   {
+    "name": "last_sync_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время последней синхронизации",
+    "secret": false
+   },
+   {
+    "name": "last_status",
+    "type": "VARCHAR(10)",
+    "null": false,
+    "key": "",
+    "default": "'never'",
+    "comment": "Результат последней синхронизации: never, ok, error",
+    "secret": false
+   },
+   {
+    "name": "docs_url",
+    "type": "VARCHAR(255)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Ссылка на документацию API",
+    "secret": false
+   },
+   {
+    "name": "is_enabled",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "TRUE",
+    "comment": "Источник включён",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время создания записи",
+    "secret": false
+   },
+   {
+    "name": "updated_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время последнего изменения записи",
+    "secret": false
+   }
+  ],
+  "fks": [],
+  "checks": [
+   {
+    "name": "chk_api_source_auth_type",
+    "sql": "CHECK (auth_type IN ('none', 'api_key', 'oauth2'))"
+   },
+   {
+    "name": "chk_api_source_key_required",
+    "sql": "CHECK (auth_type = 'none' OR api_key_encrypted IS NOT NULL)"
+   },
+   {
+    "name": "chk_api_source_timeout_range",
+    "sql": "CHECK (timeout_sec BETWEEN 1 AND 120)"
+   },
+   {
+    "name": "chk_api_source_retry_range",
+    "sql": "CHECK (retry_count BETWEEN 0 AND 10)"
+   },
+   {
+    "name": "chk_api_source_retry_delay",
+    "sql": "CHECK (retry_delay_ms >= 0)"
+   },
+   {
+    "name": "chk_api_source_rate_limit",
+    "sql": "CHECK (rate_limit_per_sec > 0)"
+   },
+   {
+    "name": "chk_api_source_cache_ttl",
+    "sql": "CHECK (cache_ttl_sec >= 0)"
+   },
+   {
+    "name": "chk_api_source_sync_interval",
+    "sql": "CHECK (sync_interval_min >= 1)"
+   },
+   {
+    "name": "chk_api_source_last_status",
+    "sql": "CHECK (last_status IN ('never', 'ok', 'error'))"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_api_source_code",
+    "unique": true,
+    "rest": "(code)"
+   }
+  ]
+ },
+ {
+  "table": "user_account",
+  "module": "V001",
+  "module_name": "reference_users",
+  "comment": "Учётные записи пользователей (физическое удаление запрещено — только deleted_at)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор пользователя",
+    "secret": false
+   },
+   {
+    "name": "role_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_role",
+    "default": "",
+    "comment": "Роль пользователя",
+    "secret": false
+   },
+   {
+    "name": "city_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → city",
+    "default": "",
+    "comment": "Город пользователя (для рекомендаций и фильтров)",
+    "secret": false
+   },
+   {
+    "name": "login",
+    "type": "VARCHAR(20)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Логин: 3–20 символов (латиница, цифры, _), уникален без учёта регистра",
+    "secret": false
+   },
+   {
+    "name": "email",
+    "type": "VARCHAR(100)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Адрес электронной почты, уникален без учёта регистра",
+    "secret": false
+   },
+   {
+    "name": "password_hash",
+    "type": "VARCHAR(255)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Хэш пароля Argon2id (argon2-cffi); пароль в открытом виде не хранится",
+    "secret": true
+   },
+   {
+    "name": "full_name",
+    "type": "VARCHAR(150)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Фамилия, имя (отчество) для билетов и профиля",
+    "secret": false
+   },
+   {
+    "name": "phone",
+    "type": "VARCHAR(20)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Телефон в формате +79991234567",
+    "secret": false
+   },
+   {
+    "name": "birth_date",
+    "type": "DATE",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Дата рождения; используется для проверки возрастного ограничения",
+    "secret": false
+   },
+   {
+    "name": "locale",
+    "type": "VARCHAR(5)",
+    "null": false,
+    "key": "",
+    "default": "'ru'",
+    "comment": "Язык интерфейса: ru или en",
+    "secret": false
+   },
+   {
+    "name": "notification_prefs",
+    "type": "JSONB",
+    "null": false,
+    "key": "",
+    "default": "'{\"new_event\": true, \"order\": true, \"review\": true, \"system\": true}'::jsonb",
+    "comment": "Настройки типов уведомлений {тип: true/false}",
+    "secret": false
+   },
+   {
+    "name": "two_factor_enabled",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "FALSE",
+    "comment": "Включена двухфакторная аутентификация (TOTP)",
+    "secret": false
+   },
+   {
+    "name": "two_factor_secret_enc",
+    "type": "BYTEA",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Секрет TOTP в зашифрованном виде",
+    "secret": true
+   },
+   {
+    "name": "is_active",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "TRUE",
+    "comment": "Учётная запись активна (FALSE — заблокирована администратором)",
+    "secret": false
+   },
+   {
+    "name": "must_change_password",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "FALSE",
+    "comment": "Требуется смена пароля при следующем входе (после сброса администратором)",
+    "secret": false
+   },
+   {
+    "name": "failed_login_count",
+    "type": "SMALLINT",
+    "null": false,
+    "key": "",
+    "default": "0",
+    "comment": "Число подряд неудачных попыток входа",
+    "secret": false
+   },
+   {
+    "name": "locked_until",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Вход заблокирован до этого времени (защита от перебора пароля)",
+    "secret": false
+   },
+   {
+    "name": "last_login_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время последнего успешного входа",
+    "secret": false
+   },
+   {
+    "name": "password_changed_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время последней смены пароля",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время создания записи",
+    "secret": false
+   },
+   {
+    "name": "updated_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время последнего изменения записи",
+    "secret": false
+   },
+   {
+    "name": "deleted_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Дата мягкого удаления учётной записи; NULL — запись активна",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "role_id",
+    "ref": "user_role",
+    "on_delete": "RESTRICT"
+   },
+   {
+    "column": "city_id",
+    "ref": "city",
+    "on_delete": "SET NULL"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_user_account_login_format",
+    "sql": "CHECK (login ~ '^[A-Za-z0-9_]{3,20}$')"
+   },
+   {
+    "name": "chk_user_account_email_format",
+    "sql": "CHECK (email ~* '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$')"
+   },
+   {
+    "name": "chk_user_account_password_hash_argon2",
+    "sql": "CHECK (password_hash LIKE '$argon2%')"
+   },
+   {
+    "name": "chk_user_account_phone_format",
+    "sql": "CHECK (phone IS NULL OR phone ~ '^\\+?[0-9]{10,15}$')"
+   },
+   {
+    "name": "chk_user_account_birth_date_min",
+    "sql": "CHECK (birth_date IS NULL OR birth_date >= DATE '1900-01-01')"
+   },
+   {
+    "name": "chk_user_account_locale",
+    "sql": "CHECK (locale IN ('ru', 'en'))"
+   },
+   {
+    "name": "chk_user_account_failed_login_count",
+    "sql": "CHECK (failed_login_count >= 0)"
+   },
+   {
+    "name": "chk_user_account_two_factor_secret",
+    "sql": "CHECK (NOT two_factor_enabled OR two_factor_secret_enc IS NOT NULL)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_user_account_login",
+    "unique": true,
+    "rest": "(lower(login))"
+   },
+   {
+    "name": "uniq_user_account_email",
+    "unique": true,
+    "rest": "(lower(email))"
+   },
+   {
+    "name": "idx_user_account_role_id",
+    "unique": false,
+    "rest": "(role_id)"
+   },
+   {
+    "name": "idx_user_account_city_id",
+    "unique": false,
+    "rest": "(city_id)"
+   },
+   {
+    "name": "idx_user_account_created_at",
+    "unique": false,
+    "rest": "(created_at)"
+   },
+   {
+    "name": "idx_user_account_deleted_at",
+    "unique": false,
+    "rest": "(deleted_at) WHERE deleted_at IS NOT NULL"
+   }
+  ]
+ },
+ {
+  "table": "user_session",
+  "module": "V001",
+  "module_name": "reference_users",
+  "comment": "Сессии пользователей (refresh-токены): учёт устройств и завершение сессий",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор сессии",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Владелец сессии",
+    "secret": false
+   },
+   {
+    "name": "refresh_token_hash",
+    "type": "CHAR(64)",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "SHA-256 refresh-токена в hex; сам токен не хранится",
+    "secret": true
+   },
+   {
+    "name": "device_info",
+    "type": "VARCHAR(200)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Описание устройства / клиента",
+    "secret": false
+   },
+   {
+    "name": "ip_address",
+    "type": "INET",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "IP-адрес при создании сессии",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время начала сессии",
+    "secret": false
+   },
+   {
+    "name": "last_seen_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время последней активности",
+    "secret": false
+   },
+   {
+    "name": "expires_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Время истечения refresh-токена",
+    "secret": false
+   },
+   {
+    "name": "revoked_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время принудительного завершения сессии; NULL — сессия действует",
+    "secret": false
+   },
+   {
+    "name": "revoked_reason",
+    "type": "VARCHAR(100)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Причина завершения: logout, admin, password_change",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "CASCADE"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_user_session_expires_after_created",
+    "sql": "CHECK (expires_at > created_at)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_user_session_refresh_token_hash",
+    "unique": true,
+    "rest": "(refresh_token_hash)"
+   },
+   {
+    "name": "idx_user_session_user_id",
+    "unique": false,
+    "rest": "(user_id)"
+   },
+   {
+    "name": "idx_user_session_expires_at",
+    "unique": false,
+    "rest": "(expires_at)"
+   }
+  ]
+ },
+ {
+  "table": "venue",
+  "module": "V002",
+  "module_name": "catalog",
+  "comment": "Площадки проведения мероприятий — сущность «Площадка»",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор площадки",
+    "secret": false
+   },
+   {
+    "name": "city_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → city",
+    "default": "",
+    "comment": "Город площадки",
+    "secret": false
+   },
+   {
+    "name": "api_source_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → api_source",
+    "default": "",
+    "comment": "Внешний источник, из которого импортирована площадка; NULL — создана вручную",
+    "secret": false
+   },
+   {
+    "name": "external_id",
+    "type": "VARCHAR(64)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Идентификатор площадки во внешнем API",
+    "secret": false
+   },
+   {
+    "name": "name",
+    "type": "VARCHAR(150)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Название площадки",
+    "secret": false
+   },
+   {
+    "name": "address",
+    "type": "VARCHAR(255)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Почтовый адрес",
+    "secret": false
+   },
+   {
+    "name": "latitude",
+    "type": "NUMERIC(9,6)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Широта, градусы (получена геокодированием Nominatim или вручную)",
+    "secret": false
+   },
+   {
+    "name": "longitude",
+    "type": "NUMERIC(9,6)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Долгота, градусы",
+    "secret": false
+   },
+   {
+    "name": "capacity",
+    "type": "INTEGER",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Вместимость, мест",
+    "secret": false
+   },
+   {
+    "name": "phone",
+    "type": "VARCHAR(30)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Телефон площадки",
+    "secret": false
+   },
+   {
+    "name": "website_url",
+    "type": "VARCHAR(255)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Сайт площадки",
+    "secret": false
+   },
+   {
+    "name": "description",
+    "type": "TEXT",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Описание площадки",
+    "secret": false
+   },
+   {
+    "name": "is_ready",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "TRUE",
+    "comment": "Площадка готова к проведению мероприятий; при FALSE продажа билетов запрещена",
+    "secret": false
+   },
+   {
+    "name": "geocoded_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время последнего геокодирования адреса",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время создания записи",
+    "secret": false
+   },
+   {
+    "name": "updated_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время последнего изменения записи",
+    "secret": false
+   },
+   {
+    "name": "deleted_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Дата мягкого удаления; NULL — запись активна (корзина)",
+    "secret": false
+   },
+   {
+    "name": "deleted_by",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Кто переместил площадку в корзину",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "city_id",
+    "ref": "city",
+    "on_delete": "RESTRICT"
+   },
+   {
+    "column": "api_source_id",
+    "ref": "api_source",
+    "on_delete": "SET NULL"
+   },
+   {
+    "column": "deleted_by",
+    "ref": "user_account",
+    "on_delete": "SET NULL"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_venue_capacity_positive",
+    "sql": "CHECK (capacity IS NULL OR capacity > 0)"
+   },
+   {
+    "name": "chk_venue_latitude_range",
+    "sql": "CHECK (latitude BETWEEN -90 AND 90)"
+   },
+   {
+    "name": "chk_venue_longitude_range",
+    "sql": "CHECK (longitude BETWEEN -180 AND 180)"
+   },
+   {
+    "name": "chk_venue_coordinates_pair",
+    "sql": "CHECK ((latitude IS NULL) = (longitude IS NULL))"
+   },
+   {
+    "name": "chk_venue_external_pair",
+    "sql": "CHECK ((api_source_id IS NULL) = (external_id IS NULL))"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_venue_source_external",
+    "unique": true,
+    "rest": "(api_source_id, external_id) WHERE external_id IS NOT NULL"
+   },
+   {
+    "name": "uniq_venue_city_name_address",
+    "unique": true,
+    "rest": "(city_id, lower(name), lower(address)) WHERE deleted_at IS NULL"
+   },
+   {
+    "name": "idx_venue_city_id",
+    "unique": false,
+    "rest": "(city_id)"
+   },
+   {
+    "name": "idx_venue_api_source_id",
+    "unique": false,
+    "rest": "(api_source_id)"
+   },
+   {
+    "name": "idx_venue_deleted_at",
+    "unique": false,
+    "rest": "(deleted_at) WHERE deleted_at IS NOT NULL"
+   },
+   {
+    "name": "ft_venue_name_trgm",
+    "unique": false,
+    "rest": "USING GIN (name gin_trgm_ops)"
+   }
+  ]
+ },
+ {
+  "table": "event",
+  "module": "V002",
+  "module_name": "catalog",
+  "comment": "Мероприятия (афиша) — сущность «Событие»",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор мероприятия",
+    "secret": false
+   },
+   {
+    "name": "organizer_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Организатор (учётная запись); NULL допустим только для импортированных из API",
+    "secret": false
+   },
+   {
+    "name": "venue_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → venue",
+    "default": "",
+    "comment": "Площадка проведения",
+    "secret": false
+   },
+   {
+    "name": "category_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → category",
+    "default": "",
+    "comment": "Категория мероприятия",
+    "secret": false
+   },
+   {
+    "name": "api_source_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → api_source",
+    "default": "",
+    "comment": "Источник импорта (например KudaGo); NULL — создано в приложении",
+    "secret": false
+   },
+   {
+    "name": "external_id",
+    "type": "VARCHAR(64)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Идентификатор мероприятия во внешнем API",
+    "secret": false
+   },
+   {
+    "name": "source_url",
+    "type": "VARCHAR(500)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Ссылка на страницу мероприятия у источника (указание источника данных)",
+    "secret": false
+   },
+   {
+    "name": "title",
+    "type": "VARCHAR(200)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Название мероприятия",
+    "secret": false
+   },
+   {
+    "name": "description",
+    "type": "TEXT",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Описание мероприятия",
+    "secret": false
+   },
+   {
+    "name": "start_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Дата и время начала",
+    "secret": false
+   },
+   {
+    "name": "end_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Дата и время окончания",
+    "secret": false
+   },
+   {
+    "name": "age_limit",
+    "type": "SMALLINT",
+    "null": false,
+    "key": "",
+    "default": "0",
+    "comment": "Возрастное ограничение, лет: 0, 6, 12, 16, 18",
+    "secret": false
+   },
+   {
+    "name": "image_url",
+    "type": "VARCHAR(500)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Ссылка на афишу",
+    "secret": false
+   },
+   {
+    "name": "status",
+    "type": "event_status",
+    "null": false,
+    "key": "",
+    "default": "'draft'",
+    "comment": "Статус: draft, published, finished, cancelled (переходы контролируются таблицей status_transition)",
+    "secret": false
+   },
+   {
+    "name": "rating_avg",
+    "type": "NUMERIC(3,2)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Средняя оценка по одобренным отзывам (1–5); денормализация, пересчитывается триггером",
+    "secret": false
+   },
+   {
+    "name": "rating_count",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "0",
+    "comment": "Число одобренных отзывов; денормализация для сортировки по рейтингу",
+    "secret": false
+   },
+   {
+    "name": "views_count",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "0",
+    "comment": "Число просмотров карточки (сигнал популярности)",
+    "secret": false
+   },
+   {
+    "name": "published_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время публикации",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время создания записи",
+    "secret": false
+   },
+   {
+    "name": "updated_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время последнего изменения записи",
+    "secret": false
+   },
+   {
+    "name": "deleted_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Дата мягкого удаления; NULL — запись активна (корзина)",
+    "secret": false
+   },
+   {
+    "name": "deleted_by",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Кто переместил мероприятие в корзину",
+    "secret": false
+   },
+   {
+    "name": "search_vector",
+    "type": "TSVECTOR (generated)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Вектор полнотекстового поиска по названию и описанию (генерируется автоматически)",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "organizer_id",
+    "ref": "user_account",
+    "on_delete": "RESTRICT"
+   },
+   {
+    "column": "venue_id",
+    "ref": "venue",
+    "on_delete": "RESTRICT"
+   },
+   {
+    "column": "category_id",
+    "ref": "category",
+    "on_delete": "RESTRICT"
+   },
+   {
+    "column": "api_source_id",
+    "ref": "api_source",
+    "on_delete": "SET NULL"
+   },
+   {
+    "column": "deleted_by",
+    "ref": "user_account",
+    "on_delete": "SET NULL"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_event_dates_correct",
+    "sql": "CHECK (end_at > start_at)"
+   },
+   {
+    "name": "chk_event_age_limit",
+    "sql": "CHECK (age_limit IN (0, 6, 12, 16, 18))"
+   },
+   {
+    "name": "chk_event_rating_range",
+    "sql": "CHECK (rating_avg BETWEEN 1 AND 5)"
+   },
+   {
+    "name": "chk_event_rating_count_nonnegative",
+    "sql": "CHECK (rating_count >= 0)"
+   },
+   {
+    "name": "chk_event_rating_consistency",
+    "sql": "CHECK ((rating_count = 0) = (rating_avg IS NULL))"
+   },
+   {
+    "name": "chk_event_views_nonnegative",
+    "sql": "CHECK (views_count >= 0)"
+   },
+   {
+    "name": "chk_event_owner_or_source",
+    "sql": "CHECK (organizer_id IS NOT NULL OR (api_source_id IS NOT NULL AND external_id IS NOT NULL))"
+   },
+   {
+    "name": "chk_event_external_pair",
+    "sql": "CHECK ((api_source_id IS NULL) = (external_id IS NULL))"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_event_source_external",
+    "unique": true,
+    "rest": "(api_source_id, external_id) WHERE external_id IS NOT NULL"
+   },
+   {
+    "name": "idx_event_organizer_id",
+    "unique": false,
+    "rest": "(organizer_id)"
+   },
+   {
+    "name": "idx_event_venue_id",
+    "unique": false,
+    "rest": "(venue_id)"
+   },
+   {
+    "name": "idx_event_category_id",
+    "unique": false,
+    "rest": "(category_id)"
+   },
+   {
+    "name": "idx_event_api_source_id",
+    "unique": false,
+    "rest": "(api_source_id)"
+   },
+   {
+    "name": "idx_event_status_start_at",
+    "unique": false,
+    "rest": "(status, start_at) WHERE deleted_at IS NULL"
+   },
+   {
+    "name": "idx_event_start_at",
+    "unique": false,
+    "rest": "(start_at)"
+   },
+   {
+    "name": "idx_event_rating_avg",
+    "unique": false,
+    "rest": "(rating_avg DESC NULLS LAST) WHERE status = 'published' AND deleted_at IS NULL"
+   },
+   {
+    "name": "idx_event_published_views",
+    "unique": false,
+    "rest": "(views_count DESC, start_at) WHERE status = 'published' AND deleted_at IS NULL"
+   },
+   {
+    "name": "idx_event_deleted_at",
+    "unique": false,
+    "rest": "(deleted_at) WHERE deleted_at IS NOT NULL"
+   },
+   {
+    "name": "ft_event_search_vector",
+    "unique": false,
+    "rest": "USING GIN (search_vector)"
+   },
+   {
+    "name": "ft_event_title_trgm",
+    "unique": false,
+    "rest": "USING GIN (title gin_trgm_ops)"
+   }
+  ]
+ },
+ {
+  "table": "event_interest",
+  "module": "V002",
+  "module_name": "catalog",
+  "comment": "Связь M:N «мероприятие — интерес» (теги мероприятия)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор связи",
+    "secret": false
+   },
+   {
+    "name": "event_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → event",
+    "default": "",
+    "comment": "Мероприятие",
+    "secret": false
+   },
+   {
+    "name": "interest_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → interest",
+    "default": "",
+    "comment": "Интерес",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "event_id",
+    "ref": "event",
+    "on_delete": "CASCADE"
+   },
+   {
+    "column": "interest_id",
+    "ref": "interest",
+    "on_delete": "CASCADE"
+   }
+  ],
+  "checks": [],
+  "indexes": [
+   {
+    "name": "uniq_event_interest_event_interest",
+    "unique": true,
+    "rest": "(event_id, interest_id)"
+   },
+   {
+    "name": "idx_event_interest_interest_id",
+    "unique": false,
+    "rest": "(interest_id)"
+   }
+  ]
+ },
+ {
+  "table": "user_interest",
+  "module": "V002",
+  "module_name": "catalog",
+  "comment": "Связь M:N «пользователь — интерес» с весом (основа рекомендаций)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор связи",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Пользователь",
+    "secret": false
+   },
+   {
+    "name": "interest_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → interest",
+    "default": "",
+    "comment": "Интерес",
+    "secret": false
+   },
+   {
+    "name": "weight",
+    "type": "SMALLINT",
+    "null": false,
+    "key": "",
+    "default": "3",
+    "comment": "Степень интереса от 1 (слабый) до 5 (сильный)",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата добавления интереса",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "CASCADE"
+   },
+   {
+    "column": "interest_id",
+    "ref": "interest",
+    "on_delete": "CASCADE"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_user_interest_weight_range",
+    "sql": "CHECK (weight BETWEEN 1 AND 5)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_user_interest_user_interest",
+    "unique": true,
+    "rest": "(user_id, interest_id)"
+   },
+   {
+    "name": "idx_user_interest_interest_id",
+    "unique": false,
+    "rest": "(interest_id)"
+   }
+  ]
+ },
+ {
+  "table": "ticket_type",
+  "module": "V002",
+  "module_name": "catalog",
+  "comment": "Типы билетов мероприятия (категории мест) с ценой и остатком",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор типа билета",
+    "secret": false
+   },
+   {
+    "name": "event_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → event",
+    "default": "",
+    "comment": "Мероприятие",
+    "secret": false
+   },
+   {
+    "name": "name",
+    "type": "VARCHAR(100)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Название типа: Стандарт, VIP, Партер ...",
+    "secret": false
+   },
+   {
+    "name": "description",
+    "type": "VARCHAR(255)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Описание условий билета",
+    "secret": false
+   },
+   {
+    "name": "price",
+    "type": "NUMERIC(10,2)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Цена одного билета, руб.",
+    "secret": false
+   },
+   {
+    "name": "quantity_total",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Всего билетов этого типа",
+    "secret": false
+   },
+   {
+    "name": "quantity_available",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Остаток доступных билетов (уменьшается при резерве заказа)",
+    "secret": false
+   },
+   {
+    "name": "sales_start_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Начало продаж; NULL — сразу после публикации",
+    "secret": false
+   },
+   {
+    "name": "sales_end_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Окончание продаж; NULL — до начала мероприятия",
+    "secret": false
+   },
+   {
+    "name": "max_per_order",
+    "type": "SMALLINT",
+    "null": false,
+    "key": "",
+    "default": "6",
+    "comment": "Максимум билетов этого типа в одном заказе",
+    "secret": false
+   },
+   {
+    "name": "is_active",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "TRUE",
+    "comment": "Продажа типа билета включена",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время создания записи",
+    "secret": false
+   },
+   {
+    "name": "updated_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время последнего изменения записи",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "event_id",
+    "ref": "event",
+    "on_delete": "CASCADE"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_ticket_type_price_nonnegative",
+    "sql": "CHECK (price >= 0)"
+   },
+   {
+    "name": "chk_ticket_type_quantity_total_positive",
+    "sql": "CHECK (quantity_total > 0)"
+   },
+   {
+    "name": "chk_ticket_type_quantity_available_range",
+    "sql": "CHECK (quantity_available BETWEEN 0 AND quantity_total)"
+   },
+   {
+    "name": "chk_ticket_type_sales_period",
+    "sql": "CHECK (sales_end_at IS NULL OR sales_start_at IS NULL OR sales_end_at > sales_start_at)"
+   },
+   {
+    "name": "chk_ticket_type_max_per_order",
+    "sql": "CHECK (max_per_order BETWEEN 1 AND 20)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_ticket_type_event_name",
+    "unique": true,
+    "rest": "(event_id, name)"
+   },
+   {
+    "name": "idx_ticket_type_event_id",
+    "unique": false,
+    "rest": "(event_id)"
+   }
+  ]
+ },
+ {
+  "table": "order_header",
+  "module": "V003",
+  "module_name": "sales",
+  "comment": "Заказы пользователей (заголовок); все билеты заказа относятся к одному мероприятию",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор заказа",
+    "secret": false
+   },
+   {
+    "name": "order_number",
+    "type": "VARCHAR(20)",
+    "null": false,
+    "key": "UQ",
+    "default": "'A11-' || nextval('order_number_seq')::text",
+    "comment": "Номер заказа для пользователя: A11-100001",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Покупатель",
+    "secret": false
+   },
+   {
+    "name": "status",
+    "type": "order_status",
+    "null": false,
+    "key": "",
+    "default": "'new'",
+    "comment": "Статус: new (резерв), paid, completed, cancelled, refunded",
+    "secret": false
+   },
+   {
+    "name": "total_amount",
+    "type": "NUMERIC(12,2)",
+    "null": false,
+    "key": "",
+    "default": "0",
+    "comment": "Итоговая сумма заказа, руб.",
+    "secret": false
+   },
+   {
+    "name": "payment_method",
+    "type": "VARCHAR(10)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Способ оплаты: card, sbp, wallet",
+    "secret": false
+   },
+   {
+    "name": "expires_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "До какого времени действует резерв (для статуса new)",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время создания заказа",
+    "secret": false
+   },
+   {
+    "name": "paid_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время оплаты",
+    "secret": false
+   },
+   {
+    "name": "cancelled_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время отмены или возврата",
+    "secret": false
+   },
+   {
+    "name": "completed_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время завершения (мероприятие состоялось)",
+    "secret": false
+   },
+   {
+    "name": "cancel_reason",
+    "type": "VARCHAR(200)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Причина отмены: user, reservation_expired, event_cancelled ...",
+    "secret": false
+   },
+   {
+    "name": "updated_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время последнего изменения записи",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "RESTRICT"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_order_header_total_amount",
+    "sql": "CHECK (total_amount >= 0)"
+   },
+   {
+    "name": "chk_order_header_payment_method",
+    "sql": "CHECK (payment_method IS NULL OR payment_method IN ('card', 'sbp', 'wallet'))"
+   },
+   {
+    "name": "chk_order_header_paid_at",
+    "sql": "CHECK (status NOT IN ('paid', 'completed') OR paid_at IS NOT NULL)"
+   },
+   {
+    "name": "chk_order_header_cancelled_at",
+    "sql": "CHECK (status NOT IN ('cancelled', 'refunded') OR cancelled_at IS NOT NULL)"
+   },
+   {
+    "name": "chk_order_header_expires_at",
+    "sql": "CHECK (status <> 'new' OR expires_at IS NOT NULL)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_order_header_order_number",
+    "unique": true,
+    "rest": "(order_number)"
+   },
+   {
+    "name": "idx_order_header_user_id",
+    "unique": false,
+    "rest": "(user_id)"
+   },
+   {
+    "name": "idx_order_header_user_status",
+    "unique": false,
+    "rest": "(user_id, status)"
+   },
+   {
+    "name": "idx_order_header_created_at",
+    "unique": false,
+    "rest": "(created_at)"
+   },
+   {
+    "name": "idx_order_header_paid_at",
+    "unique": false,
+    "rest": "(paid_at) WHERE paid_at IS NOT NULL"
+   },
+   {
+    "name": "idx_order_header_expires_at",
+    "unique": false,
+    "rest": "(expires_at) WHERE status = 'new'"
+   }
+  ]
+ },
+ {
+  "table": "order_item",
+  "module": "V003",
+  "module_name": "sales",
+  "comment": "Позиции заказа: тип билета, количество, цена на момент покупки",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор позиции",
+    "secret": false
+   },
+   {
+    "name": "order_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → order_header",
+    "default": "",
+    "comment": "Заказ",
+    "secret": false
+   },
+   {
+    "name": "ticket_type_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → ticket_type",
+    "default": "",
+    "comment": "Купленный тип билета",
+    "secret": false
+   },
+   {
+    "name": "quantity",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Количество билетов",
+    "secret": false
+   },
+   {
+    "name": "unit_price",
+    "type": "NUMERIC(10,2)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Цена одного билета на момент покупки, руб. (фиксируется)",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "order_id",
+    "ref": "order_header",
+    "on_delete": "CASCADE"
+   },
+   {
+    "column": "ticket_type_id",
+    "ref": "ticket_type",
+    "on_delete": "RESTRICT"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_order_item_quantity_range",
+    "sql": "CHECK (quantity BETWEEN 1 AND 20)"
+   },
+   {
+    "name": "chk_order_item_unit_price_nonnegative",
+    "sql": "CHECK (unit_price >= 0)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_order_item_order_ticket_type",
+    "unique": true,
+    "rest": "(order_id, ticket_type_id)"
+   },
+   {
+    "name": "idx_order_item_ticket_type_id",
+    "unique": false,
+    "rest": "(ticket_type_id)"
+   }
+  ]
+ },
+ {
+  "table": "ticket",
+  "module": "V003",
+  "module_name": "sales",
+  "comment": "Выпущенные билеты — сущность «Билет» (по одной записи на каждый билет после оплаты)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор билета",
+    "secret": false
+   },
+   {
+    "name": "order_item_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → order_item",
+    "default": "",
+    "comment": "Позиция заказа, по которой выпущен билет",
+    "secret": false
+   },
+   {
+    "name": "ticket_code",
+    "type": "VARCHAR(32)",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "Уникальный код билета (для QR и контроля на входе)",
+    "secret": false
+   },
+   {
+    "name": "holder_name",
+    "type": "VARCHAR(150)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Имя посетителя на билете",
+    "secret": false
+   },
+   {
+    "name": "seat_label",
+    "type": "VARCHAR(20)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Место (ряд/место) для билетов с рассадкой",
+    "secret": false
+   },
+   {
+    "name": "status",
+    "type": "ticket_status",
+    "null": false,
+    "key": "",
+    "default": "'valid'",
+    "comment": "Статус: valid, used, cancelled",
+    "secret": false
+   },
+   {
+    "name": "issued_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время выпуска билета",
+    "secret": false
+   },
+   {
+    "name": "used_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время прохода на мероприятие",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "order_item_id",
+    "ref": "order_item",
+    "on_delete": "CASCADE"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_ticket_used_at",
+    "sql": "CHECK ((status = 'used') = (used_at IS NOT NULL))"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_ticket_ticket_code",
+    "unique": true,
+    "rest": "(ticket_code)"
+   },
+   {
+    "name": "idx_ticket_order_item_id",
+    "unique": false,
+    "rest": "(order_item_id)"
+   },
+   {
+    "name": "idx_ticket_status",
+    "unique": false,
+    "rest": "(status)"
+   }
+  ]
+ },
+ {
+  "table": "favorite",
+  "module": "V003",
+  "module_name": "sales",
+  "comment": "Избранные мероприятия пользователей",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор записи",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Пользователь",
+    "secret": false
+   },
+   {
+    "name": "event_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → event",
+    "default": "",
+    "comment": "Мероприятие",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата добавления в избранное",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "CASCADE"
+   },
+   {
+    "column": "event_id",
+    "ref": "event",
+    "on_delete": "CASCADE"
+   }
+  ],
+  "checks": [],
+  "indexes": [
+   {
+    "name": "uniq_favorite_user_event",
+    "unique": true,
+    "rest": "(user_id, event_id)"
+   },
+   {
+    "name": "idx_favorite_event_id",
+    "unique": false,
+    "rest": "(event_id)"
+   }
+  ]
+ },
+ {
+  "table": "subscription",
+  "module": "V004",
+  "module_name": "social",
+  "comment": "Подписки пользователя на новые мероприятия: категория, интерес, площадка или организатор",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор подписки",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Подписчик",
+    "secret": false
+   },
+   {
+    "name": "category_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → category",
+    "default": "",
+    "comment": "Категория (заполнено ровно одно из четырёх полей объекта подписки)",
+    "secret": false
+   },
+   {
+    "name": "interest_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → interest",
+    "default": "",
+    "comment": "Интерес",
+    "secret": false
+   },
+   {
+    "name": "venue_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → venue",
+    "default": "",
+    "comment": "Площадка",
+    "secret": false
+   },
+   {
+    "name": "organizer_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Организатор (учётная запись)",
+    "secret": false
+   },
+   {
+    "name": "is_active",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "TRUE",
+    "comment": "Подписка включена",
+    "secret": false
+   },
+   {
+    "name": "notify_in_app",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "TRUE",
+    "comment": "Уведомлять внутри приложения",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата оформления подписки",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "CASCADE"
+   },
+   {
+    "column": "category_id",
+    "ref": "category",
+    "on_delete": "CASCADE"
+   },
+   {
+    "column": "interest_id",
+    "ref": "interest",
+    "on_delete": "CASCADE"
+   },
+   {
+    "column": "venue_id",
+    "ref": "venue",
+    "on_delete": "CASCADE"
+   },
+   {
+    "column": "organizer_id",
+    "ref": "user_account",
+    "on_delete": "CASCADE"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_subscription_single_target",
+    "sql": "CHECK (num_nonnulls(category_id, interest_id, venue_id, organizer_id) = 1)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_subscription_user_category",
+    "unique": true,
+    "rest": "(user_id, category_id) WHERE category_id IS NOT NULL"
+   },
+   {
+    "name": "uniq_subscription_user_interest",
+    "unique": true,
+    "rest": "(user_id, interest_id) WHERE interest_id IS NOT NULL"
+   },
+   {
+    "name": "uniq_subscription_user_venue",
+    "unique": true,
+    "rest": "(user_id, venue_id) WHERE venue_id IS NOT NULL"
+   },
+   {
+    "name": "uniq_subscription_user_organizer",
+    "unique": true,
+    "rest": "(user_id, organizer_id) WHERE organizer_id IS NOT NULL"
+   },
+   {
+    "name": "idx_subscription_user_id",
+    "unique": false,
+    "rest": "(user_id)"
+   },
+   {
+    "name": "idx_subscription_category_id",
+    "unique": false,
+    "rest": "(category_id) WHERE category_id IS NOT NULL"
+   },
+   {
+    "name": "idx_subscription_interest_id",
+    "unique": false,
+    "rest": "(interest_id) WHERE interest_id IS NOT NULL"
+   },
+   {
+    "name": "idx_subscription_venue_id",
+    "unique": false,
+    "rest": "(venue_id) WHERE venue_id IS NOT NULL"
+   },
+   {
+    "name": "idx_subscription_organizer_id",
+    "unique": false,
+    "rest": "(organizer_id) WHERE organizer_id IS NOT NULL"
+   }
+  ]
+ },
+ {
+  "table": "notification",
+  "module": "V004",
+  "module_name": "social",
+  "comment": "Журнал уведомлений пользователя (центр уведомлений)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор уведомления",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Получатель",
+    "secret": false
+   },
+   {
+    "name": "notification_type",
+    "type": "VARCHAR(20)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Тип: new_event, event_changed, event_cancelled, order_paid, order_expired, review_moderated, system",
+    "secret": false
+   },
+   {
+    "name": "title",
+    "type": "VARCHAR(200)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Заголовок",
+    "secret": false
+   },
+   {
+    "name": "body",
+    "type": "TEXT",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Текст уведомления",
+    "secret": false
+   },
+   {
+    "name": "event_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → event",
+    "default": "",
+    "comment": "Связанное мероприятие (для перехода по клику)",
+    "secret": false
+   },
+   {
+    "name": "order_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → order_header",
+    "default": "",
+    "comment": "Связанный заказ",
+    "secret": false
+   },
+   {
+    "name": "is_read",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "FALSE",
+    "comment": "Прочитано",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время создания",
+    "secret": false
+   },
+   {
+    "name": "read_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время прочтения",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "CASCADE"
+   },
+   {
+    "column": "event_id",
+    "ref": "event",
+    "on_delete": "SET NULL"
+   },
+   {
+    "column": "order_id",
+    "ref": "order_header",
+    "on_delete": "SET NULL"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_notification_type",
+    "sql": "CHECK (notification_type IN ('new_event', 'event_changed', 'event_cancelled', 'order_paid', 'order_expired', 'review_moderated', 'system'))"
+   },
+   {
+    "name": "chk_notification_read_consistency",
+    "sql": "CHECK (is_read = (read_at IS NOT NULL))"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_notification_user_read_created",
+    "unique": false,
+    "rest": "(user_id, is_read, created_at DESC)"
+   },
+   {
+    "name": "idx_notification_event_id",
+    "unique": false,
+    "rest": "(event_id) WHERE event_id IS NOT NULL"
+   }
+  ]
+ },
+ {
+  "table": "review",
+  "module": "V004",
+  "module_name": "social",
+  "comment": "Отзывы и оценки мероприятий (рейтинг) с модерацией",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор отзыва",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Автор отзыва",
+    "secret": false
+   },
+   {
+    "name": "event_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → event",
+    "default": "",
+    "comment": "Мероприятие",
+    "secret": false
+   },
+   {
+    "name": "rating",
+    "type": "SMALLINT",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Оценка от 1 до 5",
+    "secret": false
+   },
+   {
+    "name": "content",
+    "type": "TEXT",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Текст отзыва (20–1000 символов)",
+    "secret": false
+   },
+   {
+    "name": "status",
+    "type": "review_status",
+    "null": false,
+    "key": "",
+    "default": "'pending'",
+    "comment": "Статус модерации: pending, approved, rejected",
+    "secret": false
+   },
+   {
+    "name": "moderated_by",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Модератор, принявший решение",
+    "secret": false
+   },
+   {
+    "name": "moderated_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время решения модератора",
+    "secret": false
+   },
+   {
+    "name": "reject_reason",
+    "type": "VARCHAR(200)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Причина отклонения (обязательна при rejected)",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время создания записи",
+    "secret": false
+   },
+   {
+    "name": "updated_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время последнего изменения записи",
+    "secret": false
+   },
+   {
+    "name": "deleted_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Дата мягкого удаления отзыва; NULL — отзыв активен",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "RESTRICT"
+   },
+   {
+    "column": "event_id",
+    "ref": "event",
+    "on_delete": "RESTRICT"
+   },
+   {
+    "column": "moderated_by",
+    "ref": "user_account",
+    "on_delete": "SET NULL"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_review_rating_range",
+    "sql": "CHECK (rating BETWEEN 1 AND 5)"
+   },
+   {
+    "name": "chk_review_content_length",
+    "sql": "CHECK (char_length(content) BETWEEN 20 AND 1000)"
+   },
+   {
+    "name": "chk_review_reject_reason",
+    "sql": "CHECK (status <> 'rejected' OR reject_reason IS NOT NULL)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_review_user_event",
+    "unique": true,
+    "rest": "(user_id, event_id) WHERE deleted_at IS NULL"
+   },
+   {
+    "name": "idx_review_event_status",
+    "unique": false,
+    "rest": "(event_id, status) WHERE deleted_at IS NULL"
+   },
+   {
+    "name": "idx_review_moderation_queue",
+    "unique": false,
+    "rest": "(created_at) WHERE status = 'pending' AND deleted_at IS NULL"
+   },
+   {
+    "name": "idx_review_user_id",
+    "unique": false,
+    "rest": "(user_id)"
+   }
+  ]
+ },
+ {
+  "table": "recommendation",
+  "module": "V004",
+  "module_name": "social",
+  "comment": "Кеш персональных рекомендаций мероприятий (пересчитывается по TTL)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор рекомендации",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Пользователь",
+    "secret": false
+   },
+   {
+    "name": "event_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → event",
+    "default": "",
+    "comment": "Рекомендованное мероприятие",
+    "secret": false
+   },
+   {
+    "name": "score",
+    "type": "NUMERIC(7,3)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Итоговый балл релевантности",
+    "secret": false
+   },
+   {
+    "name": "reason",
+    "type": "JSONB",
+    "null": false,
+    "key": "",
+    "default": "'{}'::jsonb",
+    "comment": "Обоснование для пользователя: совпавшие интересы, подписка, рейтинг",
+    "secret": false
+   },
+   {
+    "name": "generated_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время расчёта",
+    "secret": false
+   },
+   {
+    "name": "expires_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Время, после которого рекомендацию нужно пересчитать",
+    "secret": false
+   },
+   {
+    "name": "is_dismissed",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "FALSE",
+    "comment": "Пользователь нажал «Не интересно»: мероприятие больше не рекомендуется",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "CASCADE"
+   },
+   {
+    "column": "event_id",
+    "ref": "event",
+    "on_delete": "CASCADE"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_recommendation_expires_after_generated",
+    "sql": "CHECK (expires_at > generated_at)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_recommendation_user_event",
+    "unique": true,
+    "rest": "(user_id, event_id)"
+   },
+   {
+    "name": "idx_recommendation_user_score",
+    "unique": false,
+    "rest": "(user_id, score DESC) WHERE NOT is_dismissed"
+   },
+   {
+    "name": "idx_recommendation_event_id",
+    "unique": false,
+    "rest": "(event_id)"
+   },
+   {
+    "name": "idx_recommendation_expires_at",
+    "unique": false,
+    "rest": "(expires_at)"
+   }
+  ]
+ },
+ {
+  "table": "api_cache",
+  "module": "V005",
+  "module_name": "integration",
+  "comment": "Кеш ответов внешних API (TTL, статус, метаданные, размер)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор записи кеша",
+    "secret": false
+   },
+   {
+    "name": "api_source_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → api_source",
+    "default": "",
+    "comment": "Источник API",
+    "secret": false
+   },
+   {
+    "name": "cache_key",
+    "type": "CHAR(64)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "SHA-256 от метода, URL и параметров запроса",
+    "secret": false
+   },
+   {
+    "name": "request_url",
+    "type": "VARCHAR(1000)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "URL запроса без секретов",
+    "secret": false
+   },
+   {
+    "name": "request_params",
+    "type": "JSONB",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Параметры запроса",
+    "secret": false
+   },
+   {
+    "name": "response_body",
+    "type": "JSONB",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Тело ответа (JSON)",
+    "secret": false
+   },
+   {
+    "name": "http_status",
+    "type": "SMALLINT",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "HTTP-код ответа",
+    "secret": false
+   },
+   {
+    "name": "status",
+    "type": "VARCHAR(12)",
+    "null": false,
+    "key": "",
+    "default": "'ok'",
+    "comment": "Статус записи: ok, error, invalidated",
+    "secret": false
+   },
+   {
+    "name": "error_message",
+    "type": "TEXT",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Сообщение об ошибке (для status = error)",
+    "secret": false
+   },
+   {
+    "name": "size_bytes",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "0",
+    "comment": "Размер ответа, байт (считается триггером)",
+    "secret": false
+   },
+   {
+    "name": "hit_count",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "0",
+    "comment": "Сколько раз запись отдана из кеша",
+    "secret": false
+   },
+   {
+    "name": "fetched_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время получения ответа от API",
+    "secret": false
+   },
+   {
+    "name": "expires_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Время окончания актуальности (fetched_at + TTL источника)",
+    "secret": false
+   },
+   {
+    "name": "last_hit_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время последнего обращения к записи",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "api_source_id",
+    "ref": "api_source",
+    "on_delete": "CASCADE"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_api_cache_http_status",
+    "sql": "CHECK (http_status IS NULL OR http_status BETWEEN 100 AND 599)"
+   },
+   {
+    "name": "chk_api_cache_status",
+    "sql": "CHECK (status IN ('ok', 'error', 'invalidated'))"
+   },
+   {
+    "name": "chk_api_cache_expires_after_fetched",
+    "sql": "CHECK (expires_at >= fetched_at)"
+   },
+   {
+    "name": "chk_api_cache_error_message",
+    "sql": "CHECK (status <> 'error' OR error_message IS NOT NULL)"
+   },
+   {
+    "name": "chk_api_cache_body_required",
+    "sql": "CHECK (status = 'error' OR response_body IS NOT NULL)"
+   },
+   {
+    "name": "chk_api_cache_counters",
+    "sql": "CHECK (size_bytes >= 0 AND hit_count >= 0)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_api_cache_source_key",
+    "unique": true,
+    "rest": "(api_source_id, cache_key)"
+   },
+   {
+    "name": "idx_api_cache_expires_at",
+    "unique": false,
+    "rest": "(expires_at)"
+   },
+   {
+    "name": "idx_api_cache_source_status",
+    "unique": false,
+    "rest": "(api_source_id, status)"
+   }
+  ]
+ },
+ {
+  "table": "api_request_log",
+  "module": "V005",
+  "module_name": "integration",
+  "comment": "Журнал HTTP-запросов к внешним API (время, статус, длительность, повторы)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор записи журнала",
+    "secret": false
+   },
+   {
+    "name": "api_source_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → api_source",
+    "default": "",
+    "comment": "Источник API",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Инициатор запроса; NULL — фоновая синхронизация",
+    "secret": false
+   },
+   {
+    "name": "request_url",
+    "type": "VARCHAR(1000)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "URL запроса без секретов",
+    "secret": false
+   },
+   {
+    "name": "http_method",
+    "type": "VARCHAR(7)",
+    "null": false,
+    "key": "",
+    "default": "'GET'",
+    "comment": "HTTP-метод",
+    "secret": false
+   },
+   {
+    "name": "http_status",
+    "type": "SMALLINT",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "HTTP-код ответа; NULL — нет ответа (таймаут, сеть)",
+    "secret": false
+   },
+   {
+    "name": "duration_ms",
+    "type": "INTEGER",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Длительность запроса, мс",
+    "secret": false
+   },
+   {
+    "name": "from_cache",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "FALSE",
+    "comment": "Ответ взят из кеша без обращения к API",
+    "secret": false
+   },
+   {
+    "name": "attempt",
+    "type": "SMALLINT",
+    "null": false,
+    "key": "",
+    "default": "1",
+    "comment": "Номер попытки (с учётом повторов)",
+    "secret": false
+   },
+   {
+    "name": "error_message",
+    "type": "TEXT",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Сообщение об ошибке",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время запроса",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "api_source_id",
+    "ref": "api_source",
+    "on_delete": "CASCADE"
+   },
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "SET NULL"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_api_request_log_duration",
+    "sql": "CHECK (duration_ms IS NULL OR duration_ms >= 0)"
+   },
+   {
+    "name": "chk_api_request_log_attempt",
+    "sql": "CHECK (attempt >= 1)"
+   },
+   {
+    "name": "chk_api_request_log_http_status",
+    "sql": "CHECK (http_status IS NULL OR http_status BETWEEN 100 AND 599)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_api_request_log_source_created",
+    "unique": false,
+    "rest": "(api_source_id, created_at DESC)"
+   },
+   {
+    "name": "idx_api_request_log_created_at",
+    "unique": false,
+    "rest": "(created_at)"
+   },
+   {
+    "name": "idx_api_request_log_errors",
+    "unique": false,
+    "rest": "(created_at) WHERE error_message IS NOT NULL"
+   }
+  ]
+ },
+ {
+  "table": "sync_operation",
+  "module": "V005",
+  "module_name": "integration",
+  "comment": "Очередь офлайн-изменений клиента на сервере: идемпотентность, конфликты, статусы синхронизации",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор операции",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Автор изменения",
+    "secret": false
+   },
+   {
+    "name": "client_uuid",
+    "type": "UUID",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "Идентификатор операции, выданный клиентом (защита от повторной отправки)",
+    "secret": false
+   },
+   {
+    "name": "device_id",
+    "type": "VARCHAR(64)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Идентификатор устройства-источника",
+    "secret": false
+   },
+   {
+    "name": "entity_type",
+    "type": "VARCHAR(20)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Тип сущности: event, venue, interest, category, city, favorite, subscription, recommendation, review, profile, user_interest",
+    "secret": false
+   },
+   {
+    "name": "entity_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Идентификатор сущности на сервере; NULL для insert до применения",
+    "secret": false
+   },
+   {
+    "name": "operation",
+    "type": "VARCHAR(10)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Операция: insert, update, delete",
+    "secret": false
+   },
+   {
+    "name": "payload",
+    "type": "JSONB",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Содержимое изменения",
+    "secret": false
+   },
+   {
+    "name": "client_updated_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Время изменения на клиенте (для обнаружения конфликтов)",
+    "secret": false
+   },
+   {
+    "name": "status",
+    "type": "sync_status",
+    "null": false,
+    "key": "",
+    "default": "'pending'",
+    "comment": "Статус: pending, applied, conflict, failed, discarded",
+    "secret": false
+   },
+   {
+    "name": "conflict_resolution",
+    "type": "VARCHAR(12)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Решение по конфликту: server_wins, client_wins, manual",
+    "secret": false
+   },
+   {
+    "name": "error_message",
+    "type": "TEXT",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Описание ошибки или конфликта",
+    "secret": false
+   },
+   {
+    "name": "received_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время получения сервером",
+    "secret": false
+   },
+   {
+    "name": "processed_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время обработки",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "CASCADE"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_sync_operation_entity_type",
+    "sql": "CHECK (entity_type IN ('event', 'venue', 'interest', 'category', 'city', 'favorite', 'subscription', 'recommendation', 'review', 'profile', 'user_interest'))"
+   },
+   {
+    "name": "chk_sync_operation_operation",
+    "sql": "CHECK (operation IN ('insert', 'update', 'delete'))"
+   },
+   {
+    "name": "chk_sync_operation_resolution",
+    "sql": "CHECK (conflict_resolution IS NULL OR conflict_resolution IN ('server_wins', 'client_wins', 'manual'))"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_sync_operation_client_uuid",
+    "unique": true,
+    "rest": "(client_uuid)"
+   },
+   {
+    "name": "idx_sync_operation_user_status",
+    "unique": false,
+    "rest": "(user_id, status)"
+   },
+   {
+    "name": "idx_sync_operation_open",
+    "unique": false,
+    "rest": "(received_at) WHERE status IN ('pending', 'conflict', 'failed')"
+   }
+  ]
+ },
+ {
+  "table": "data_template",
+  "module": "V005",
+  "module_name": "integration",
+  "comment": "Шаблоны импорта и экспорта: сопоставление колонок, кодировка, разделитель, расписание автоэкспорта",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор шаблона",
+    "secret": false
+   },
+   {
+    "name": "owner_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Владелец шаблона; NULL — общий шаблон",
+    "secret": false
+   },
+   {
+    "name": "name",
+    "type": "VARCHAR(100)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Название шаблона",
+    "secret": false
+   },
+   {
+    "name": "template_type",
+    "type": "VARCHAR(10)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Тип: import или export",
+    "secret": false
+   },
+   {
+    "name": "entity_type",
+    "type": "VARCHAR(20)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Сущность: event, venue, ticket_type, order, review, user, audit_log",
+    "secret": false
+   },
+   {
+    "name": "file_format",
+    "type": "VARCHAR(10)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Формат файла: csv, xlsx, json, sql, pdf",
+    "secret": false
+   },
+   {
+    "name": "column_mapping",
+    "type": "JSONB",
+    "null": false,
+    "key": "",
+    "default": "'{}'::jsonb",
+    "comment": "Сопоставление колонок файла и полей: {колонка_файла: поле}",
+    "secret": false
+   },
+   {
+    "name": "delimiter",
+    "type": "CHAR(1)",
+    "null": false,
+    "key": "",
+    "default": "';'",
+    "comment": "Разделитель CSV",
+    "secret": false
+   },
+   {
+    "name": "encoding",
+    "type": "VARCHAR(12)",
+    "null": false,
+    "key": "",
+    "default": "'utf-8'",
+    "comment": "Кодировка файла: utf-8, utf-8-sig, cp1251",
+    "secret": false
+   },
+   {
+    "name": "schedule_cron",
+    "type": "VARCHAR(50)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Расписание автоэкспорта в формате cron; только для export",
+    "secret": false
+   },
+   {
+    "name": "is_active",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "TRUE",
+    "comment": "Шаблон доступен для выбора",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время создания записи",
+    "secret": false
+   },
+   {
+    "name": "updated_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время последнего изменения записи",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "owner_id",
+    "ref": "user_account",
+    "on_delete": "SET NULL"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_data_template_type",
+    "sql": "CHECK (template_type IN ('import', 'export'))"
+   },
+   {
+    "name": "chk_data_template_entity_type",
+    "sql": "CHECK (entity_type IN ('event', 'venue', 'ticket_type', 'order', 'review', 'user', 'audit_log'))"
+   },
+   {
+    "name": "chk_data_template_file_format",
+    "sql": "CHECK (file_format IN ('csv', 'xlsx', 'json', 'sql', 'pdf'))"
+   },
+   {
+    "name": "chk_data_template_encoding",
+    "sql": "CHECK (encoding IN ('utf-8', 'utf-8-sig', 'cp1251'))"
+   },
+   {
+    "name": "chk_data_template_schedule_export_only",
+    "sql": "CHECK (schedule_cron IS NULL OR template_type = 'export')"
+   },
+   {
+    "name": "chk_data_template_mapping_object",
+    "sql": "CHECK (jsonb_typeof(column_mapping) = 'object')"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_data_template_owner_name_type",
+    "unique": true,
+    "rest": "(COALESCE(owner_id, 0), name, template_type)"
+   },
+   {
+    "name": "idx_data_template_owner_id",
+    "unique": false,
+    "rest": "(owner_id)"
+   }
+  ]
+ },
+ {
+  "table": "import_job",
+  "module": "V005",
+  "module_name": "integration",
+  "comment": "Задачи импорта и экспорта: прогресс, счётчики, отчёт об ошибках",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор задачи",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Запустивший пользователь",
+    "secret": false
+   },
+   {
+    "name": "template_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → data_template",
+    "default": "",
+    "comment": "Использованный шаблон",
+    "secret": false
+   },
+   {
+    "name": "job_type",
+    "type": "VARCHAR(10)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Тип: import или export",
+    "secret": false
+   },
+   {
+    "name": "entity_type",
+    "type": "VARCHAR(20)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Сущность: event, venue, ticket_type, order, review, user, audit_log",
+    "secret": false
+   },
+   {
+    "name": "file_name",
+    "type": "VARCHAR(255)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Имя файла",
+    "secret": false
+   },
+   {
+    "name": "file_format",
+    "type": "VARCHAR(10)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Формат: csv, xlsx, json, sql, pdf",
+    "secret": false
+   },
+   {
+    "name": "status",
+    "type": "job_status",
+    "null": false,
+    "key": "",
+    "default": "'queued'",
+    "comment": "Статус: queued, running, done, failed, rolled_back",
+    "secret": false
+   },
+   {
+    "name": "progress_percent",
+    "type": "SMALLINT",
+    "null": false,
+    "key": "",
+    "default": "0",
+    "comment": "Прогресс выполнения, %",
+    "secret": false
+   },
+   {
+    "name": "rows_total",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "0",
+    "comment": "Всего строк в файле",
+    "secret": false
+   },
+   {
+    "name": "rows_ok",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "0",
+    "comment": "Успешно обработано строк",
+    "secret": false
+   },
+   {
+    "name": "rows_failed",
+    "type": "INTEGER",
+    "null": false,
+    "key": "",
+    "default": "0",
+    "comment": "Строк с ошибками",
+    "secret": false
+   },
+   {
+    "name": "error_report",
+    "type": "JSONB",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Отчёт об ошибках: [{строка, поле, сообщение}]",
+    "secret": false
+   },
+   {
+    "name": "options",
+    "type": "JSONB",
+    "null": false,
+    "key": "",
+    "default": "'{}'::jsonb",
+    "comment": "Параметры запуска (режим, разделитель, кодировка, фильтры экспорта)",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время постановки в очередь",
+    "secret": false
+   },
+   {
+    "name": "started_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время начала выполнения",
+    "secret": false
+   },
+   {
+    "name": "finished_at",
+    "type": "TIMESTAMPTZ",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Время завершения",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "RESTRICT"
+   },
+   {
+    "column": "template_id",
+    "ref": "data_template",
+    "on_delete": "SET NULL"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_import_job_type",
+    "sql": "CHECK (job_type IN ('import', 'export'))"
+   },
+   {
+    "name": "chk_import_job_entity_type",
+    "sql": "CHECK (entity_type IN ('event', 'venue', 'ticket_type', 'order', 'review', 'user', 'audit_log'))"
+   },
+   {
+    "name": "chk_import_job_file_format",
+    "sql": "CHECK (file_format IN ('csv', 'xlsx', 'json', 'sql', 'pdf'))"
+   },
+   {
+    "name": "chk_import_job_progress_range",
+    "sql": "CHECK (progress_percent BETWEEN 0 AND 100)"
+   },
+   {
+    "name": "chk_import_job_rows_consistency",
+    "sql": "CHECK (rows_ok >= 0 AND rows_failed >= 0 AND rows_ok + rows_failed <= rows_total)"
+   },
+   {
+    "name": "chk_import_job_finished_after_started",
+    "sql": "CHECK (finished_at IS NULL OR started_at IS NULL OR finished_at >= started_at)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_import_job_user_created",
+    "unique": false,
+    "rest": "(user_id, created_at DESC)"
+   },
+   {
+    "name": "idx_import_job_status",
+    "unique": false,
+    "rest": "(status) WHERE status IN ('queued', 'running')"
+   },
+   {
+    "name": "idx_import_job_template_id",
+    "unique": false,
+    "rest": "(template_id) WHERE template_id IS NOT NULL"
+   }
+  ]
+ },
+ {
+  "table": "saved_filter",
+  "module": "V005",
+  "module_name": "integration",
+  "comment": "Сохранённые пользовательские фильтры списков",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор фильтра",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": false,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Владелец фильтра",
+    "secret": false
+   },
+   {
+    "name": "name",
+    "type": "VARCHAR(80)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Название фильтра",
+    "secret": false
+   },
+   {
+    "name": "screen",
+    "type": "VARCHAR(20)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Экран: events, orders, users, audit, reviews, org_events",
+    "secret": false
+   },
+   {
+    "name": "filter_params",
+    "type": "JSONB",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Параметры фильтра: {category_id, city_id, date_from, price_max ...}",
+    "secret": false
+   },
+   {
+    "name": "is_default",
+    "type": "BOOLEAN",
+    "null": false,
+    "key": "",
+    "default": "FALSE",
+    "comment": "Применять при открытии экрана",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время создания записи",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "CASCADE"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_saved_filter_screen",
+    "sql": "CHECK (screen IN ('events', 'orders', 'users', 'audit', 'reviews', 'org_events'))"
+   },
+   {
+    "name": "chk_saved_filter_params_object",
+    "sql": "CHECK (jsonb_typeof(filter_params) = 'object')"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_saved_filter_user_screen_name",
+    "unique": true,
+    "rest": "(user_id, screen, name)"
+   },
+   {
+    "name": "uniq_saved_filter_user_screen_default",
+    "unique": true,
+    "rest": "(user_id, screen) WHERE is_default"
+   }
+  ]
+ },
+ {
+  "table": "audit_log",
+  "module": "V006",
+  "module_name": "system",
+  "comment": "Журнал аудита: кто, что и когда изменил (защищён от UPDATE/DELETE)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор записи аудита",
+    "secret": false
+   },
+   {
+    "name": "user_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Автор действия; NULL — системная операция",
+    "secret": false
+   },
+   {
+    "name": "action",
+    "type": "VARCHAR(20)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Действие: insert, update, delete, restore, status_change, login, login_failed, logout, import, export, sync, access_denied, purge",
+    "secret": false
+   },
+   {
+    "name": "entity_type",
+    "type": "VARCHAR(50)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Имя таблицы или объекта, над которым выполнено действие",
+    "secret": false
+   },
+   {
+    "name": "entity_id",
+    "type": "BIGINT",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Идентификатор записи",
+    "secret": false
+   },
+   {
+    "name": "severity",
+    "type": "VARCHAR(10)",
+    "null": false,
+    "key": "",
+    "default": "'info'",
+    "comment": "Важность: info, warning, error, security",
+    "secret": false
+   },
+   {
+    "name": "old_values",
+    "type": "JSONB",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Значения изменённых полей до операции (секреты исключены)",
+    "secret": false
+   },
+   {
+    "name": "new_values",
+    "type": "JSONB",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Значения изменённых полей после операции (секреты исключены)",
+    "secret": false
+   },
+   {
+    "name": "ip_address",
+    "type": "INET",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "IP-адрес клиента",
+    "secret": false
+   },
+   {
+    "name": "created_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Время действия",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "user_id",
+    "ref": "user_account",
+    "on_delete": "RESTRICT"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_audit_log_action",
+    "sql": "CHECK (action IN ('insert', 'update', 'delete', 'restore', 'status_change', 'login', 'login_failed', 'logout', 'import', 'export', 'sync', 'access_denied', 'purge'))"
+   },
+   {
+    "name": "chk_audit_log_severity",
+    "sql": "CHECK (severity IN ('info', 'warning', 'error', 'security'))"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "idx_audit_log_created_at",
+    "unique": false,
+    "rest": "(created_at)"
+   },
+   {
+    "name": "idx_audit_log_user_created",
+    "unique": false,
+    "rest": "(user_id, created_at DESC)"
+   },
+   {
+    "name": "idx_audit_log_entity",
+    "unique": false,
+    "rest": "(entity_type, entity_id)"
+   },
+   {
+    "name": "idx_audit_log_action_created",
+    "unique": false,
+    "rest": "(action, created_at DESC)"
+   }
+  ]
+ },
+ {
+  "table": "app_setting",
+  "module": "V006",
+  "module_name": "system",
+  "comment": "Настройки приложения (ключ — значение JSON)",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор настройки",
+    "secret": false
+   },
+   {
+    "name": "setting_key",
+    "type": "VARCHAR(60)",
+    "null": false,
+    "key": "UQ",
+    "default": "",
+    "comment": "Ключ настройки, например order_reservation_minutes",
+    "secret": false
+   },
+   {
+    "name": "setting_value",
+    "type": "JSONB",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Значение настройки (число, строка, объект)",
+    "secret": false
+   },
+   {
+    "name": "description",
+    "type": "VARCHAR(255)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Назначение и единицы измерения",
+    "secret": false
+   },
+   {
+    "name": "updated_by",
+    "type": "BIGINT",
+    "null": true,
+    "key": "FK → user_account",
+    "default": "",
+    "comment": "Кто изменил настройку",
+    "secret": false
+   },
+   {
+    "name": "updated_at",
+    "type": "TIMESTAMPTZ",
+    "null": false,
+    "key": "",
+    "default": "CURRENT_TIMESTAMP",
+    "comment": "Дата и время последнего изменения записи",
+    "secret": false
+   }
+  ],
+  "fks": [
+   {
+    "column": "updated_by",
+    "ref": "user_account",
+    "on_delete": "SET NULL"
+   }
+  ],
+  "checks": [
+   {
+    "name": "chk_app_setting_key_format",
+    "sql": "CHECK (setting_key ~ '^[a-z0-9_.]{2,60}$')"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_app_setting_setting_key",
+    "unique": true,
+    "rest": "(setting_key)"
+   }
+  ]
+ },
+ {
+  "table": "status_transition",
+  "module": "V006",
+  "module_name": "system",
+  "comment": "Допустимые переходы статусов (машина состояний): сущность, из какого, в какой",
+  "columns": [
+   {
+    "name": "id",
+    "type": "BIGINT (IDENTITY)",
+    "null": false,
+    "key": "PK",
+    "default": "",
+    "comment": "Идентификатор перехода",
+    "secret": false
+   },
+   {
+    "name": "entity_type",
+    "type": "VARCHAR(20)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Сущность: event, order, ticket, review, import_job, sync_operation",
+    "secret": false
+   },
+   {
+    "name": "from_status",
+    "type": "VARCHAR(20)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Исходный статус",
+    "secret": false
+   },
+   {
+    "name": "to_status",
+    "type": "VARCHAR(20)",
+    "null": false,
+    "key": "",
+    "default": "",
+    "comment": "Целевой статус",
+    "secret": false
+   },
+   {
+    "name": "required_role",
+    "type": "VARCHAR(30)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Минимальная роль для перехода (код user_role); NULL — любая с доступом к сущности",
+    "secret": false
+   },
+   {
+    "name": "description",
+    "type": "VARCHAR(200)",
+    "null": true,
+    "key": "",
+    "default": "",
+    "comment": "Пояснение: кто и когда выполняет переход",
+    "secret": false
+   }
+  ],
+  "fks": [],
+  "checks": [
+   {
+    "name": "chk_status_transition_different",
+    "sql": "CHECK (from_status <> to_status)"
+   }
+  ],
+  "indexes": [
+   {
+    "name": "uniq_status_transition_entity_from_to",
+    "unique": true,
+    "rest": "(entity_type, from_status, to_status)"
+   }
+  ]
+ }
+]
