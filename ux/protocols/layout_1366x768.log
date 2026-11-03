@@ -1,0 +1,490 @@
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK   1 login                                                     light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK   2 login              ошибка входа                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK   3 register                                                  light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK   4 register           ошибки полей                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK   5 two_factor                                                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK   6 password_change    обязательная смена                     light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK   7 password_change    добровольная смена                     light 
+This plugin does not support propagateSizeHints()
+OK   8 home               гость                                  light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK   9 home               пользователь                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  10 events                                                    light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  11 events             таблица                                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  12 events             ничего не найдено                      light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  13 events             сохранить фильтр                       light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  14 event_details                                             light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  15 event_details      распродано                             light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  16 event_details      отменено                               light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  17 event_details      завершено, есть отзывы                 light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  18 event_details      гость                                  light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  19 venues                                                    light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  20 venue_details                                             light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  21 recommendations                                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  22 favorites                                                 light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  23 favorites          пусто                                  light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  24 subscriptions                                             light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  25 subscriptions      новая подписка                         light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  26 checkout           выбор билетов                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  27 payment                                                   light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  28 payment            отказ банка                            light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  29 order_done                                                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  30 my_orders                                                 light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  31 my_orders          пусто                                  light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  32 order_details      ожидает оплаты                         light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  33 order_details      оплачен                                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  34 order_details      возвращён                              light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  35 my_tickets                                                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  36 ticket_view                                               light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  37 my_reviews                                                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  38 review_edit        пустая форма                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  39 review_edit        ошибки полей                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  40 notifications                                             light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  41 profile            вкладка: Профиль                       light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  42 profile            вкладка: Интересы                      light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  43 profile            вкладка: Уведомления                   light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  44 profile            вкладка: Безопасность                  light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  45 profile            вкладка: Интерфейс                     light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  46 profile            вкладка: Горячие клавиши               light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  47 org_events                                                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  48 event_editor       новое мероприятие                      light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  49 event_editor       ошибки полей                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  50 event_editor       опубликовано                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  51 event_editor       только просмотр                        light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  52 event_sales                                               light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  53 event_trash                                               light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  54 event_trash        администратор                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  55 import_wizard      шаг 1: файл не выбран                  light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  56 import_wizard      шаг 1: файл выбран                     light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  57 import_wizard      шаг 2: сопоставление                   light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  58 import_wizard      шаг 3: проверка                        light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  59 import_wizard      шаг 4: готово                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  60 export_wizard      шаг 1: данные                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  61 export_wizard      шаг 2: формат                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  62 export_wizard      шаг 3: готово                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  63 catalogs                                                  light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  64 catalogs           площадки                               light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  65 templates                                                 light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  66 templates          шаблон                                 light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  67 moderation                                                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  68 moderation         опубликованные                         light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  69 moderation_review  отзыв с подозрительными признаками     light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  70 admin_dashboard                                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  71 admin_users                                               light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  72 admin_user_card                                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  73 admin_user_card    своя учётная запись                    light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  74 admin_api                                                 light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  75 admin_api          источник отключён                      light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  76 admin_api          есть изменения                         light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  77 admin_cache                                               light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  78 admin_sync                                                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  79 admin_sync         конфликт версий                        light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  80 admin_sync         после запуска                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  81 admin_audit                                               light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  82 admin_logs                                                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  83 admin_settings                                            light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  84 error_403          пользователь открыл админ-раздел       light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  85 error_404          мероприятие не найдено                 light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  86 error_500                                                 light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  87 home               офлайн-режим                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  88 org_events         офлайн-режим                           light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  89 events             всплывающие уведомления                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  90 events             подтверждение действия                 light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  91 event_editor       несохранённые изменения                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  92 events             диалог ошибки                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  93 events             справка по горячим клавишам            light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  94 home               тёмная тема                            dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  95 events             тёмная тема                            dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  96 event_details      тёмная тема                            dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  97 checkout           тёмная тема                            dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  98 my_tickets         тёмная тема                            dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK  99 org_events         тёмная тема                            dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 100 event_editor       тёмная тема                            dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 101 moderation         тёмная тема                            dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 102 admin_dashboard    тёмная тема                            dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 103 admin_settings     тёмная тема                            dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 104 login              тёмная тема                            dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 105 moderation_review  тёмная тема, диалог                    dark  
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 106 events             окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 107 event_details      окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 108 checkout           окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 109 order_details      окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 110 venue_details      окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 111 event_editor       окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 112 event_sales        окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 113 admin_dashboard    окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 114 admin_users        окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 115 admin_user_card    окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 116 admin_api          окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 117 admin_cache        окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 118 admin_sync         окно 1024×768                          light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 119 home               English                                light 
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+OK 120 admin_dashboard    English                                light 
+This plugin does not support propagateSizeHints()
+
+Проверено состояний: 120, с проблемами: 0 (окно 1366×768)
