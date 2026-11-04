@@ -21,6 +21,9 @@ BEGIN
     RAISE NOTICE 'OK: %', p_msg;
 END $f$;
 
+-- Каждая проверка — вызов функции «SELECT pg_temp.expect_allowed(...)» или «SELECT pg_temp.expect_denied(...)»: SELECT без FROM
+-- здесь только вызывает функцию (CALL нужен лишь для процедур). Функция переключается на роль, выполняет переданный в
+-- тексте запрос и проверяет, что он разрешён или запрещён; сами проверяемые запросы лежат в строках-аргументах.
 SELECT pg_temp.expect_allowed('afisha_app', 'SELECT count(*) FROM event', 'afisha_app читает таблицы');
 SELECT pg_temp.expect_allowed('afisha_app', 'UPDATE event SET views_count = views_count + 1 WHERE id = 1', 'afisha_app изменяет данные');
 SELECT pg_temp.expect_allowed('afisha_app', 'SELECT fn_recommend_events(1, 5)', 'afisha_app вызывает функции');
