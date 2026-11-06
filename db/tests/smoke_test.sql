@@ -25,6 +25,10 @@ EXCEPTION WHEN OTHERS THEN
     END IF;
 END $f$;
 
+-- pg_temp.assert и pg_temp.expect_error — вспомогательные проверки: они создаются во временной схеме сеанса и после
+-- теста в базе не остаются. Внутри блоков DO их вызывают через PERFORM, а отдельной командой — «SELECT pg_temp.expect_error(...)»:
+-- в PostgreSQL функцию вызывают оператором SELECT без FROM (CALL нужен только для процедур), а возвращаемое значение не нужно.
+
 -- ---------------------------------------------------------------- 1. Покупка билетов
 DO $t$
 DECLARE o bigint; before_n int; after_n int; n int;
