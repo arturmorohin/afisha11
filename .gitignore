@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Настройки окружения и секреты: в репозиторий не попадают
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+certs/
+secrets/
+
+# Журналы, резервные копии и дампы (в них могут быть персональные данные)
+logs/
+backups/
+*.dump
+*.backup
+
+# Сборка и временные файлы
+build/
+dist/
+_build/
+*.tmp
+
+# Редакторы и операционные системы
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
