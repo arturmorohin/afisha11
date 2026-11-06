@@ -1,0 +1,861 @@
+=== Q1. Каталог: фильтр (город, категория, дата) + сортировка по дате + пагинация ===
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=7.122..9.645 rows=20 loops=1)
+   Buffers: shared hit=2558 read=331 written=7
+   ->  Nested Loop Left Join (actual time=0.216..9.637 rows=60 loops=1)
+         Buffers: shared hit=2558 read=331 written=7
+         ->  Nested Loop (actual time=0.153..7.940 rows=60 loops=1)
+               Buffers: shared hit=2280 read=195 written=4
+               ->  Nested Loop (actual time=0.143..7.900 rows=60 loops=1)
+                     Buffers: shared hit=2279 read=195 written=4
+                     ->  Nested Loop (actual time=0.132..7.848 rows=60 loops=1)
+                           Buffers: shared hit=2278 read=195 written=4
+                           ->  Index Scan using idx_event_status_start_at on event e (actual time=0.022..7.456 rows=307 loops=1)
+                                 Index Cond: ((status = 'published'::event_status) AND (start_at >= now()))
+                                 Filter: ((category_id = 2) AND (end_at > now()))
+                                 Rows Removed by Filter: 1998
+                                 Buffers: shared hit=2128 read=195 written=4
+                           ->  Memoize (actual time=0.001..0.001 rows=0 loops=307)
+                                 Cache Key: e.venue_id
+                                 Cache Mode: logical
+                                 Hits: 232  Misses: 75  Evictions: 0  Overflows: 0  Memory Usage: 7kB
+                                 Buffers: shared hit=150
+                                 ->  Index Scan using pk_venue on venue v (actual time=0.002..0.002 rows=0 loops=75)
+                                       Index Cond: (id = e.venue_id)
+                                       Filter: (city_id = 1)
+                                       Rows Removed by Filter: 1
+                                       Buffers: shared hit=150
+                     ->  Materialize (actual time=0.000..0.000 rows=1 loops=60)
+                           Buffers: shared hit=1
+                           ->  Seq Scan on category c (actual time=0.006..0.007 rows=1 loops=1)
+                                 Filter: (id = 2)
+                                 Rows Removed by Filter: 7
+                                 Buffers: shared hit=1
+               ->  Materialize (actual time=0.000..0.000 rows=1 loops=60)
+                     Buffers: shared hit=1
+                     ->  Seq Scan on city ci (actual time=0.005..0.006 rows=1 loops=1)
+                           Filter: (id = 1)
+                           Rows Removed by Filter: 4
+                           Buffers: shared hit=1
+         ->  Aggregate (actual time=0.028..0.028 rows=1 loops=60)
+               Buffers: shared hit=278 read=136 written=3
+               ->  Index Scan using idx_ticket_type_event_id on ticket_type t (actual time=0.020..0.026 rows=2 loops=60)
+                     Index Cond: (event_id = e.id)
+                     Filter: is_active
+                     Buffers: shared hit=278 read=136 written=3
+ Planning:
+   Buffers: shared hit=709 read=35
+ Planning Time: 4.008 ms
+ Execution Time: 9.792 ms
+(47 rows)
+
+=== Q2. Каталог: сортировка по рейтингу, без фильтров, первая страница ===
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=49.008..53.996 rows=20 loops=1)
+   Buffers: shared hit=6780 read=2135 written=1
+   ->  Nested Loop Left Join (actual time=49.007..53.992 rows=20 loops=1)
+         Buffers: shared hit=6780 read=2135 written=1
+         ->  Gather Merge (actual time=48.958..53.876 rows=20 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=6663 read=2134 written=1
+               ->  Sort (actual time=42.948..42.985 rows=581 loops=3)
+                     Sort Key: e.rating_avg DESC, e.rating_count DESC
+                     Sort Method: quicksort  Memory: 2453kB
+                     Buffers: shared hit=6663 read=2134 written=1
+                     Worker 0:  Sort Method: quicksort  Memory: 1506kB
+                     Worker 1:  Sort Method: quicksort  Memory: 2474kB
+                     ->  Hash Join (actual time=0.223..36.578 rows=20256 loops=3)
+                           Hash Cond: (v.city_id = ci.id)
+                           Buffers: shared hit=6577 read=2134 written=1
+                           ->  Hash Join (actual time=0.134..32.221 rows=20256 loops=3)
+                                 Hash Cond: (e.venue_id = v.id)
+                                 Buffers: shared hit=6478 read=2134 written=1
+                                 ->  Hash Join (actual time=0.038..27.444 rows=20256 loops=3)
+                                       Hash Cond: (e.category_id = c.id)
+                                       Buffers: shared hit=6460 read=2134 written=1
+                                       ->  Parallel Seq Scan on event e (actual time=0.014..24.222 rows=20256 loops=3)
+                                             Filter: ((deleted_at IS NULL) AND (status = 'published'::event_status) AND (end_at > now()) AND (start_at >= now()))
+                                             Rows Removed by Filter: 13082
+                                             Buffers: shared hit=6457 read=2134 written=1
+                                       ->  Hash (actual time=0.009..0.010 rows=8 loops=3)
+                                             Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                             Buffers: shared hit=3
+                                             ->  Seq Scan on category c (actual time=0.005..0.006 rows=8 loops=3)
+                                                   Buffers: shared hit=3
+                                 ->  Hash (actual time=0.083..0.084 rows=309 loops=3)
+                                       Buckets: 1024  Batches: 1  Memory Usage: 23kB
+                                       Buffers: shared hit=18
+                                       ->  Seq Scan on venue v (actual time=0.006..0.042 rows=309 loops=3)
+                                             Buffers: shared hit=18
+                           ->  Hash (actual time=0.018..0.020 rows=5 loops=3)
+                                 Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                 Buffers: shared hit=3
+                                 ->  Seq Scan on city ci (actual time=0.009..0.010 rows=5 loops=3)
+                                       Buffers: shared hit=3
+         ->  Aggregate (actual time=0.005..0.005 rows=1 loops=20)
+               Buffers: shared hit=117 read=1
+               ->  Index Scan using idx_ticket_type_event_id on ticket_type t (actual time=0.002..0.004 rows=2 loops=20)
+                     Index Cond: (event_id = e.id)
+                     Filter: is_active
+                     Buffers: shared hit=117 read=1
+ Planning:
+   Buffers: shared hit=30
+ Planning Time: 0.639 ms
+ Execution Time: 54.165 ms
+(52 rows)
+
+=== Q3. Полнотекстовый поиск по названию и описанию ===
+                                                        QUERY PLAN                                                        
+--------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.033..0.323 rows=20 loops=1)
+   Buffers: shared hit=201
+   ->  Nested Loop (actual time=0.032..0.321 rows=20 loops=1)
+         Join Filter: (ci.id = v.city_id)
+         Rows Removed by Join Filter: 45
+         Buffers: shared hit=201
+         ->  Nested Loop (actual time=0.026..0.304 rows=20 loops=1)
+               Buffers: shared hit=200
+               ->  Nested Loop (actual time=0.023..0.278 rows=20 loops=1)
+                     Buffers: shared hit=170
+                     ->  Index Scan using idx_event_status_start_at on event e (actual time=0.016..0.264 rows=20 loops=1)
+                           Index Cond: (status = 'published'::event_status)
+                           Filter: ((search_vector @@ '''концерт'' & ''тестов'''::tsquery) AND (end_at > now()))
+                           Rows Removed by Filter: 144
+                           Buffers: shared hit=168
+                     ->  Memoize (actual time=0.000..0.000 rows=1 loops=20)
+                           Cache Key: e.category_id
+                           Cache Mode: logical
+                           Hits: 19  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                           Buffers: shared hit=2
+                           ->  Index Only Scan using pk_category on category c (actual time=0.002..0.002 rows=1 loops=1)
+                                 Index Cond: (id = e.category_id)
+                                 Heap Fetches: 1
+                                 Buffers: shared hit=2
+               ->  Memoize (actual time=0.001..0.001 rows=1 loops=20)
+                     Cache Key: e.venue_id
+                     Cache Mode: logical
+                     Hits: 5  Misses: 15  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                     Buffers: shared hit=30
+                     ->  Index Scan using pk_venue on venue v (actual time=0.001..0.001 rows=1 loops=15)
+                           Index Cond: (id = e.venue_id)
+                           Buffers: shared hit=30
+         ->  Materialize (actual time=0.000..0.000 rows=3 loops=20)
+               Buffers: shared hit=1
+               ->  Seq Scan on city ci (actual time=0.003..0.004 rows=5 loops=1)
+                     Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=35 read=16
+ Planning Time: 1.567 ms
+ Execution Time: 0.359 ms
+(40 rows)
+
+=== Q3b. Полнотекстовый поиск по редкому слову (GIN-индекс) ===
+                                                          QUERY PLAN                                                          
+------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=1.948..1.952 rows=0 loops=1)
+   Buffers: shared hit=13 read=237 written=2
+   ->  Sort (actual time=1.947..1.951 rows=0 loops=1)
+         Sort Key: e.start_at
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=13 read=237 written=2
+         ->  Nested Loop (actual time=1.933..1.936 rows=0 loops=1)
+               Join Filter: (ci.id = v.city_id)
+               Buffers: shared hit=10 read=237 written=2
+               ->  Hash Join (actual time=1.932..1.935 rows=0 loops=1)
+                     Hash Cond: (e.venue_id = v.id)
+                     Buffers: shared hit=10 read=237 written=2
+                     ->  Nested Loop (actual time=1.862..1.864 rows=0 loops=1)
+                           Join Filter: (c.id = e.category_id)
+                           Buffers: shared hit=4 read=237 written=2
+                           ->  Bitmap Heap Scan on event e (actual time=1.862..1.862 rows=0 loops=1)
+                                 Recheck Cond: (search_vector @@ '''фестивал'' & ''77777'''::tsquery)
+                                 Filter: ((deleted_at IS NULL) AND (status = 'published'::event_status) AND (end_at > now()))
+                                 Buffers: shared hit=4 read=237 written=2
+                                 ->  Bitmap Index Scan on ft_event_search_vector (actual time=1.859..1.860 rows=0 loops=1)
+                                       Index Cond: (search_vector @@ '''фестивал'' & ''77777'''::tsquery)
+                                       Buffers: shared hit=4 read=237 written=2
+                           ->  Materialize (never executed)
+                                 ->  Seq Scan on category c (never executed)
+                     ->  Hash (actual time=0.063..0.064 rows=309 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 23kB
+                           Buffers: shared hit=6
+                           ->  Seq Scan on venue v (actual time=0.004..0.034 rows=309 loops=1)
+                                 Buffers: shared hit=6
+               ->  Materialize (never executed)
+                     ->  Seq Scan on city ci (never executed)
+ Planning:
+   Buffers: shared hit=24
+ Planning Time: 0.476 ms
+ Execution Time: 1.982 ms
+(35 rows)
+
+=== Q4. Нечёткий поиск по названию (триграммы, опечатка) ===
+                                                 QUERY PLAN                                                 
+------------------------------------------------------------------------------------------------------------
+ Limit (actual time=65.494..65.498 rows=10 loops=1)
+   Buffers: shared hit=6540 read=2328 written=993
+   ->  Sort (actual time=65.492..65.494 rows=10 loops=1)
+         Sort Key: (similarity((title)::text, 'Концерд №12345'::text)) DESC
+         Sort Method: top-N heapsort  Memory: 26kB
+         Buffers: shared hit=6540 read=2328 written=993
+         ->  Bitmap Heap Scan on event (actual time=11.804..65.245 rows=1491 loops=1)
+               Recheck Cond: ((title)::text % 'Концерд №12345'::text)
+               Rows Removed by Index Recheck: 10951
+               Filter: (deleted_at IS NULL)
+               Rows Removed by Filter: 61
+               Heap Blocks: exact=8432
+               Buffers: shared hit=6537 read=2328 written=993
+               ->  Bitmap Index Scan on ft_event_title_trgm (actual time=10.687..10.688 rows=13964 loops=1)
+                     Index Cond: ((title)::text % 'Концерд №12345'::text)
+                     Buffers: shared hit=26 read=407 written=6
+ Planning:
+   Buffers: shared hit=19 read=2
+ Planning Time: 0.533 ms
+ Execution Time: 65.545 ms
+(20 rows)
+
+=== Q5. Мои заказы (история, пагинация) ===
+                                                                       QUERY PLAN                                                                        
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.208..0.211 rows=8 loops=1)
+   Buffers: shared hit=115 read=1
+   ->  Sort (actual time=0.207..0.209 rows=8 loops=1)
+         Sort Key: o.created_at DESC
+         Sort Method: quicksort  Memory: 27kB
+         Buffers: shared hit=115 read=1
+         ->  GroupAggregate (actual time=0.195..0.201 rows=8 loops=1)
+               Group Key: o.id, u.login
+               Buffers: shared hit=115 read=1
+               ->  Sort (actual time=0.187..0.188 rows=8 loops=1)
+                     Sort Key: o.id, u.login
+                     Sort Method: quicksort  Memory: 26kB
+                     Buffers: shared hit=115 read=1
+                     ->  Nested Loop (actual time=0.058..0.164 rows=8 loops=1)
+                           Buffers: shared hit=109 read=1
+                           ->  Nested Loop (actual time=0.053..0.125 rows=8 loops=1)
+                                 Buffers: shared hit=83 read=1
+                                 ->  Nested Loop (actual time=0.046..0.085 rows=8 loops=1)
+                                       Buffers: shared hit=47 read=1
+                                       ->  Nested Loop (actual time=0.040..0.051 rows=8 loops=1)
+                                             Buffers: shared hit=15 read=1
+                                             ->  Index Scan using pk_user_account on user_account u (actual time=0.024..0.024 rows=1 loops=1)
+                                                   Index Cond: (id = 5000)
+                                                   Buffers: shared hit=5 read=1
+                                             ->  Bitmap Heap Scan on order_header o (actual time=0.012..0.020 rows=8 loops=1)
+                                                   Recheck Cond: (user_id = 5000)
+                                                   Heap Blocks: exact=8
+                                                   Buffers: shared hit=10
+                                                   ->  Bitmap Index Scan on idx_order_header_user_status (actual time=0.009..0.009 rows=8 loops=1)
+                                                         Index Cond: (user_id = 5000)
+                                                         Buffers: shared hit=2
+                                       ->  Index Scan using uniq_order_item_order_ticket_type on order_item oi (actual time=0.004..0.004 rows=1 loops=8)
+                                             Index Cond: (order_id = o.id)
+                                             Buffers: shared hit=32
+                                 ->  Index Scan using pk_ticket_type on ticket_type tt (actual time=0.004..0.004 rows=1 loops=8)
+                                       Index Cond: (id = oi.ticket_type_id)
+                                       Buffers: shared hit=34
+                           ->  Index Scan using pk_event on event e (actual time=0.004..0.004 rows=1 loops=8)
+                                 Index Cond: (id = tt.event_id)
+                                 Buffers: shared hit=25
+ Planning:
+   Buffers: shared hit=367 read=17
+ Planning Time: 1.421 ms
+ Execution Time: 0.292 ms
+(44 rows)
+
+=== Q6. Мои билеты ===
+                                                                       QUERY PLAN                                                                        
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.307..0.311 rows=20 loops=1)
+   Buffers: shared hit=136 read=16
+   ->  Sort (actual time=0.305..0.308 rows=20 loops=1)
+         Sort Key: e.start_at DESC
+         Sort Method: quicksort  Memory: 33kB
+         Buffers: shared hit=136 read=16
+         ->  Nested Loop (actual time=0.061..0.285 rows=32 loops=1)
+               Buffers: shared hit=136 read=16
+               ->  Nested Loop (actual time=0.037..0.171 rows=8 loops=1)
+                     Buffers: shared hit=120
+                     ->  Nested Loop (actual time=0.033..0.157 rows=8 loops=1)
+                           Buffers: shared hit=104
+                           ->  Nested Loop (actual time=0.027..0.093 rows=8 loops=1)
+                                 Buffers: shared hit=78
+                                 ->  Nested Loop (actual time=0.021..0.059 rows=8 loops=1)
+                                       Buffers: shared hit=42
+                                       ->  Bitmap Heap Scan on order_header o (actual time=0.013..0.021 rows=8 loops=1)
+                                             Recheck Cond: (user_id = 5000)
+                                             Heap Blocks: exact=8
+                                             Buffers: shared hit=10
+                                             ->  Bitmap Index Scan on idx_order_header_user_status (actual time=0.009..0.009 rows=8 loops=1)
+                                                   Index Cond: (user_id = 5000)
+                                                   Buffers: shared hit=2
+                                       ->  Index Scan using uniq_order_item_order_ticket_type on order_item oi (actual time=0.004..0.004 rows=1 loops=8)
+                                             Index Cond: (order_id = o.id)
+                                             Buffers: shared hit=32
+                                 ->  Index Scan using pk_ticket_type on ticket_type tt (actual time=0.004..0.004 rows=1 loops=8)
+                                       Index Cond: (id = oi.ticket_type_id)
+                                       Buffers: shared hit=34
+                           ->  Index Scan using pk_event on event e (actual time=0.007..0.007 rows=1 loops=8)
+                                 Index Cond: (id = tt.event_id)
+                                 Buffers: shared hit=25
+                     ->  Index Scan using pk_venue on venue v (actual time=0.001..0.001 rows=1 loops=8)
+                           Index Cond: (id = e.venue_id)
+                           Buffers: shared hit=16
+               ->  Index Scan using idx_ticket_order_item_id on ticket t (actual time=0.013..0.013 rows=4 loops=8)
+                     Index Cond: (order_item_id = oi.id)
+                     Buffers: shared hit=16 read=16
+ Planning:
+   Buffers: shared hit=174 read=14
+ Planning Time: 2.005 ms
+ Execution Time: 0.378 ms
+(42 rows)
+
+=== Q7. Персональные рекомендации (функция fn_recommend_events) ===
+                                                                                                                                                                                                                                                                                                                                              QUERY PLAN                                                                                                                                                                                                                                                                                                                                               
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=96.901..97.002 rows=20 loops=1)
+   Buffers: shared hit=41577 read=701 written=10
+   CTE u
+     ->  Index Scan using pk_user_account on user_account (actual time=0.015..0.020 rows=1 loops=1)
+           Index Cond: (id = '5000'::bigint)
+           Filter: (deleted_at IS NULL)
+           Buffers: shared hit=3
+   CTE ui
+     ->  Bitmap Heap Scan on user_interest (actual time=0.051..0.068 rows=3 loops=1)
+           Recheck Cond: (user_id = '5000'::bigint)
+           Heap Blocks: exact=3
+           Buffers: shared read=5
+           ->  Bitmap Index Scan on uniq_user_interest_user_interest (actual time=0.032..0.032 rows=3 loops=1)
+                 Index Cond: (user_id = '5000'::bigint)
+                 Buffers: shared read=2
+   CTE sub
+     ->  Index Scan using idx_subscription_user_id on subscription (actual time=0.065..0.072 rows=2 loops=1)
+           Index Cond: (user_id = '5000'::bigint)
+           Filter: is_active
+           Buffers: shared read=4
+   CTE aff
+     ->  GroupAggregate (actual time=0.444..0.454 rows=3 loops=1)
+           Group Key: e_6.category_id
+           Buffers: shared hit=119 read=10 written=1
+           ->  Sort (actual time=0.434..0.443 rows=13 loops=1)
+                 Sort Key: e_6.category_id
+                 Sort Method: quicksort  Memory: 25kB
+                 Buffers: shared hit=119 read=10 written=1
+                 ->  Append (actual time=0.135..0.416 rows=13 loops=1)
+                       Buffers: shared hit=119 read=10 written=1
+                       ->  Nested Loop (actual time=0.134..0.186 rows=5 loops=1)
+                             Buffers: shared hit=15 read=10 written=1
+                             ->  Bitmap Heap Scan on favorite f (actual time=0.108..0.135 rows=5 loops=1)
+                                   Recheck Cond: (user_id = '5000'::bigint)
+                                   Heap Blocks: exact=5
+                                   Buffers: shared read=8 written=1
+                                   ->  Bitmap Index Scan on uniq_favorite_user_event (actual time=0.096..0.097 rows=5 loops=1)
+                                         Index Cond: (user_id = '5000'::bigint)
+                                         Buffers: shared read=3 written=1
+                             ->  Index Scan using pk_event on event e_6 (actual time=0.007..0.007 rows=1 loops=5)
+                                   Index Cond: (id = f.event_id)
+                                   Buffers: shared hit=14 read=2
+                       ->  Nested Loop (actual time=0.059..0.226 rows=8 loops=1)
+                             Buffers: shared hit=104
+                             ->  Nested Loop (actual time=0.049..0.116 rows=8 loops=1)
+                                   Buffers: shared hit=78
+                                   ->  Nested Loop (actual time=0.036..0.075 rows=8 loops=1)
+                                         Buffers: shared hit=42
+                                         ->  Bitmap Heap Scan on order_header o_1 (actual time=0.020..0.029 rows=8 loops=1)
+                                               Recheck Cond: (user_id = '5000'::bigint)
+                                               Filter: (status = ANY ('{paid,completed}'::order_status[]))
+                                               Heap Blocks: exact=8
+                                               Buffers: shared hit=10
+                                               ->  Bitmap Index Scan on idx_order_header_user_status (actual time=0.012..0.012 rows=8 loops=1)
+                                                     Index Cond: (user_id = '5000'::bigint)
+                                                     Buffers: shared hit=2
+                                         ->  Index Only Scan using uniq_order_item_order_ticket_type on order_item oi_1 (actual time=0.005..0.005 rows=1 loops=8)
+                                               Index Cond: (order_id = o_1.id)
+                                               Heap Fetches: 8
+                                               Buffers: shared hit=32
+                                   ->  Index Scan using pk_ticket_type on ticket_type tt_1 (actual time=0.004..0.004 rows=1 loops=8)
+                                         Index Cond: (id = oi_1.ticket_type_id)
+                                         Buffers: shared hit=34
+                             ->  Index Scan using pk_event on event e_7 (actual time=0.013..0.013 rows=1 loops=8)
+                                   Index Cond: (id = tt_1.event_id)
+                                   Buffers: shared hit=25
+   CTE win
+     ->  Result (actual time=0.005..0.006 rows=1 loops=1)
+   ->  Result (actual time=96.900..96.985 rows=20 loops=1)
+         Buffers: shared hit=41577 read=701 written=10
+         ->  Sort (actual time=96.419..96.460 rows=20 loops=1)
+               Sort Key: (round(((((((LEAST('30'::numeric, ((COALESCE(sum(ui_1.weight), '0'::bigint))::numeric * 3.0))) + (LEAST(10, (((CASE WHEN (hashed SubPlan 6) THEN 3 ELSE 0 END + CASE WHEN (hashed SubPlan 8) THEN 3 ELSE 0 END) + CASE WHEN (hashed SubPlan 9) THEN 4 ELSE 0 END) + CASE WHEN (hashed SubPlan 10) THEN 5 ELSE 0 END)))::numeric) + (1.5 * (COALESCE((SubPlan 11), 0))::numeric)) + CASE WHEN (e.rating_count >= 3) THEN (e.rating_avg - '3'::numeric) ELSE '0'::numeric END) + (0.5 * ln(('1'::numeric + ((e.views_count)::numeric / 50.0))))) + (CASE WHEN (u.city_id IS NULL) THEN 0 WHEN (u.city_id = ve.city_id) THEN 3 ELSE '-3'::integer END)::numeric), 3)) DESC, e.id
+               Sort Method: top-N heapsort  Memory: 29kB
+               Buffers: shared hit=41577 read=701 written=10
+               ->  Nested Loop (actual time=80.960..96.167 rows=888 loops=1)
+                     Buffers: shared hit=41577 read=701 written=10
+                     ->  Nested Loop (actual time=80.728..81.589 rows=888 loops=1)
+                           Buffers: shared hit=37575 read=267 written=4
+                           ->  CTE Scan on u (actual time=0.018..0.019 rows=1 loops=1)
+                                 Buffers: shared hit=3
+                           ->  Hash Join (actual time=80.707..81.450 rows=888 loops=1)
+                                 Hash Cond: (e.venue_id = ve.id)
+                                 Buffers: shared hit=37572 read=267 written=4
+                                 ->  Merge Anti Join (actual time=80.606..81.092 rows=888 loops=1)
+                                       Merge Cond: (e.id = r.event_id)
+                                       Buffers: shared hit=37566 read=267 written=4
+                                       ->  Merge Anti Join (actual time=80.528..80.847 rows=888 loops=1)
+                                             Merge Cond: (e.id = tt.event_id)
+                                             Buffers: shared hit=37566 read=266 written=4
+                                             ->  Sort (actual time=80.413..80.550 rows=888 loops=1)
+                                                   Sort Key: e.id
+                                                   Sort Method: quicksort  Memory: 80kB
+                                                   Buffers: shared hit=37488 read=266 written=4
+                                                   ->  Nested Loop (actual time=79.541..80.228 rows=888 loops=1)
+                                                         Join Filter: ((u_1.birth_date IS NULL) OR (date_part('year'::text, age(((e.start_at)::date)::timestamp with time zone, (u_1.birth_date)::timestamp with time zone)) >= (e.age_limit)::double precision))
+                                                         Buffers: shared hit=37488 read=266 written=4
+                                                         ->  CTE Scan on u u_1 (actual time=0.000..0.006 rows=1 loops=1)
+                                                         ->  HashAggregate (actual time=79.480..79.766 rows=888 loops=1)
+                                                               Group Key: e.id, e.category_id, e.venue_id, e.organizer_id, e.rating_avg, e.rating_count, e.views_count, e.age_limit, e.start_at
+                                                               Batches: 1  Memory Usage: 249kB
+                                                               Buffers: shared hit=37488 read=266 written=4
+                                                               ->  Append (actual time=20.345..78.995 rows=1034 loops=1)
+                                                                     Buffers: shared hit=37488 read=266 written=4
+                                                                     ->  Nested Loop (actual time=20.344..33.618 rows=594 loops=1)
+                                                                           Buffers: shared hit=21285 read=210 written=3
+                                                                           ->  HashAggregate (actual time=0.151..0.156 rows=3 loops=1)
+                                                                                 Group Key: ui.interest_id
+                                                                                 Batches: 1  Memory Usage: 24kB
+                                                                                 Buffers: shared read=9
+                                                                                 ->  Append (actual time=0.053..0.146 rows=3 loops=1)
+                                                                                       Buffers: shared read=9
+                                                                                       ->  CTE Scan on ui (actual time=0.052..0.069 rows=3 loops=1)
+                                                                                             Buffers: shared read=5
+                                                                                       ->  CTE Scan on sub (actual time=0.075..0.075 rows=0 loops=1)
+                                                                                             Filter: (interest_id IS NOT NULL)
+                                                                                             Rows Removed by Filter: 2
+                                                                                             Buffers: shared read=4
+                                                                           ->  HashAggregate (actual time=11.088..11.118 rows=198 loops=3)
+                                                                                 Group Key: e.id, e.category_id, e.venue_id, e.organizer_id, e.rating_avg, e.rating_count, e.views_count, e.age_limit, e.start_at
+                                                                                 Batches: 1  Memory Usage: 64kB
+                                                                                 Buffers: shared hit=21285 read=201 written=3
+                                                                                 ->  Append (actual time=0.097..10.987 rows=200 loops=3)
+                                                                                       Buffers: shared hit=21285 read=201 written=3
+                                                                                       ->  Limit (actual time=0.096..6.789 rows=100 loops=3)
+                                                                                             Buffers: shared hit=9714 read=105 written=2
+                                                                                             ->  Nested Loop (actual time=0.095..6.762 rows=100 loops=3)
+                                                                                                   Buffers: shared hit=9714 read=105 written=2
+                                                                                                   ->  Nested Loop (actual time=0.056..4.409 rows=784 loops=3)
+                                                                                                         Join Filter: ((e.start_at > win.t0) AND (e.start_at < win.t1))
+                                                                                                         Rows Removed by Join Filter: 29
+                                                                                                         Buffers: shared hit=2463
+                                                                                                         ->  Index Scan using idx_event_status_start_at on event e (actual time=0.010..3.942 rows=813 loops=3)
+                                                                                                               Index Cond: (status = 'published'::event_status)
+                                                                                                               Buffers: shared hit=2463
+                                                                                                         ->  CTE Scan on win (actual time=0.000..0.000 rows=1 loops=2439)
+                                                                                                   ->  Index Only Scan using uniq_event_interest_event_interest on event_interest ei (actual time=0.003..0.003 rows=0 loops=2352)
+                                                                                                         Index Cond: ((event_id = e.id) AND (interest_id = ui.interest_id))
+                                                                                                         Heap Fetches: 300
+                                                                                                         Buffers: shared hit=7251 read=105 written=2
+                                                                                       ->  Limit (actual time=0.325..4.175 rows=100 loops=3)
+                                                                                             Buffers: shared hit=11571 read=96 written=1
+                                                                                             ->  Nested Loop (actual time=0.324..4.163 rows=100 loops=3)
+                                                                                                   Buffers: shared hit=11571 read=96 written=1
+                                                                                                   ->  Nested Loop (actual time=0.012..2.171 rows=759 loops=3)
+                                                                                                         Join Filter: ((e_1.start_at > win_1.t0) AND (e_1.start_at < win_1.t1))
+                                                                                                         Rows Removed by Join Filter: 744
+                                                                                                         Buffers: shared hit=4532 read=1
+                                                                                                         ->  Index Scan using idx_event_published_views on event e_1 (actual time=0.010..1.455 rows=1503 loops=3)
+                                                                                                               Buffers: shared hit=4532 read=1
+                                                                                                         ->  CTE Scan on win win_1 (actual time=0.000..0.000 rows=1 loops=4510)
+                                                                                                   ->  Index Only Scan using uniq_event_interest_event_interest on event_interest ei_1 (actual time=0.002..0.002 rows=0 loops=2278)
+                                                                                                         Index Cond: ((event_id = e_1.id) AND (interest_id = ui.interest_id))
+                                                                                                         Heap Fetches: 300
+                                                                                                         Buffers: shared hit=7039 read=95 written=1
+                                                                     ->  Nested Loop (actual time=12.228..45.212 rows=400 loops=1)
+                                                                           Buffers: shared hit=16198 read=54 written=1
+                                                                           ->  HashAggregate (actual time=0.460..0.472 rows=4 loops=1)
+                                                                                 Group Key: aff.category_id
+                                                                                 Batches: 1  Memory Usage: 24kB
+                                                                                 Buffers: shared hit=119 read=10 written=1
+                                                                                 ->  Append (actual time=0.448..0.455 rows=5 loops=1)
+                                                                                       Buffers: shared hit=119 read=10 written=1
+                                                                                       ->  CTE Scan on aff (actual time=0.447..0.450 rows=3 loops=1)
+                                                                                             Buffers: shared hit=119 read=10 written=1
+                                                                                       ->  CTE Scan on sub sub_1 (actual time=0.002..0.002 rows=2 loops=1)
+                                                                                             Filter: (category_id IS NOT NULL)
+                                                                           ->  Limit (actual time=11.147..11.162 rows=100 loops=4)
+                                                                                 Buffers: shared hit=16079 read=44
+                                                                                 ->  Sort (actual time=11.143..11.150 rows=100 loops=4)
+                                                                                       Sort Key: e_2.start_at
+                                                                                       Sort Method: top-N heapsort  Memory: 47kB
+                                                                                       Buffers: shared hit=16079 read=44
+                                                                                       ->  Nested Loop (actual time=5.077..10.416 rows=3838 loops=4)
+                                                                                             Buffers: shared hit=16079 read=44
+                                                                                             ->  CTE Scan on win win_2 (actual time=0.000..0.002 rows=1 loops=4)
+                                                                                             ->  Bitmap Heap Scan on event e_2 (actual time=4.973..9.118 rows=3838 loops=4)
+                                                                                                   Recheck Cond: ((category_id = aff.category_id) AND (status = 'published'::event_status) AND (start_at > win_2.t0) AND (start_at < win_2.t1) AND (deleted_at IS NULL))
+                                                                                                   Heap Blocks: exact=15351
+                                                                                                   Buffers: shared hit=16079 read=44
+                                                                                                   ->  BitmapAnd (actual time=4.462..4.462 rows=0 loops=4)
+                                                                                                         Buffers: shared hit=728 read=44
+                                                                                                         ->  Bitmap Index Scan on idx_event_category_id (actual time=1.490..1.490 rows=13983 loops=4)
+                                                                                                               Index Cond: (category_id = aff.category_id)
+                                                                                                               Buffers: shared hit=4 read=44
+                                                                                                         ->  Bitmap Index Scan on idx_event_status_start_at (actual time=2.615..2.615 rows=30390 loops=4)
+                                                                                                               Index Cond: ((status = 'published'::event_status) AND (start_at > win_2.t0) AND (start_at < win_2.t1))
+                                                                                                               Buffers: shared hit=724
+                                                                     ->  Nested Loop (actual time=0.004..0.007 rows=0 loops=1)
+                                                                           ->  CTE Scan on sub sub_2 (actual time=0.004..0.004 rows=0 loops=1)
+                                                                                 Filter: (venue_id IS NOT NULL)
+                                                                                 Rows Removed by Filter: 2
+                                                                           ->  Limit (never executed)
+                                                                                 ->  Sort (never executed)
+                                                                                       Sort Key: e_3.start_at
+                                                                                       ->  Nested Loop (never executed)
+                                                                                             ->  CTE Scan on win win_3 (never executed)
+                                                                                             ->  Bitmap Heap Scan on event e_3 (never executed)
+                                                                                                   Recheck Cond: ((venue_id = sub_2.venue_id) AND (status = 'published'::event_status) AND (start_at > win_3.t0) AND (start_at < win_3.t1) AND (deleted_at IS NULL))
+                                                                                                   ->  BitmapAnd (never executed)
+                                                                                                         ->  Bitmap Index Scan on idx_event_venue_id (never executed)
+                                                                                                               Index Cond: (venue_id = sub_2.venue_id)
+                                                                                                         ->  Bitmap Index Scan on idx_event_status_start_at (never executed)
+                                                                                                               Index Cond: ((status = 'published'::event_status) AND (start_at > win_3.t0) AND (start_at < win_3.t1))
+                                                                     ->  Nested Loop (actual time=0.002..0.004 rows=0 loops=1)
+                                                                           ->  CTE Scan on sub sub_3 (actual time=0.001..0.001 rows=0 loops=1)
+                                                                                 Filter: (organizer_id IS NOT NULL)
+                                                                                 Rows Removed by Filter: 2
+                                                                           ->  Limit (never executed)
+                                                                                 ->  Sort (never executed)
+                                                                                       Sort Key: e_4.start_at
+                                                                                       ->  Nested Loop (never executed)
+                                                                                             ->  CTE Scan on win win_4 (never executed)
+                                                                                             ->  Bitmap Heap Scan on event e_4 (never executed)
+                                                                                                   Recheck Cond: ((organizer_id = sub_3.organizer_id) AND (status = 'published'::event_status) AND (start_at > win_4.t0) AND (start_at < win_4.t1) AND (deleted_at IS NULL))
+                                                                                                   ->  BitmapAnd (never executed)
+                                                                                                         ->  Bitmap Index Scan on idx_event_organizer_id (never executed)
+                                                                                                               Index Cond: (organizer_id = sub_3.organizer_id)
+                                                                                                         ->  Bitmap Index Scan on idx_event_status_start_at (never executed)
+                                                                                                               Index Cond: ((status = 'published'::event_status) AND (start_at > win_4.t0) AND (start_at < win_4.t1))
+                                                                     ->  Limit (actual time=0.041..0.068 rows=40 loops=1)
+                                                                           Buffers: shared hit=5 read=2
+                                                                           ->  Index Scan using idx_event_rating_avg on event e_5 (actual time=0.039..0.063 rows=40 loops=1)
+                                                                                 Filter: (start_at > now())
+                                                                                 Buffers: shared hit=5 read=2
+                                             ->  Unique (actual time=0.110..0.118 rows=8 loops=1)
+                                                   Buffers: shared hit=78
+                                                   ->  Sort (actual time=0.108..0.112 rows=8 loops=1)
+                                                         Sort Key: tt.event_id
+                                                         Sort Method: quicksort  Memory: 25kB
+                                                         Buffers: shared hit=78
+                                                         ->  Nested Loop (actual time=0.044..0.103 rows=8 loops=1)
+                                                               Buffers: shared hit=78
+                                                               ->  Nested Loop (actual time=0.035..0.068 rows=8 loops=1)
+                                                                     Buffers: shared hit=42
+                                                                     ->  Bitmap Heap Scan on order_header o (actual time=0.023..0.032 rows=8 loops=1)
+                                                                           Recheck Cond: (user_id = '5000'::bigint)
+                                                                           Filter: (status = ANY ('{new,paid,completed}'::order_status[]))
+                                                                           Heap Blocks: exact=8
+                                                                           Buffers: shared hit=10
+                                                                           ->  Bitmap Index Scan on idx_order_header_user_status (actual time=0.012..0.012 rows=8 loops=1)
+                                                                                 Index Cond: (user_id = '5000'::bigint)
+                                                                                 Buffers: shared hit=2
+                                                                     ->  Index Only Scan using uniq_order_item_order_ticket_type on order_item oi (actual time=0.004..0.004 rows=1 loops=8)
+                                                                           Index Cond: (order_id = o.id)
+                                                                           Heap Fetches: 8
+                                                                           Buffers: shared hit=32
+                                                               ->  Index Scan using pk_ticket_type on ticket_type tt (actual time=0.004..0.004 rows=1 loops=8)
+                                                                     Index Cond: (id = oi.ticket_type_id)
+                                                                     Buffers: shared hit=34
+                                       ->  Sort (actual time=0.076..0.077 rows=0 loops=1)
+                                             Sort Key: r.event_id
+                                             Sort Method: quicksort  Memory: 25kB
+                                             Buffers: shared read=1
+                                             ->  Seq Scan on recommendation r (actual time=0.075..0.075 rows=0 loops=1)
+                                                   Filter: (is_dismissed AND (user_id = '5000'::bigint))
+                                                   Rows Removed by Filter: 5
+                                                   Buffers: shared read=1
+                                 ->  Hash (actual time=0.076..0.076 rows=309 loops=1)
+                                       Buckets: 1024  Batches: 1  Memory Usage: 23kB
+                                       Buffers: shared hit=6
+                                       ->  Seq Scan on venue ve (actual time=0.006..0.038 rows=309 loops=1)
+                                             Buffers: shared hit=6
+                     ->  Aggregate (actual time=0.011..0.011 rows=1 loops=888)
+                           Buffers: shared hit=4002 read=434 written=6
+                           ->  Sort (actual time=0.010..0.010 rows=1 loops=888)
+                                 Sort Key: ui_1.weight DESC
+                                 Sort Method: quicksort  Memory: 25kB
+                                 Buffers: shared hit=4002 read=434 written=6
+                                 ->  Nested Loop (actual time=0.006..0.009 rows=1 loops=888)
+                                       Join Filter: (ei_2.interest_id = ui_1.interest_id)
+                                       Rows Removed by Join Filter: 5
+                                       Buffers: shared hit=3999 read=434 written=6
+                                       ->  Index Only Scan using uniq_event_interest_event_interest on event_interest ei_2 (actual time=0.004..0.008 rows=2 loops=888)
+                                             Index Cond: (event_id = e.id)
+                                             Heap Fetches: 1770
+                                             Buffers: shared hit=3998 read=434 written=6
+                                       ->  Materialize (actual time=0.000..0.000 rows=3 loops=1770)
+                                             Buffers: shared hit=1
+                                             ->  Hash Join (actual time=0.015..0.019 rows=3 loops=1)
+                                                   Hash Cond: (i.id = ui_1.interest_id)
+                                                   Buffers: shared hit=1
+                                                   ->  Seq Scan on interest i (actual time=0.004..0.005 rows=16 loops=1)
+                                                         Buffers: shared hit=1
+                                                   ->  Hash (actual time=0.004..0.005 rows=3 loops=1)
+                                                         Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                         ->  CTE Scan on ui ui_1 (actual time=0.001..0.002 rows=3 loops=1)
+                     SubPlan 6
+                       ->  CTE Scan on sub sub_4 (actual time=0.000..0.001 rows=2 loops=1)
+                     SubPlan 8
+                       ->  Nested Loop (actual time=0.012..0.014 rows=0 loops=1)
+                             ->  Unique (actual time=0.005..0.007 rows=1 loops=1)
+                                   ->  Sort (actual time=0.004..0.005 rows=2 loops=1)
+                                         Sort Key: sub_5.interest_id
+                                         Sort Method: quicksort  Memory: 25kB
+                                         ->  CTE Scan on sub sub_5 (actual time=0.001..0.001 rows=2 loops=1)
+                             ->  Bitmap Heap Scan on event_interest ei_3 (actual time=0.002..0.003 rows=0 loops=1)
+                                   Recheck Cond: (interest_id = sub_5.interest_id)
+                                   ->  Bitmap Index Scan on idx_event_interest_interest_id (actual time=0.001..0.001 rows=0 loops=1)
+                                         Index Cond: (interest_id = sub_5.interest_id)
+                     SubPlan 9
+                       ->  CTE Scan on sub sub_6 (actual time=0.000..0.001 rows=2 loops=1)
+                     SubPlan 10
+                       ->  CTE Scan on sub sub_7 (actual time=0.001..0.001 rows=2 loops=1)
+                     SubPlan 11
+                       ->  CTE Scan on aff aff_1 (actual time=0.000..0.000 rows=0 loops=888)
+                             Filter: (category_id = e.category_id)
+                             Rows Removed by Filter: 3
+         SubPlan 12
+           ->  CTE Scan on sub sub_8 (actual time=0.001..0.001 rows=2 loops=1)
+         SubPlan 14
+           ->  Nested Loop (actual time=0.013..0.014 rows=0 loops=1)
+                 ->  Unique (actual time=0.005..0.006 rows=1 loops=1)
+                       ->  Sort (actual time=0.005..0.005 rows=2 loops=1)
+                             Sort Key: sub_9.interest_id
+                             Sort Method: quicksort  Memory: 25kB
+                             ->  CTE Scan on sub sub_9 (actual time=0.001..0.001 rows=2 loops=1)
+                 ->  Bitmap Heap Scan on event_interest ei_4 (actual time=0.003..0.003 rows=0 loops=1)
+                       Recheck Cond: (interest_id = sub_9.interest_id)
+                       ->  Bitmap Index Scan on idx_event_interest_interest_id (actual time=0.001..0.001 rows=0 loops=1)
+                             Index Cond: (interest_id = sub_9.interest_id)
+         SubPlan 15
+           ->  CTE Scan on sub sub_10 (actual time=0.000..0.001 rows=2 loops=1)
+         SubPlan 16
+           ->  CTE Scan on sub sub_11 (actual time=0.000..0.000 rows=2 loops=1)
+         SubPlan 17
+           ->  CTE Scan on aff aff_2 (actual time=0.000..0.000 rows=0 loops=20)
+                 Filter: (category_id = e.category_id)
+                 Rows Removed by Filter: 3
+ Planning:
+   Buffers: shared hit=1296 read=53
+ Planning Time: 7.659 ms
+ Execution Time: 98.397 ms
+(332 rows)
+
+=== Q8. Лента уведомлений пользователя (непрочитанные) ===
+                                                      QUERY PLAN                                                      
+----------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.069..0.071 rows=10 loops=1)
+   Buffers: shared read=12
+   ->  Sort (actual time=0.069..0.069 rows=10 loops=1)
+         Sort Key: created_at DESC
+         Sort Method: quicksort  Memory: 26kB
+         Buffers: shared read=12
+         ->  Bitmap Heap Scan on notification (actual time=0.026..0.062 rows=10 loops=1)
+               Recheck Cond: ((user_id = 5000) AND (NOT is_read))
+               Heap Blocks: exact=10
+               Buffers: shared read=12
+               ->  Bitmap Index Scan on idx_notification_user_read_created (actual time=0.016..0.016 rows=10 loops=1)
+                     Index Cond: ((user_id = 5000) AND (is_read = false))
+                     Buffers: shared read=2
+ Planning:
+   Buffers: shared hit=70 read=3 written=2
+ Planning Time: 0.299 ms
+ Execution Time: 0.091 ms
+(17 rows)
+
+=== Q9. Кэш внешних API: поиск актуальной записи по ключу ===
+                                                             QUERY PLAN                                                              
+-------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on api_cache (actual time=1.136..1.138 rows=0 loops=1)
+   Recheck Cond: (api_source_id = 2)
+   Filter: ((expires_at > now()) AND ((cache_key)::text = 'ded837d589357443afa5f7b1853b900b7e733ef5289d181074cdc101b5345252'::text))
+   Rows Removed by Filter: 1668
+   Heap Blocks: exact=144
+   Buffers: shared hit=1 read=146
+   ->  Bitmap Index Scan on idx_api_cache_source_status (actual time=0.076..0.077 rows=1668 loops=1)
+         Index Cond: (api_source_id = 2)
+         Buffers: shared read=3
+ Planning:
+   Buffers: shared hit=73 read=6
+ Planning Time: 0.523 ms
+ Execution Time: 1.149 ms
+(13 rows)
+
+=== Q10. Журнал аудита: фильтр по действию и периоду, постранично ===
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.033..0.242 rows=50 loops=1)
+   Buffers: shared read=52 written=1
+   ->  Index Scan using idx_audit_log_action_created on audit_log (actual time=0.032..0.237 rows=50 loops=1)
+         Index Cond: (((action)::text = 'status_change'::text) AND (created_at >= (now() - '7 days'::interval)))
+         Buffers: shared read=52 written=1
+ Planning:
+   Buffers: shared hit=90 read=7
+ Planning Time: 0.256 ms
+ Execution Time: 0.253 ms
+(9 rows)
+
+=== Q11. Панель администратора: сводка ===
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop (actual time=103.711..103.857 rows=1 loops=1)
+   Buffers: shared hit=11203 read=3406 written=602
+   InitPlan 1 (returns $1)
+     ->  Finalize Aggregate (actual time=25.543..25.651 rows=1 loops=1)
+           Buffers: shared hit=665 read=1263 written=286
+           ->  Gather (actual time=25.331..25.643 rows=2 loops=1)
+                 Workers Planned: 1
+                 Workers Launched: 1
+                 Buffers: shared hit=665 read=1263 written=286
+                 ->  Partial Aggregate (actual time=22.641..22.643 rows=1 loops=2)
+                       Buffers: shared hit=665 read=1263 written=286
+                       ->  Parallel Seq Scan on order_header (actual time=0.015..20.291 rows=44801 loops=2)
+                             Filter: (created_at > (now() - '1 day'::interval))
+                             Rows Removed by Filter: 25270
+                             Buffers: shared hit=665 read=1263 written=286
+   InitPlan 2 (returns $3)
+     ->  Finalize Aggregate (actual time=21.104..21.129 rows=1 loops=1)
+           Buffers: shared hit=1928
+           ->  Gather (actual time=20.988..21.119 rows=2 loops=1)
+                 Workers Planned: 1
+                 Workers Launched: 1
+                 Buffers: shared hit=1928
+                 ->  Partial Aggregate (actual time=17.896..17.897 rows=1 loops=2)
+                       Buffers: shared hit=1928
+                       ->  Parallel Seq Scan on order_header order_header_1 (actual time=0.014..14.080 rows=44802 loops=2)
+                             Filter: ((status = ANY ('{paid,completed}'::order_status[])) AND (paid_at > (now() - '1 day'::interval)))
+                             Rows Removed by Filter: 25269
+                             Buffers: shared hit=1928
+   InitPlan 3 (returns $4)
+     ->  Aggregate (actual time=4.444..4.445 rows=1 loops=1)
+           Buffers: shared hit=1 read=462 written=104
+           ->  Bitmap Heap Scan on review (actual time=0.299..4.319 rows=2213 loops=1)
+                 Recheck Cond: ((status = 'pending'::review_status) AND (deleted_at IS NULL))
+                 Heap Blocks: exact=453
+                 Buffers: shared hit=1 read=462 written=104
+                 ->  Bitmap Index Scan on idx_review_moderation_queue (actual time=0.251..0.252 rows=2213 loops=1)
+                       Buffers: shared read=10 written=1
+   InitPlan 4 (returns $5)
+     ->  Aggregate (actual time=3.923..3.925 rows=1 loops=1)
+           Buffers: shared read=839 written=17
+           ->  Bitmap Heap Scan on api_request_log (actual time=0.181..3.864 rows=833 loops=1)
+                 Recheck Cond: ((created_at > (now() - '1 day'::interval)) AND (error_message IS NOT NULL))
+                 Heap Blocks: exact=833
+                 Buffers: shared read=839 written=17
+                 ->  Bitmap Index Scan on idx_api_request_log_errors (actual time=0.094..0.094 rows=833 loops=1)
+                       Index Cond: (created_at > (now() - '1 day'::interval))
+                       Buffers: shared read=6
+   InitPlan 5 (returns $6)
+     ->  Aggregate (actual time=0.795..0.795 rows=1 loops=1)
+           Buffers: shared hit=144
+           ->  Seq Scan on api_cache (actual time=0.008..0.541 rows=5005 loops=1)
+                 Buffers: shared hit=144
+   InitPlan 6 (returns $7)
+     ->  Aggregate (actual time=0.018..0.019 rows=1 loops=1)
+           Buffers: shared read=1
+           ->  Seq Scan on import_job (actual time=0.017..0.017 rows=0 loops=1)
+                 Filter: ((status = 'failed'::job_status) AND (created_at > (now() - '7 days'::interval)))
+                 Rows Removed by Filter: 5
+                 Buffers: shared read=1
+   InitPlan 7 (returns $8)
+     ->  Aggregate (actual time=0.013..0.014 rows=1 loops=1)
+           Buffers: shared read=1
+           ->  Seq Scan on sync_operation (actual time=0.010..0.011 rows=3 loops=1)
+                 Filter: (status = ANY ('{pending,conflict,failed}'::sync_status[]))
+                 Rows Removed by Filter: 2
+                 Buffers: shared read=1
+   ->  Aggregate (actual time=7.993..7.994 rows=1 loops=1)
+         Buffers: shared hit=23 read=691 written=195
+         ->  Seq Scan on user_account (actual time=0.005..6.954 rows=20006 loops=1)
+               Filter: (deleted_at IS NULL)
+               Buffers: shared hit=23 read=691 written=195
+   ->  Aggregate (actual time=39.849..39.850 rows=1 loops=1)
+         Buffers: shared hit=8442 read=149
+         ->  Seq Scan on event (actual time=0.007..34.227 rows=98013 loops=1)
+               Filter: (deleted_at IS NULL)
+               Rows Removed by Filter: 2000
+               Buffers: shared hit=8442 read=149
+ Planning:
+   Buffers: shared hit=365 read=21 written=7
+ Planning Time: 1.108 ms
+ Execution Time: 103.967 ms
+(81 rows)
+
+=== Q12. Отчёт по продажам мероприятий организатора ===
+                                                                                            QUERY PLAN                                                                                             
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=39.515..39.522 rows=20 loops=1)
+   Buffers: shared hit=7887 read=3674 written=103
+   ->  Sort (actual time=39.513..39.518 rows=20 loops=1)
+         Sort Key: ((COALESCE((sum(((oi.quantity)::numeric * oi.unit_price)) FILTER (WHERE (o.status = ANY ('{paid,completed}'::order_status[])))), '0'::numeric))::numeric(12,2)) DESC NULLS LAST
+         Sort Method: top-N heapsort  Memory: 28kB
+         Buffers: shared hit=7887 read=3674 written=103
+         ->  Nested Loop Left Join (actual time=0.261..39.100 rows=1000 loops=1)
+               Buffers: shared hit=7887 read=3674 written=103
+               ->  Nested Loop (actual time=0.179..21.711 rows=1000 loops=1)
+                     Buffers: shared hit=3300 read=2317 written=68
+                     ->  Nested Loop (actual time=0.167..3.705 rows=500 loops=1)
+                           Buffers: shared hit=1886 read=271 written=10
+                           ->  Bitmap Heap Scan on event (actual time=0.161..1.252 rows=500 loops=1)
+                                 Recheck Cond: (organizer_id = 1050)
+                                 Heap Blocks: exact=561
+                                 Buffers: shared hit=496 read=67 written=3
+                                 ->  Bitmap Index Scan on idx_event_organizer_id (actual time=0.105..0.105 rows=563 loops=1)
+                                       Index Cond: (organizer_id = 1050)
+                                       Buffers: shared read=2
+                           ->  Index Scan using pk_event on event e (actual time=0.004..0.004 rows=1 loops=500)
+                                 Index Cond: (id = event.id)
+                                 Buffers: shared hit=1343 read=204 written=7
+                     ->  Index Scan using idx_ticket_type_event_id on ticket_type tt (actual time=0.024..0.035 rows=2 loops=500)
+                           Index Cond: (event_id = e.id)
+                           Buffers: shared hit=1414 read=2046 written=58
+               ->  Aggregate (actual time=0.017..0.017 rows=1 loops=1000)
+                     Buffers: shared hit=4587 read=1357 written=35
+                     ->  Nested Loop (actual time=0.016..0.016 rows=1 loops=1000)
+                           Buffers: shared hit=4587 read=1357 written=35
+                           ->  Index Scan using idx_order_item_ticket_type_id on order_item oi (actual time=0.011..0.011 rows=1 loops=1000)
+                                 Index Cond: (ticket_type_id = tt.id)
+                                 Buffers: shared hit=2638 read=1098 written=27
+                           ->  Index Scan using pk_order_header on order_header o (actual time=0.005..0.005 rows=1 loops=736)
+                                 Index Cond: (id = oi.order_id)
+                                 Buffers: shared hit=1949 read=259 written=8
+ Planning:
+   Buffers: shared hit=63
+ Planning Time: 0.774 ms
+ Execution Time: 39.572 ms
+(39 rows)
+
+=== Q13. Очередь модерации отзывов ===
+                                                    QUERY PLAN                                                    
+------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.018..0.485 rows=50 loops=1)
+   Buffers: shared hit=169 read=30
+   ->  Nested Loop (actual time=0.017..0.480 rows=50 loops=1)
+         Buffers: shared hit=169 read=30
+         ->  Merge Join (actual time=0.013..0.229 rows=50 loops=1)
+               Merge Cond: (r.user_id = u.id)
+               Buffers: shared hit=15 read=22
+               ->  Index Scan using idx_review_user_id on review r (actual time=0.007..0.061 rows=50 loops=1)
+                     Filter: ((deleted_at IS NULL) AND (status = 'pending'::review_status))
+                     Rows Removed by Filter: 290
+                     Buffers: shared hit=12
+               ->  Index Scan using pk_user_account on user_account u (actual time=0.003..0.118 rows=617 loops=1)
+                     Buffers: shared hit=3 read=22
+         ->  Index Scan using pk_event on event e (actual time=0.004..0.004 rows=1 loops=50)
+               Index Cond: (id = r.event_id)
+               Buffers: shared hit=148 read=8
+ Planning:
+   Buffers: shared hit=29 read=7
+ Planning Time: 0.528 ms
+ Execution Time: 0.514 ms
+(20 rows)
+
