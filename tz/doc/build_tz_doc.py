@@ -24,8 +24,8 @@ from docmodel import Doc                                              # noqa: E4
 
 OUT = os.path.join(TZ, "ТЗ_Афиша11.docx")
 BUILD = os.path.join(HERE, "_build")
-VERSION = "1.0"
-DATE = "01.11.2026"
+VERSION = "1.1"
+DATE = "06.11.2026"
 
 
 class X:
