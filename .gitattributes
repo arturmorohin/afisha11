@@ -1,0 +1,12 @@
+# Единые окончания строк: в рабочей папке всегда LF (важно для скриптов psql и shell на Windows)
+* text=auto eol=lf
+
+# Файлы, которые хранятся с окончаниями строк Windows (CRLF), не преобразуются
+*.csv -text
+tz/src/SRS.txt -text
+
+# Двоичные файлы
+*.png binary
+*.docx binary
+*.pdf binary
+*.zip binary
