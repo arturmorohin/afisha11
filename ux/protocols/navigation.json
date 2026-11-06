@@ -1,0 +1,1640 @@
+{
+ "results": [
+  {
+   "id": "login.submit",
+   "src": "login",
+   "dst": "home",
+   "action": "Кнопка «Войти», данные верны",
+   "status": "ok",
+   "detail": "",
+   "ms": 141,
+   "bound": [
+    "app/screens/auth.py:74"
+   ]
+  },
+  {
+   "id": "login.submit_2fa",
+   "src": "login",
+   "dst": "two_factor",
+   "action": "Кнопка «Войти», данные верны, роль admin или включена 2FA",
+   "status": "ok",
+   "detail": "",
+   "ms": 49,
+   "bound": [
+    "app/screens/auth.py:75"
+   ]
+  },
+  {
+   "id": "login.register",
+   "src": "login",
+   "dst": "register",
+   "action": "Ссылка «Регистрация»",
+   "status": "ok",
+   "detail": "",
+   "ms": 57,
+   "bound": [
+    "app/screens/auth.py:77"
+   ]
+  },
+  {
+   "id": "login.guest",
+   "src": "login",
+   "dst": "home",
+   "action": "Кнопка «Войти как гость»",
+   "status": "ok",
+   "detail": "",
+   "ms": 144,
+   "bound": [
+    "app/screens/auth.py:78"
+   ]
+  },
+  {
+   "id": "login.fail",
+   "src": "login",
+   "dst": "login",
+   "action": "Неверный пароль / сервер недоступен",
+   "status": "ok",
+   "detail": "",
+   "ms": 36,
+   "bound": [
+    "app/screens/auth.py:76"
+   ]
+  },
+  {
+   "id": "two_factor.ok",
+   "src": "two_factor",
+   "dst": "home",
+   "action": "Верный код, роль user / organizer / moderator",
+   "status": "ok",
+   "detail": "",
+   "ms": 146,
+   "bound": [
+    "app/screens/auth.py:243"
+   ]
+  },
+  {
+   "id": "two_factor.ok_admin",
+   "src": "two_factor",
+   "dst": "admin_dashboard",
+   "action": "Верный код, роль admin",
+   "status": "ok",
+   "detail": "",
+   "ms": 141,
+   "bound": [
+    "app/screens/auth.py:244"
+   ]
+  },
+  {
+   "id": "two_factor.back",
+   "src": "two_factor",
+   "dst": "login",
+   "action": "Ссылка «Назад»",
+   "status": "ok",
+   "detail": "",
+   "ms": 51,
+   "bound": [
+    "app/screens/auth.py:245"
+   ]
+  },
+  {
+   "id": "register.submit",
+   "src": "register",
+   "dst": "home",
+   "action": "Кнопка «Создать аккаунт», данные верны",
+   "status": "ok",
+   "detail": "",
+   "ms": 150,
+   "bound": [
+    "app/screens/auth.py:174"
+   ]
+  },
+  {
+   "id": "register.to_login",
+   "src": "register",
+   "dst": "login",
+   "action": "Ссылка «Уже есть аккаунт»",
+   "status": "ok",
+   "detail": "",
+   "ms": 56,
+   "bound": [
+    "app/screens/auth.py:175"
+   ]
+  },
+  {
+   "id": "password_change.save",
+   "src": "password_change",
+   "dst": "home",
+   "action": "Кнопка «Сохранить пароль»",
+   "status": "ok",
+   "detail": "",
+   "ms": 159,
+   "bound": [
+    "app/screens/auth.py:298"
+   ]
+  },
+  {
+   "id": "password_change.cancel",
+   "src": "password_change",
+   "dst": "profile",
+   "action": "Кнопка «Отмена»",
+   "status": "ok",
+   "detail": "",
+   "ms": 184,
+   "bound": [
+    "app/screens/auth.py:299"
+   ]
+  },
+  {
+   "id": "home.category",
+   "src": "home",
+   "dst": "events",
+   "action": "Плитка категории / «Все мероприятия»",
+   "status": "ok",
+   "detail": "",
+   "ms": 224,
+   "bound": [
+    "app/screens/catalog.py:53"
+   ]
+  },
+  {
+   "id": "home.event",
+   "src": "home",
+   "dst": "event_details",
+   "action": "Карточка мероприятия в подборке",
+   "status": "ok",
+   "detail": "",
+   "ms": 180,
+   "bound": [
+    "app/screens/catalog.py:58",
+    "app/screens/catalog.py:58"
+   ]
+  },
+  {
+   "id": "home.recommendations",
+   "src": "home",
+   "dst": "recommendations",
+   "action": "Блок «Рекомендуем вам», ссылка «Все рекомендации»",
+   "status": "ok",
+   "detail": "",
+   "ms": 283,
+   "bound": [
+    "app/screens/catalog.py:64"
+   ]
+  },
+  {
+   "id": "home.venues",
+   "src": "home",
+   "dst": "venues",
+   "action": "Пункт меню «Площадки»",
+   "status": "ok",
+   "detail": "",
+   "ms": 201,
+   "bound": [
+    "app/screens/catalog.py:79"
+   ]
+  },
+  {
+   "id": "home.search",
+   "src": "home",
+   "dst": "events",
+   "action": "Строка глобального поиска (Ctrl+F)",
+   "status": "ok",
+   "detail": "",
+   "ms": 203,
+   "bound": [
+    "app/screens/catalog.py:33"
+   ]
+  },
+  {
+   "id": "events.open",
+   "src": "events",
+   "dst": "event_details",
+   "action": "Клик по карточке или Enter",
+   "status": "ok",
+   "detail": "",
+   "ms": 205,
+   "bound": [
+    "app/screens/catalog.py:285",
+    "app/screens/catalog.py:298"
+   ]
+  },
+  {
+   "id": "events.favorite",
+   "src": "events",
+   "dst": "events",
+   "action": "Кнопка «♥» на карточке",
+   "status": "ok",
+   "detail": "",
+   "ms": 171,
+   "bound": [
+    "app/screens/catalog.py:285"
+   ]
+  },
+  {
+   "id": "events.save_filter",
+   "src": "events",
+   "dst": "DIALOG:save_filter",
+   "action": "Кнопка «Сохранить фильтр»",
+   "status": "ok",
+   "detail": "",
+   "ms": 153,
+   "bound": [
+    "app/screens/catalog.py:125"
+   ]
+  },
+  {
+   "id": "events.venue",
+   "src": "events",
+   "dst": "venue_details",
+   "action": "Ссылка на площадку в карточке",
+   "status": "ok",
+   "detail": "",
+   "ms": 222,
+   "bound": [
+    "app/screens/catalog.py:285"
+   ]
+  },
+  {
+   "id": "event_details.buy",
+   "src": "event_details",
+   "dst": "checkout",
+   "action": "Кнопка «Купить билеты»",
+   "status": "ok",
+   "detail": "",
+   "ms": 155,
+   "bound": [
+    "app/screens/catalog.py:403"
+   ]
+  },
+  {
+   "id": "event_details.review",
+   "src": "event_details",
+   "dst": "review_edit",
+   "action": "Кнопка «Оставить отзыв»",
+   "status": "ok",
+   "detail": "",
+   "ms": 90,
+   "bound": [
+    "app/screens/catalog.py:417"
+   ]
+  },
+  {
+   "id": "event_details.venue",
+   "src": "event_details",
+   "dst": "venue_details",
+   "action": "Ссылка на площадку",
+   "status": "ok",
+   "detail": "",
+   "ms": 133,
+   "bound": [
+    "app/screens/catalog.py:363"
+   ]
+  },
+  {
+   "id": "event_details.favorite",
+   "src": "event_details",
+   "dst": "event_details",
+   "action": "Кнопка «♥ В избранное»",
+   "status": "ok",
+   "detail": "",
+   "ms": 152,
+   "bound": [
+    "app/screens/catalog.py:408"
+   ]
+  },
+  {
+   "id": "event_details.subscribe",
+   "src": "event_details",
+   "dst": "DIALOG:add_subscription",
+   "action": "Кнопка «Подписаться»",
+   "status": "ok",
+   "detail": "",
+   "ms": 95,
+   "bound": [
+    "app/screens/catalog.py:411"
+   ]
+  },
+  {
+   "id": "event_details.breadcrumb",
+   "src": "event_details",
+   "dst": "events",
+   "action": "Хлебная крошка «Каталог» / Alt+←",
+   "status": "ok",
+   "detail": "",
+   "ms": 241,
+   "bound": []
+  },
+  {
+   "id": "venues.open",
+   "src": "venues",
+   "dst": "venue_details",
+   "action": "Клик по строке",
+   "status": "ok",
+   "detail": "",
+   "ms": 122,
+   "bound": [
+    "app/screens/catalog.py:500"
+   ]
+  },
+  {
+   "id": "venue_details.event",
+   "src": "venue_details",
+   "dst": "event_details",
+   "action": "Карточка мероприятия на площадке",
+   "status": "ok",
+   "detail": "",
+   "ms": 123,
+   "bound": [
+    "app/screens/catalog.py:538"
+   ]
+  },
+  {
+   "id": "venue_details.subscribe",
+   "src": "venue_details",
+   "dst": "DIALOG:add_subscription",
+   "action": "Кнопка «Подписаться на площадку»",
+   "status": "ok",
+   "detail": "",
+   "ms": 83,
+   "bound": [
+    "app/screens/catalog.py:535"
+   ]
+  },
+  {
+   "id": "recommendations.open",
+   "src": "recommendations",
+   "dst": "event_details",
+   "action": "Карточка рекомендации",
+   "status": "ok",
+   "detail": "",
+   "ms": 270,
+   "bound": [
+    "app/screens/social.py:169"
+   ]
+  },
+  {
+   "id": "recommendations.dismiss",
+   "src": "recommendations",
+   "dst": "recommendations",
+   "action": "Кнопка «Не интересно»",
+   "status": "ok",
+   "detail": "",
+   "ms": 324,
+   "bound": [
+    "app/screens/social.py:166"
+   ]
+  },
+  {
+   "id": "recommendations.interests",
+   "src": "recommendations",
+   "dst": "profile",
+   "action": "Кнопка «Настроить интересы»",
+   "status": "ok",
+   "detail": "",
+   "ms": 381,
+   "bound": [
+    "app/screens/social.py:137",
+    "app/screens/social.py:151"
+   ]
+  },
+  {
+   "id": "favorites.open",
+   "src": "favorites",
+   "dst": "event_details",
+   "action": "Клик по карточке",
+   "status": "ok",
+   "detail": "",
+   "ms": 146,
+   "bound": [
+    "app/screens/social.py:232"
+   ]
+  },
+  {
+   "id": "favorites.remove",
+   "src": "favorites",
+   "dst": "favorites",
+   "action": "Кнопка «Убрать»",
+   "status": "ok",
+   "detail": "",
+   "ms": 119,
+   "bound": [
+    "app/screens/social.py:231"
+   ]
+  },
+  {
+   "id": "favorites.catalog",
+   "src": "favorites",
+   "dst": "events",
+   "action": "Кнопка «К каталогу» (список пуст)",
+   "status": "ok",
+   "detail": "",
+   "ms": 177,
+   "bound": [
+    "app/screens/social.py:220"
+   ]
+  },
+  {
+   "id": "subscriptions.add",
+   "src": "subscriptions",
+   "dst": "DIALOG:add_subscription",
+   "action": "Кнопка «Добавить подписку»",
+   "status": "ok",
+   "detail": "",
+   "ms": 99,
+   "bound": [
+    "app/screens/social.py:252"
+   ]
+  },
+  {
+   "id": "subscriptions.toggle",
+   "src": "subscriptions",
+   "dst": "subscriptions",
+   "action": "Переключатель «Активна»",
+   "status": "ok",
+   "detail": "",
+   "ms": 99,
+   "bound": [
+    "app/screens/social.py:287"
+   ]
+  },
+  {
+   "id": "subscriptions.target",
+   "src": "subscriptions",
+   "dst": "events",
+   "action": "Ссылка на объект подписки",
+   "status": "ok",
+   "detail": "",
+   "ms": 146,
+   "bound": [
+    "app/screens/social.py:280"
+   ]
+  },
+  {
+   "id": "subscriptions.delete",
+   "src": "subscriptions",
+   "dst": "subscriptions",
+   "action": "Кнопка «Удалить»",
+   "status": "ok",
+   "detail": "",
+   "ms": 101,
+   "bound": [
+    "app/screens/social.py:293"
+   ]
+  },
+  {
+   "id": "checkout.pay",
+   "src": "checkout",
+   "dst": "payment",
+   "action": "Кнопка «Перейти к оплате»",
+   "status": "ok",
+   "detail": "",
+   "ms": 144,
+   "bound": [
+    "app/screens/purchase.py:100"
+   ]
+  },
+  {
+   "id": "checkout.no_stock",
+   "src": "checkout",
+   "dst": "checkout",
+   "action": "Недостаточно билетов",
+   "status": "ok",
+   "detail": "",
+   "ms": 83,
+   "bound": [
+    "app/screens/purchase.py:102"
+   ]
+  },
+  {
+   "id": "checkout.cancel",
+   "src": "checkout",
+   "dst": "event_details",
+   "action": "Кнопка «Отмена»",
+   "status": "ok",
+   "detail": "",
+   "ms": 120,
+   "bound": [
+    "app/screens/purchase.py:101"
+   ]
+  },
+  {
+   "id": "payment.pay",
+   "src": "payment",
+   "dst": "order_done",
+   "action": "Кнопка «Оплатить»",
+   "status": "ok",
+   "detail": "",
+   "ms": 132,
+   "bound": [
+    "app/screens/purchase.py:211"
+   ]
+  },
+  {
+   "id": "payment.fail",
+   "src": "payment",
+   "dst": "payment",
+   "action": "Банк отклонил платёж (тестовая карта 4000 0000 0000 0002)",
+   "status": "ok",
+   "detail": "",
+   "ms": 77,
+   "bound": [
+    "app/screens/purchase.py:212"
+   ]
+  },
+  {
+   "id": "payment.expired",
+   "src": "payment",
+   "dst": "my_orders",
+   "action": "Таймер резерва истёк",
+   "status": "ok",
+   "detail": "",
+   "ms": 171,
+   "bound": [
+    "app/screens/purchase.py:179"
+   ]
+  },
+  {
+   "id": "payment.cancel",
+   "src": "payment",
+   "dst": "my_orders",
+   "action": "Кнопка «Отменить заказ»",
+   "status": "ok",
+   "detail": "",
+   "ms": 171,
+   "bound": [
+    "app/screens/purchase.py:213"
+   ]
+  },
+  {
+   "id": "order_done.tickets",
+   "src": "order_done",
+   "dst": "my_tickets",
+   "action": "Кнопка «Показать билеты»",
+   "status": "ok",
+   "detail": "",
+   "ms": 99,
+   "bound": [
+    "app/screens/purchase.py:332"
+   ]
+  },
+  {
+   "id": "order_done.orders",
+   "src": "order_done",
+   "dst": "my_orders",
+   "action": "Кнопка «К моим заказам»",
+   "status": "ok",
+   "detail": "",
+   "ms": 114,
+   "bound": [
+    "app/screens/purchase.py:333"
+   ]
+  },
+  {
+   "id": "my_orders.open",
+   "src": "my_orders",
+   "dst": "order_details",
+   "action": "Клик по заказу",
+   "status": "ok",
+   "detail": "",
+   "ms": 135,
+   "bound": [
+    "app/screens/purchase.py:423"
+   ]
+  },
+  {
+   "id": "my_orders.filter",
+   "src": "my_orders",
+   "dst": "my_orders",
+   "action": "Фильтр статуса / дат",
+   "status": "ok",
+   "detail": "",
+   "ms": 115,
+   "bound": [
+    "app/screens/purchase.py:362"
+   ]
+  },
+  {
+   "id": "my_orders.catalog",
+   "src": "my_orders",
+   "dst": "events",
+   "action": "Кнопка «К каталогу» (заказов нет)",
+   "status": "ok",
+   "detail": "",
+   "ms": 183,
+   "bound": [
+    "app/screens/purchase.py:406"
+   ]
+  },
+  {
+   "id": "my_orders.pay",
+   "src": "my_orders",
+   "dst": "payment",
+   "action": "Кнопка «Оплатить» у заказа new",
+   "status": "ok",
+   "detail": "",
+   "ms": 140,
+   "bound": [
+    "app/screens/purchase.py:432"
+   ]
+  },
+  {
+   "id": "order_details.pay",
+   "src": "order_details",
+   "dst": "payment",
+   "action": "Кнопка «Оплатить» у заказа new",
+   "status": "ok",
+   "detail": "",
+   "ms": 115,
+   "bound": [
+    "app/screens/purchase.py:500"
+   ]
+  },
+  {
+   "id": "order_details.cancel",
+   "src": "order_details",
+   "dst": "my_orders",
+   "action": "Кнопка «Отменить заказ» (статус new)",
+   "status": "ok",
+   "detail": "",
+   "ms": 174,
+   "bound": [
+    "app/screens/purchase.py:503"
+   ]
+  },
+  {
+   "id": "order_details.refund",
+   "src": "order_details",
+   "dst": "my_orders",
+   "action": "Кнопка «Вернуть билеты»",
+   "status": "ok",
+   "detail": "",
+   "ms": 173,
+   "bound": [
+    "app/screens/purchase.py:516"
+   ]
+  },
+  {
+   "id": "order_details.event",
+   "src": "order_details",
+   "dst": "event_details",
+   "action": "Ссылка на мероприятие",
+   "status": "ok",
+   "detail": "",
+   "ms": 132,
+   "bound": [
+    "app/screens/purchase.py:448"
+   ]
+  },
+  {
+   "id": "order_details.tickets",
+   "src": "order_details",
+   "dst": "my_tickets",
+   "action": "Кнопка «Билеты»",
+   "status": "ok",
+   "detail": "",
+   "ms": 127,
+   "bound": [
+    "app/screens/purchase.py:508"
+   ]
+  },
+  {
+   "id": "my_tickets.show_code",
+   "src": "my_tickets",
+   "dst": "ticket_view",
+   "action": "Кнопка «Показать код»",
+   "status": "ok",
+   "detail": "",
+   "ms": 82,
+   "bound": [
+    "app/screens/purchase.py:600"
+   ]
+  },
+  {
+   "id": "my_tickets.event",
+   "src": "my_tickets",
+   "dst": "event_details",
+   "action": "Ссылка на мероприятие",
+   "status": "ok",
+   "detail": "",
+   "ms": 123,
+   "bound": [
+    "app/screens/purchase.py:603"
+   ]
+  },
+  {
+   "id": "ticket_view.close",
+   "src": "ticket_view",
+   "dst": "BACK",
+   "action": "Кнопка «Закрыть» / Esc",
+   "status": "ok",
+   "detail": "",
+   "ms": 83,
+   "bound": [
+    "app/screens/purchase.py:621",
+    "app/screens/purchase.py:641"
+   ]
+  },
+  {
+   "id": "my_reviews.edit",
+   "src": "my_reviews",
+   "dst": "review_edit",
+   "action": "Кнопка «Изменить»",
+   "status": "ok",
+   "detail": "",
+   "ms": 87,
+   "bound": [
+    "app/screens/social.py:384"
+   ]
+  },
+  {
+   "id": "my_reviews.event",
+   "src": "my_reviews",
+   "dst": "event_details",
+   "action": "Ссылка на мероприятие",
+   "status": "ok",
+   "detail": "",
+   "ms": 123,
+   "bound": [
+    "app/screens/social.py:337",
+    "app/screens/social.py:378"
+   ]
+  },
+  {
+   "id": "my_reviews.rate",
+   "src": "my_reviews",
+   "dst": "review_edit",
+   "action": "Кнопка «Оценить» у посещённого мероприятия",
+   "status": "ok",
+   "detail": "",
+   "ms": 89,
+   "bound": [
+    "app/screens/social.py:335"
+   ]
+  },
+  {
+   "id": "review_edit.submit",
+   "src": "review_edit",
+   "dst": "BACK",
+   "action": "Кнопка «Отправить на модерацию»",
+   "status": "ok",
+   "detail": "",
+   "ms": 188,
+   "bound": [
+    "app/screens/social.py:462"
+   ]
+  },
+  {
+   "id": "review_edit.cancel",
+   "src": "review_edit",
+   "dst": "BACK",
+   "action": "Кнопка «Отмена»",
+   "status": "ok",
+   "detail": "",
+   "ms": 88,
+   "bound": [
+    "app/screens/social.py:401"
+   ]
+  },
+  {
+   "id": "notifications.new_event",
+   "src": "notifications",
+   "dst": "event_details",
+   "action": "Клик по уведомлению о новом мероприятии",
+   "status": "ok",
+   "detail": "",
+   "ms": 168,
+   "bound": [
+    "app/screens/social.py:470"
+   ]
+  },
+  {
+   "id": "notifications.order",
+   "src": "notifications",
+   "dst": "order_details",
+   "action": "Клик по уведомлению о заказе",
+   "status": "ok",
+   "detail": "",
+   "ms": 166,
+   "bound": [
+    "app/screens/social.py:470"
+   ]
+  },
+  {
+   "id": "notifications.review",
+   "src": "notifications",
+   "dst": "my_reviews",
+   "action": "Клик по уведомлению об отзыве",
+   "status": "ok",
+   "detail": "",
+   "ms": 162,
+   "bound": [
+    "app/screens/social.py:470"
+   ]
+  },
+  {
+   "id": "notifications.settings",
+   "src": "notifications",
+   "dst": "profile",
+   "action": "Кнопка «Настроить типы»",
+   "status": "ok",
+   "detail": "",
+   "ms": 177,
+   "bound": [
+    "app/screens/social.py:483"
+   ]
+  },
+  {
+   "id": "profile.password",
+   "src": "profile",
+   "dst": "password_change",
+   "action": "Вкладка «Безопасность» → «Сменить пароль»",
+   "status": "ok",
+   "detail": "",
+   "ms": 239,
+   "bound": [
+    "app/screens/social.py:693"
+   ]
+  },
+  {
+   "id": "profile.logout",
+   "src": "profile",
+   "dst": "login",
+   "action": "Кнопка «Выйти»",
+   "status": "ok",
+   "detail": "",
+   "ms": 233,
+   "bound": [
+    "app/screens/social.py:579"
+   ]
+  },
+  {
+   "id": "profile.save",
+   "src": "profile",
+   "dst": "profile",
+   "action": "Кнопка «Сохранить» (Ctrl+S)",
+   "status": "ok",
+   "detail": "",
+   "ms": 357,
+   "bound": [
+    "app/screens/social.py:576"
+   ]
+  },
+  {
+   "id": "org_events.create",
+   "src": "org_events",
+   "dst": "event_editor",
+   "action": "Кнопка «Создать» (Ctrl+N)",
+   "status": "ok",
+   "detail": "",
+   "ms": 221,
+   "bound": [
+    "app/screens/organizer.py:74"
+   ]
+  },
+  {
+   "id": "org_events.edit",
+   "src": "org_events",
+   "dst": "event_editor",
+   "action": "Двойной клик по строке / «Изменить»",
+   "status": "ok",
+   "detail": "",
+   "ms": 216,
+   "bound": [
+    "app/screens/organizer.py:131",
+    "app/screens/organizer.py:149"
+   ]
+  },
+  {
+   "id": "org_events.sales",
+   "src": "org_events",
+   "dst": "event_sales",
+   "action": "Кнопка «Продажи»",
+   "status": "ok",
+   "detail": "",
+   "ms": 181,
+   "bound": [
+    "app/screens/organizer.py:150"
+   ]
+  },
+  {
+   "id": "org_events.trash",
+   "src": "org_events",
+   "dst": "event_trash",
+   "action": "Ссылка «Корзина (N)»",
+   "status": "ok",
+   "detail": "",
+   "ms": 172,
+   "bound": [
+    "app/screens/organizer.py:74"
+   ]
+  },
+  {
+   "id": "org_events.delete",
+   "src": "org_events",
+   "dst": "org_events",
+   "action": "Кнопка «Удалить»",
+   "status": "ok",
+   "detail": "",
+   "ms": 179,
+   "bound": [
+    "app/screens/organizer.py:151"
+   ]
+  },
+  {
+   "id": "org_events.import",
+   "src": "org_events",
+   "dst": "import_wizard",
+   "action": "Кнопка «Импорт» (Ctrl+I)",
+   "status": "ok",
+   "detail": "",
+   "ms": 171,
+   "bound": [
+    "app/screens/organizer.py:74"
+   ]
+  },
+  {
+   "id": "org_events.export",
+   "src": "org_events",
+   "dst": "export_wizard",
+   "action": "Кнопка «Экспорт» (Ctrl+E)",
+   "status": "ok",
+   "detail": "",
+   "ms": 170,
+   "bound": [
+    "app/screens/organizer.py:74"
+   ]
+  },
+  {
+   "id": "event_editor.save",
+   "src": "event_editor",
+   "dst": "event_editor",
+   "action": "Кнопка «Сохранить» (Ctrl+S)",
+   "status": "ok",
+   "detail": "",
+   "ms": 155,
+   "bound": [
+    "app/screens/organizer.py:348"
+   ]
+  },
+  {
+   "id": "event_editor.publish",
+   "src": "event_editor",
+   "dst": "org_events",
+   "action": "Кнопка «Опубликовать»",
+   "status": "ok",
+   "detail": "",
+   "ms": 304,
+   "bound": [
+    "app/screens/organizer.py:351"
+   ]
+  },
+  {
+   "id": "event_editor.cancel_event",
+   "src": "event_editor",
+   "dst": "org_events",
+   "action": "Кнопка «Отменить мероприятие»",
+   "status": "ok",
+   "detail": "",
+   "ms": 275,
+   "bound": [
+    "app/screens/organizer.py:354"
+   ]
+  },
+  {
+   "id": "event_editor.sales",
+   "src": "event_editor",
+   "dst": "event_sales",
+   "action": "Кнопка «Продажи»",
+   "status": "ok",
+   "detail": "",
+   "ms": 178,
+   "bound": [
+    "app/screens/organizer.py:357"
+   ]
+  },
+  {
+   "id": "event_editor.close",
+   "src": "event_editor",
+   "dst": "org_events",
+   "action": "Кнопка «Закрыть»",
+   "status": "ok",
+   "detail": "",
+   "ms": 215,
+   "bound": [
+    "app/screens/organizer.py:360"
+   ]
+  },
+  {
+   "id": "event_sales.export",
+   "src": "event_sales",
+   "dst": "export_wizard",
+   "action": "Кнопка «Экспорт отчёта»",
+   "status": "ok",
+   "detail": "",
+   "ms": 144,
+   "bound": [
+    "app/screens/organizer.py:557"
+   ]
+  },
+  {
+   "id": "event_sales.event",
+   "src": "event_sales",
+   "dst": "event_editor",
+   "action": "Кнопка «К мероприятию»",
+   "status": "ok",
+   "detail": "",
+   "ms": 169,
+   "bound": [
+    "app/screens/organizer.py:558"
+   ]
+  },
+  {
+   "id": "event_trash.restore",
+   "src": "event_trash",
+   "dst": "org_events",
+   "action": "Кнопка «Восстановить»",
+   "status": "ok",
+   "detail": "",
+   "ms": 178,
+   "bound": [
+    "app/screens/organizer.py:622"
+   ]
+  },
+  {
+   "id": "event_trash.purge",
+   "src": "event_trash",
+   "dst": "event_trash",
+   "action": "Кнопка «Удалить навсегда»",
+   "status": "ok",
+   "detail": "",
+   "ms": 100,
+   "bound": [
+    "app/screens/organizer.py:628"
+   ]
+  },
+  {
+   "id": "import_wizard.templates",
+   "src": "import_wizard",
+   "dst": "templates",
+   "action": "Ссылка «Управление шаблонами»",
+   "status": "ok",
+   "detail": "",
+   "ms": 187,
+   "bound": [
+    "app/screens/wizards.py:401"
+   ]
+  },
+  {
+   "id": "export_wizard.templates",
+   "src": "export_wizard",
+   "dst": "templates",
+   "action": "Ссылка «Управление шаблонами»",
+   "status": "ok",
+   "detail": "",
+   "ms": 155,
+   "bound": [
+    "app/screens/wizards.py:704"
+   ]
+  },
+  {
+   "id": "import_wizard.finish",
+   "src": "import_wizard",
+   "dst": "org_events",
+   "action": "Шаг 4 «Готово»",
+   "status": "ok",
+   "detail": "",
+   "ms": 338,
+   "bound": [
+    "app/screens/wizards.py:276"
+   ]
+  },
+  {
+   "id": "import_wizard.cancel",
+   "src": "import_wizard",
+   "dst": "org_events",
+   "action": "Кнопка «Отмена» на любом шаге",
+   "status": "ok",
+   "detail": "",
+   "ms": 183,
+   "bound": [
+    "app/screens/wizards.py:276"
+   ]
+  },
+  {
+   "id": "export_wizard.finish",
+   "src": "export_wizard",
+   "dst": "org_events",
+   "action": "Шаг 3 «Готово»",
+   "status": "ok",
+   "detail": "",
+   "ms": 245,
+   "bound": [
+    "app/screens/wizards.py:568"
+   ]
+  },
+  {
+   "id": "export_wizard.cancel",
+   "src": "export_wizard",
+   "dst": "org_events",
+   "action": "Кнопка «Отмена» на шагах 1–2",
+   "status": "ok",
+   "detail": "",
+   "ms": 219,
+   "bound": [
+    "app/screens/wizards.py:568"
+   ]
+  },
+  {
+   "id": "export_wizard.finish_audit",
+   "src": "export_wizard",
+   "dst": "admin_audit",
+   "action": "Шаг 3 «Готово» (выгрузка журнала аудита)",
+   "status": "ok",
+   "detail": "",
+   "ms": 210,
+   "bound": [
+    "app/screens/wizards.py:574"
+   ]
+  },
+  {
+   "id": "export_wizard.cancel_audit",
+   "src": "export_wizard",
+   "dst": "admin_audit",
+   "action": "Кнопка «Отмена» (выгрузка журнала аудита)",
+   "status": "ok",
+   "detail": "",
+   "ms": 149,
+   "bound": [
+    "app/screens/wizards.py:571"
+   ]
+  },
+  {
+   "id": "catalogs.crud",
+   "src": "catalogs",
+   "dst": "catalogs",
+   "action": "Вкладки «Категории / Интересы / Площадки / Города»",
+   "status": "ok",
+   "detail": "",
+   "ms": 260,
+   "bound": [
+    "app/screens/organizer.py:683"
+   ]
+  },
+  {
+   "id": "moderation.open",
+   "src": "moderation",
+   "dst": "moderation_review",
+   "action": "Клик по отзыву",
+   "status": "ok",
+   "detail": "",
+   "ms": 121,
+   "bound": [
+    "app/screens/moderation.py:113",
+    "app/screens/moderation.py:123"
+   ]
+  },
+  {
+   "id": "moderation_review.approve",
+   "src": "moderation_review",
+   "dst": "moderation",
+   "action": "Кнопка «Одобрить»",
+   "status": "ok",
+   "detail": "",
+   "ms": 139,
+   "bound": [
+    "app/screens/moderation.py:231"
+   ]
+  },
+  {
+   "id": "moderation_review.reject",
+   "src": "moderation_review",
+   "dst": "moderation",
+   "action": "Кнопка «Отклонить» (обязательна причина)",
+   "status": "ok",
+   "detail": "",
+   "ms": 138,
+   "bound": [
+    "app/screens/moderation.py:226"
+   ]
+  },
+  {
+   "id": "admin_dashboard.users",
+   "src": "admin_dashboard",
+   "dst": "admin_users",
+   "action": "Плитка «Пользователи»",
+   "status": "ok",
+   "detail": "",
+   "ms": 174,
+   "bound": [
+    "app/screens/admin.py:56"
+   ]
+  },
+  {
+   "id": "admin_dashboard.api_errors",
+   "src": "admin_dashboard",
+   "dst": "admin_api",
+   "action": "Плитка «Ошибки API»",
+   "status": "ok",
+   "detail": "",
+   "ms": 181,
+   "bound": [
+    "app/screens/admin.py:56"
+   ]
+  },
+  {
+   "id": "admin_dashboard.reviews",
+   "src": "admin_dashboard",
+   "dst": "moderation",
+   "action": "Плитка «Отзывы на проверке»",
+   "status": "ok",
+   "detail": "",
+   "ms": 172,
+   "bound": [
+    "app/screens/admin.py:57"
+   ]
+  },
+  {
+   "id": "admin_dashboard.cache",
+   "src": "admin_dashboard",
+   "dst": "admin_cache",
+   "action": "Плитка «Кеш»",
+   "status": "ok",
+   "detail": "",
+   "ms": 176,
+   "bound": [
+    "app/screens/admin.py:57"
+   ]
+  },
+  {
+   "id": "admin_dashboard.audit",
+   "src": "admin_dashboard",
+   "dst": "admin_audit",
+   "action": "Плитка «Журнал аудита»",
+   "status": "ok",
+   "detail": "",
+   "ms": 178,
+   "bound": [
+    "app/screens/admin.py:58",
+    "app/screens/admin.py:80"
+   ]
+  },
+  {
+   "id": "admin_users.open",
+   "src": "admin_users",
+   "dst": "admin_user_card",
+   "action": "Клик по строке",
+   "status": "ok",
+   "detail": "",
+   "ms": 184,
+   "bound": [
+    "app/screens/admin.py:171"
+   ]
+  },
+  {
+   "id": "admin_user_card.reset_password",
+   "src": "admin_user_card",
+   "dst": "admin_user_card",
+   "action": "Кнопка «Сбросить пароль»",
+   "status": "ok",
+   "detail": "",
+   "ms": 172,
+   "bound": [
+    "app/screens/admin.py:233"
+   ]
+  },
+  {
+   "id": "admin_user_card.end_sessions",
+   "src": "admin_user_card",
+   "dst": "admin_user_card",
+   "action": "Кнопка «Завершить сессии»",
+   "status": "ok",
+   "detail": "",
+   "ms": 155,
+   "bound": [
+    "app/screens/admin.py:234"
+   ]
+  },
+  {
+   "id": "admin_user_card.block",
+   "src": "admin_user_card",
+   "dst": "admin_user_card",
+   "action": "Кнопка «Заблокировать» / «Разблокировать»",
+   "status": "ok",
+   "detail": "",
+   "ms": 145,
+   "bound": [
+    "app/screens/admin.py:235"
+   ]
+  },
+  {
+   "id": "admin_user_card.role",
+   "src": "admin_user_card",
+   "dst": "admin_user_card",
+   "action": "Кнопка «Сменить роль»",
+   "status": "ok",
+   "detail": "",
+   "ms": 150,
+   "bound": [
+    "app/screens/admin.py:242"
+   ]
+  },
+  {
+   "id": "admin_user_card.delete",
+   "src": "admin_user_card",
+   "dst": "admin_users",
+   "action": "Кнопка «Удалить»",
+   "status": "ok",
+   "detail": "",
+   "ms": 182,
+   "bound": [
+    "app/screens/admin.py:236"
+   ]
+  },
+  {
+   "id": "admin_api.save",
+   "src": "admin_api",
+   "dst": "admin_api",
+   "action": "Кнопка «Сохранить» (Ctrl+S)",
+   "status": "ok",
+   "detail": "",
+   "ms": 169,
+   "bound": [
+    "app/screens/admin_ops.py:122"
+   ]
+  },
+  {
+   "id": "admin_api.test",
+   "src": "admin_api",
+   "dst": "admin_api",
+   "action": "Кнопка «Проверить подключение»",
+   "status": "ok",
+   "detail": "",
+   "ms": 174,
+   "bound": [
+    "app/screens/admin_ops.py:119"
+   ]
+  },
+  {
+   "id": "admin_api.sync",
+   "src": "admin_api",
+   "dst": "admin_sync",
+   "action": "Кнопка «Синхронизировать сейчас»",
+   "status": "ok",
+   "detail": "",
+   "ms": 346,
+   "bound": [
+    "app/screens/admin_ops.py:120"
+   ]
+  },
+  {
+   "id": "admin_api.cache",
+   "src": "admin_api",
+   "dst": "admin_cache",
+   "action": "Ссылка «Открыть кеш источника»",
+   "status": "ok",
+   "detail": "",
+   "ms": 189,
+   "bound": [
+    "app/screens/admin_ops.py:121"
+   ]
+  },
+  {
+   "id": "admin_cache.invalidate",
+   "src": "admin_cache",
+   "dst": "admin_cache",
+   "action": "Кнопка «Инвалидировать выбранные»",
+   "status": "ok",
+   "detail": "",
+   "ms": 160,
+   "bound": [
+    "app/screens/admin_ops.py:274"
+   ]
+  },
+  {
+   "id": "admin_cache.clear",
+   "src": "admin_cache",
+   "dst": "admin_cache",
+   "action": "Кнопка «Очистить кеш»",
+   "status": "ok",
+   "detail": "",
+   "ms": 145,
+   "bound": [
+    "app/screens/admin_ops.py:203"
+   ]
+  },
+  {
+   "id": "admin_sync.run",
+   "src": "admin_sync",
+   "dst": "admin_sync",
+   "action": "Кнопка «Запустить синхронизацию» (Ctrl+Shift+S)",
+   "status": "ok",
+   "detail": "",
+   "ms": 267,
+   "bound": [
+    "app/screens/admin_ops.py:327"
+   ]
+  },
+  {
+   "id": "admin_sync.resolve",
+   "src": "admin_sync",
+   "dst": "admin_sync",
+   "action": "Конфликт в очереди → «Разрешить»",
+   "status": "ok",
+   "detail": "",
+   "ms": 180,
+   "bound": [
+    "app/screens/admin_ops.py:379"
+   ]
+  },
+  {
+   "id": "admin_audit.export",
+   "src": "admin_audit",
+   "dst": "export_wizard",
+   "action": "Кнопка «Экспорт журнала»",
+   "status": "ok",
+   "detail": "",
+   "ms": 154,
+   "bound": [
+    "app/screens/admin_ops.py:478"
+   ]
+  },
+  {
+   "id": "admin_logs.filter",
+   "src": "admin_logs",
+   "dst": "admin_logs",
+   "action": "Фильтр уровня / поиск",
+   "status": "ok",
+   "detail": "",
+   "ms": 140,
+   "bound": [
+    "app/screens/admin_ops.py:563"
+   ]
+  },
+  {
+   "id": "templates.create",
+   "src": "templates",
+   "dst": "DIALOG:template_edit",
+   "action": "Кнопка «Создать шаблон»",
+   "status": "ok",
+   "detail": "",
+   "ms": 109,
+   "bound": [
+    "app/screens/wizards.py:820"
+   ]
+  },
+  {
+   "id": "templates.edit",
+   "src": "templates",
+   "dst": "DIALOG:template_edit",
+   "action": "Кнопка «Изменить» / двойной клик по строке",
+   "status": "ok",
+   "detail": "",
+   "ms": 109,
+   "bound": [
+    "app/screens/wizards.py:828",
+    "app/screens/wizards.py:849"
+   ]
+  },
+  {
+   "id": "templates.use",
+   "src": "templates",
+   "dst": "import_wizard",
+   "action": "Кнопка «В мастер» у шаблона импорта",
+   "status": "ok",
+   "detail": "",
+   "ms": 137,
+   "bound": [
+    "app/screens/wizards.py:848"
+   ]
+  },
+  {
+   "id": "templates.use_export",
+   "src": "templates",
+   "dst": "export_wizard",
+   "action": "Кнопка «В мастер» у шаблона экспорта",
+   "status": "ok",
+   "detail": "",
+   "ms": 126,
+   "bound": [
+    "app/screens/wizards.py:848"
+   ]
+  },
+  {
+   "id": "admin_settings.save",
+   "src": "admin_settings",
+   "dst": "admin_settings",
+   "action": "Кнопка «Сохранить» (Ctrl+S)",
+   "status": "ok",
+   "detail": "",
+   "ms": 111,
+   "bound": [
+    "app/screens/admin.py:353"
+   ]
+  },
+  {
+   "id": "error_403.home",
+   "src": "error_403",
+   "dst": "home",
+   "action": "Кнопка «На главную»",
+   "status": "ok",
+   "detail": "",
+   "ms": 175,
+   "bound": [
+    "app/screens/errors.py:40"
+   ]
+  },
+  {
+   "id": "error_404.home",
+   "src": "error_404",
+   "dst": "home",
+   "action": "Кнопка «На главную»",
+   "status": "ok",
+   "detail": "",
+   "ms": 205,
+   "bound": [
+    "app/screens/errors.py:52"
+   ]
+  },
+  {
+   "id": "error_500.retry",
+   "src": "error_500",
+   "dst": "BACK",
+   "action": "Кнопка «Повторить»",
+   "status": "ok",
+   "detail": "",
+   "ms": 275,
+   "bound": [
+    "app/screens/errors.py:67"
+   ]
+  },
+  {
+   "id": "error_500.offline",
+   "src": "error_500",
+   "dst": "home",
+   "action": "Кнопка «Работать офлайн»",
+   "status": "ok",
+   "detail": "",
+   "ms": 288,
+   "bound": [
+    "app/screens/errors.py:68"
+   ]
+  }
+ ],
+ "guests": [
+  {
+   "id": "events.favorite@guest",
+   "status": "ok",
+   "detail": ""
+  },
+  {
+   "id": "event_details.buy@guest",
+   "status": "ok",
+   "detail": ""
+  },
+  {
+   "id": "event_details.favorite@guest",
+   "status": "ok",
+   "detail": ""
+  },
+  {
+   "id": "event_details.subscribe@guest",
+   "status": "ok",
+   "detail": ""
+  },
+  {
+   "id": "venue_details.subscribe@guest",
+   "status": "ok",
+   "detail": ""
+  },
+  {
+   "id": "home.recommendations@guest",
+   "status": "ok",
+   "detail": ""
+  }
+ ],
+ "extra": {
+  "guards": 225,
+  "menu": 76,
+  "hotkeys": 13,
+  "e2e_steps": [
+   "Вход (sofia)",
+   "Поиск на главной → каталог",
+   "Каталог → карточка",
+   "Карточка → оформление",
+   "Сумма заказа посчитана",
+   "Оформление → оплата",
+   "Заказ создан со статусом new",
+   "Оплата → заказ оплачен",
+   "Выпущены билеты (2 шт.)",
+   "Заказ оплачен → мои билеты",
+   "Показан код билета",
+   "Диалог билета закрыт",
+   "Заказ виден в «Мои заказы»",
+   "Возврат за >24 ч до начала"
+  ]
+ },
+ "failures": [],
+ "seconds": 66.8,
+ "transitions": 131,
+ "routes": 45
+}
