@@ -2275,14 +2275,22 @@ ALTER TABLE interest ENABLE TRIGGER USER;
 ALTER TABLE api_source ENABLE TRIGGER USER;
 ALTER TABLE app_setting ENABLE TRIGGER USER;
 
--- последовательности идентификаторов продолжаются после загруженных строк
-SELECT setval(pg_get_serial_sequence('user_role', 'id'), (SELECT max(id) FROM user_role), TRUE);
-SELECT setval(pg_get_serial_sequence('city', 'id'), (SELECT max(id) FROM city), TRUE);
-SELECT setval(pg_get_serial_sequence('category', 'id'), (SELECT max(id) FROM category), TRUE);
-SELECT setval(pg_get_serial_sequence('interest', 'id'), (SELECT max(id) FROM interest), TRUE);
-SELECT setval(pg_get_serial_sequence('api_source', 'id'), (SELECT max(id) FROM api_source), TRUE);
-SELECT setval(pg_get_serial_sequence('app_setting', 'id'), (SELECT max(id) FROM app_setting), TRUE);
-SELECT setval(pg_get_serial_sequence('status_transition', 'id'), (SELECT max(id) FROM status_transition), TRUE);
+-- Последовательности идентификаторов продолжаются после загруженных строк. Справочники вставлены с явными id, а счётчик
+-- (sequence) о них не знает: без этого первая вставка без id получила бы 1 и упала бы на дубликате ключа.
+-- setval(...) — вызов функции, а не запрос к таблице, поэтому у него нет FROM: имя таблицы передаётся строкой в
+-- pg_get_serial_sequence('city', 'id'), а новое значение счётчика считает подзапрос (SELECT max(id) FROM city).
+-- PERFORM — то же, что SELECT, но результат отбрасывается: при установке в консоли не появляются таблицы «setval».
+DO $seq$
+BEGIN
+    PERFORM setval(pg_get_serial_sequence('user_role', 'id'), (SELECT max(id) FROM user_role), TRUE);
+    PERFORM setval(pg_get_serial_sequence('city', 'id'), (SELECT max(id) FROM city), TRUE);
+    PERFORM setval(pg_get_serial_sequence('category', 'id'), (SELECT max(id) FROM category), TRUE);
+    PERFORM setval(pg_get_serial_sequence('interest', 'id'), (SELECT max(id) FROM interest), TRUE);
+    PERFORM setval(pg_get_serial_sequence('api_source', 'id'), (SELECT max(id) FROM api_source), TRUE);
+    PERFORM setval(pg_get_serial_sequence('app_setting', 'id'), (SELECT max(id) FROM app_setting), TRUE);
+    PERFORM setval(pg_get_serial_sequence('status_transition', 'id'), (SELECT max(id) FROM status_transition), TRUE);
+END
+$seq$;
 
-INSERT INTO schema_migration (version, name, checksum) VALUES ('V010', 'reference_data', 'f4fc07c7b7079f6ca47ff57dc84eefe09bf40671b0c5d9175b464a8c560d3f03') ON CONFLICT DO NOTHING;
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V010', 'reference_data', 'e2424332e548c0ac637d5f9997cd6b6a77ca779f6b416cfd0245bbe4ef4c1d7e') ON CONFLICT DO NOTHING;
 
