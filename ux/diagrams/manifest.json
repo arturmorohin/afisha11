@@ -1,0 +1,236 @@
+[
+ {
+  "file": "D00_legenda.png",
+  "svg": "D00_legenda.svg",
+  "title": "Условные обозначения",
+  "size": [
+   2493,
+   622
+  ]
+ },
+ {
+  "file": "D01_struktura_a.png",
+  "svg": "D01_struktura_a.svg",
+  "title": "Структура приложения: гость и пользователь",
+  "size": [
+   2808,
+   1906
+  ]
+ },
+ {
+  "file": "D01_struktura_b.png",
+  "svg": "D01_struktura_b.svg",
+  "title": "Структура приложения: организатор, модератор, администратор",
+  "size": [
+   2244,
+   2008
+  ]
+ },
+ {
+  "file": "D02_karta_auth.png",
+  "svg": "D02_karta_auth.svg",
+  "title": "Карта переходов: Вход и регистрация",
+  "size": [
+   1708,
+   878
+  ]
+ },
+ {
+  "file": "D03_karta_browse.png",
+  "svg": "D03_karta_browse.svg",
+  "title": "Карта переходов: Афиша",
+  "size": [
+   3035,
+   1683
+  ]
+ },
+ {
+  "file": "D04_karta_buy.png",
+  "svg": "D04_karta_buy.svg",
+  "title": "Карта переходов: Покупка и билеты",
+  "size": [
+   1606,
+   2239
+  ]
+ },
+ {
+  "file": "D05_karta_personal.png",
+  "svg": "D05_karta_personal.svg",
+  "title": "Карта переходов: Отзывы и личное",
+  "size": [
+   1776,
+   1256
+  ]
+ },
+ {
+  "file": "D06_karta_org.png",
+  "svg": "D06_karta_org.svg",
+  "title": "Карта переходов: Организатор",
+  "size": [
+   1965,
+   2053
+  ]
+ },
+ {
+  "file": "D07_karta_mod.png",
+  "svg": "D07_karta_mod.svg",
+  "title": "Карта переходов: Модерация",
+  "size": [
+   1175,
+   305
+  ]
+ },
+ {
+  "file": "D08_karta_admin.png",
+  "svg": "D08_karta_admin.svg",
+  "title": "Карта переходов: Администрирование",
+  "size": [
+   1868,
+   892
+  ]
+ },
+ {
+  "file": "D09_karta_service.png",
+  "svg": "D09_karta_service.svg",
+  "title": "Карта переходов: Служебные экраны",
+  "size": [
+   1044,
+   697
+  ]
+ },
+ {
+  "file": "D10_svyazi_razdelov.png",
+  "svg": "D10_svyazi_razdelov.svg",
+  "title": "Связи между разделами",
+  "size": [
+   2803,
+   1441
+  ]
+ },
+ {
+  "file": "D11_scenariy_1.png",
+  "svg": "D11_scenariy_1.svg",
+  "title": "Сценарий: Покупка билетов",
+  "size": [
+   1758,
+   894
+  ]
+ },
+ {
+  "file": "D12_scenariy_2.png",
+  "svg": "D12_scenariy_2.svg",
+  "title": "Сценарий: Рекомендации и подписка",
+  "size": [
+   1746,
+   569
+  ]
+ },
+ {
+  "file": "D13_scenariy_3.png",
+  "svg": "D13_scenariy_3.svg",
+  "title": "Сценарий: Отзыв и рейтинг",
+  "size": [
+   1547,
+   606
+  ]
+ },
+ {
+  "file": "D14_scenariy_4.png",
+  "svg": "D14_scenariy_4.svg",
+  "title": "Сценарий: Публикация мероприятия и импорт",
+  "size": [
+   1858,
+   592
+  ]
+ },
+ {
+  "file": "D15_scenariy_5.png",
+  "svg": "D15_scenariy_5.svg",
+  "title": "Сценарий: Модерация отзыва",
+  "size": [
+   1185,
+   272
+  ]
+ },
+ {
+  "file": "D16_scenariy_6.png",
+  "svg": "D16_scenariy_6.svg",
+  "title": "Сценарий: Администрирование внешнего API",
+  "size": [
+   1665,
+   597
+  ]
+ },
+ {
+  "file": "D17_vhod.png",
+  "svg": "D17_vhod.svg",
+  "title": "Вход в приложение",
+  "size": [
+   1757,
+   2817
+  ]
+ },
+ {
+  "file": "D18_prava_dostupa.png",
+  "svg": "D18_prava_dostupa.svg",
+  "title": "Проверка прав и служебные экраны",
+  "size": [
+   2172,
+   1697
+  ]
+ },
+ {
+  "file": "D19_zhiznennyy_cikl_order.png",
+  "svg": "D19_zhiznennyy_cikl_order.svg",
+  "title": "Заказ (order_header.status)",
+  "size": [
+   2086,
+   642
+  ]
+ },
+ {
+  "file": "D20_zhiznennyy_cikl_ticket.png",
+  "svg": "D20_zhiznennyy_cikl_ticket.svg",
+  "title": "Билет (ticket.status)",
+  "size": [
+   1375,
+   539
+  ]
+ },
+ {
+  "file": "D21_zhiznennyy_cikl_event.png",
+  "svg": "D21_zhiznennyy_cikl_event.svg",
+  "title": "Мероприятие (event.status)",
+  "size": [
+   1950,
+   564
+  ]
+ },
+ {
+  "file": "D22_zhiznennyy_cikl_review.png",
+  "svg": "D22_zhiznennyy_cikl_review.svg",
+  "title": "Отзыв (review.status)",
+  "size": [
+   1903,
+   464
+  ]
+ },
+ {
+  "file": "D23_zhiznennyy_cikl_import_job.png",
+  "svg": "D23_zhiznennyy_cikl_import_job.svg",
+  "title": "Задача импорта (import_job.status)",
+  "size": [
+   1878,
+   769
+  ]
+ },
+ {
+  "file": "D24_zhiznennyy_cikl_sync_operation.png",
+  "svg": "D24_zhiznennyy_cikl_sync_operation.svg",
+  "title": "Операция синхронизации (sync_operation.status)",
+  "size": [
+   1878,
+   681
+  ]
+ }
+]

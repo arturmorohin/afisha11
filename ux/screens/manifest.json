@@ -1,0 +1,1562 @@
+[
+ {
+  "file": "001_F01_login.png",
+  "code": "F01",
+  "route": "login",
+  "title": "Вход",
+  "role": "guest",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "002_F01_login__oshibka_vhoda.png",
+  "code": "F01",
+  "route": "login",
+  "title": "Вход",
+  "role": "guest",
+  "theme": "light",
+  "state": "ошибка входа",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "003_F02_register.png",
+  "code": "F02",
+  "route": "register",
+  "title": "Регистрация",
+  "role": "guest",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "004_F02_register__oshibki_poley.png",
+  "code": "F02",
+  "route": "register",
+  "title": "Регистрация",
+  "role": "guest",
+  "theme": "light",
+  "state": "ошибки полей",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "005_F03_two_factor.png",
+  "code": "F03",
+  "route": "two_factor",
+  "title": "Код подтверждения (2FA)",
+  "role": "guest",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "006_F04_password_change__obyazatelnaya_smena.png",
+  "code": "F04",
+  "route": "password_change",
+  "title": "Смена пароля",
+  "role": "marina",
+  "theme": "light",
+  "state": "обязательная смена",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "007_F04_password_change__dobrovolnaya_smena.png",
+  "code": "F04",
+  "route": "password_change",
+  "title": "Смена пароля",
+  "role": "user",
+  "theme": "light",
+  "state": "добровольная смена",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "008_F05_home__gost.png",
+  "code": "F05",
+  "route": "home",
+  "title": "Главная",
+  "role": "guest",
+  "theme": "light",
+  "state": "гость",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "009_F05_home__polzovatel.png",
+  "code": "F05",
+  "route": "home",
+  "title": "Главная",
+  "role": "user",
+  "theme": "light",
+  "state": "пользователь",
+  "size": [
+   1280,
+   1900
+  ]
+ },
+ {
+  "file": "010_F06_events.png",
+  "code": "F06",
+  "route": "events",
+  "title": "Каталог мероприятий",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1774
+  ]
+ },
+ {
+  "file": "011_F06_events__tablica.png",
+  "code": "F06",
+  "route": "events",
+  "title": "Каталог мероприятий",
+  "role": "user",
+  "theme": "light",
+  "state": "таблица",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "012_F06_events__nichego_ne_naydeno.png",
+  "code": "F06",
+  "route": "events",
+  "title": "Каталог мероприятий",
+  "role": "user",
+  "theme": "light",
+  "state": "ничего не найдено",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "013_F06_events__sohranit_filtr.png",
+  "code": "F06",
+  "route": "events",
+  "title": "Каталог мероприятий",
+  "role": "user",
+  "theme": "light",
+  "state": "сохранить фильтр",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "014_F07_event_details.png",
+  "code": "F07",
+  "route": "event_details",
+  "title": "Карточка мероприятия",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1281
+  ]
+ },
+ {
+  "file": "015_F07_event_details__rasprodano.png",
+  "code": "F07",
+  "route": "event_details",
+  "title": "Карточка мероприятия",
+  "role": "user",
+  "theme": "light",
+  "state": "распродано",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "016_F07_event_details__otmeneno.png",
+  "code": "F07",
+  "route": "event_details",
+  "title": "Карточка мероприятия",
+  "role": "user",
+  "theme": "light",
+  "state": "отменено",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "017_F07_event_details__zaversheno_est_otzyvy.png",
+  "code": "F07",
+  "route": "event_details",
+  "title": "Карточка мероприятия",
+  "role": "user",
+  "theme": "light",
+  "state": "завершено, есть отзывы",
+  "size": [
+   1280,
+   1221
+  ]
+ },
+ {
+  "file": "018_F07_event_details__gost.png",
+  "code": "F07",
+  "route": "event_details",
+  "title": "Карточка мероприятия",
+  "role": "guest",
+  "theme": "light",
+  "state": "гость",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "019_F08_venues.png",
+  "code": "F08",
+  "route": "venues",
+  "title": "Площадки",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "020_F09_venue_details.png",
+  "code": "F09",
+  "route": "venue_details",
+  "title": "Площадка",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   768
+  ]
+ },
+ {
+  "file": "021_F10_recommendations.png",
+  "code": "F10",
+  "route": "recommendations",
+  "title": "Рекомендации",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1900
+  ]
+ },
+ {
+  "file": "022_F11_favorites.png",
+  "code": "F11",
+  "route": "favorites",
+  "title": "Избранное",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "023_F11_favorites__pusto.png",
+  "code": "F11",
+  "route": "favorites",
+  "title": "Избранное",
+  "role": "test_user",
+  "theme": "light",
+  "state": "пусто",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "024_F12_subscriptions.png",
+  "code": "F12",
+  "route": "subscriptions",
+  "title": "Подписки",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "025_F12_subscriptions__novaya_podpiska.png",
+  "code": "F12",
+  "route": "subscriptions",
+  "title": "Подписки",
+  "role": "user",
+  "theme": "light",
+  "state": "новая подписка",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "026_F13_checkout__vybor_biletov.png",
+  "code": "F13",
+  "route": "checkout",
+  "title": "Оформление заказа",
+  "role": "user",
+  "theme": "light",
+  "state": "выбор билетов",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "027_F14_payment.png",
+  "code": "F14",
+  "route": "payment",
+  "title": "Оплата",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "028_F14_payment__otkaz_banka.png",
+  "code": "F14",
+  "route": "payment",
+  "title": "Оплата",
+  "role": "user",
+  "theme": "light",
+  "state": "отказ банка",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "029_F15_order_done.png",
+  "code": "F15",
+  "route": "order_done",
+  "title": "Заказ оплачен",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "030_F16_my_orders.png",
+  "code": "F16",
+  "route": "my_orders",
+  "title": "Мои заказы",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "031_F16_my_orders__pusto.png",
+  "code": "F16",
+  "route": "my_orders",
+  "title": "Мои заказы",
+  "role": "test_user",
+  "theme": "light",
+  "state": "пусто",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "032_F17_order_details__ozhidaet_oplaty.png",
+  "code": "F17",
+  "route": "order_details",
+  "title": "Заказ",
+  "role": "user",
+  "theme": "light",
+  "state": "ожидает оплаты",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "033_F17_order_details__oplachen.png",
+  "code": "F17",
+  "route": "order_details",
+  "title": "Заказ",
+  "role": "user",
+  "theme": "light",
+  "state": "оплачен",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "034_F17_order_details__vozvraschen.png",
+  "code": "F17",
+  "route": "order_details",
+  "title": "Заказ",
+  "role": "user",
+  "theme": "light",
+  "state": "возвращён",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "035_F18_my_tickets.png",
+  "code": "F18",
+  "route": "my_tickets",
+  "title": "Мои билеты",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   944
+  ]
+ },
+ {
+  "file": "036_F19_ticket_view.png",
+  "code": "F19",
+  "route": "ticket_view",
+  "title": "Билет",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "037_F20_my_reviews.png",
+  "code": "F20",
+  "route": "my_reviews",
+  "title": "Мои отзывы и оценки",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   768
+  ]
+ },
+ {
+  "file": "038_F21_review_edit__pustaya_forma.png",
+  "code": "F21",
+  "route": "review_edit",
+  "title": "Отзыв и оценка",
+  "role": "user",
+  "theme": "light",
+  "state": "пустая форма",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "039_F21_review_edit__oshibki_poley.png",
+  "code": "F21",
+  "route": "review_edit",
+  "title": "Отзыв и оценка",
+  "role": "user",
+  "theme": "light",
+  "state": "ошибки полей",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "040_F22_notifications.png",
+  "code": "F22",
+  "route": "notifications",
+  "title": "Уведомления",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "041_F23_profile__vkladka_profil.png",
+  "code": "F23",
+  "route": "profile",
+  "title": "Профиль и настройки",
+  "role": "user",
+  "theme": "light",
+  "state": "вкладка: Профиль",
+  "size": [
+   1280,
+   967
+  ]
+ },
+ {
+  "file": "042_F23_profile__vkladka_interesy.png",
+  "code": "F23",
+  "route": "profile",
+  "title": "Профиль и настройки",
+  "role": "user",
+  "theme": "light",
+  "state": "вкладка: Интересы",
+  "size": [
+   1280,
+   967
+  ]
+ },
+ {
+  "file": "043_F23_profile__vkladka_uvedomleniya.png",
+  "code": "F23",
+  "route": "profile",
+  "title": "Профиль и настройки",
+  "role": "user",
+  "theme": "light",
+  "state": "вкладка: Уведомления",
+  "size": [
+   1280,
+   768
+  ]
+ },
+ {
+  "file": "044_F23_profile__vkladka_bezopasnost.png",
+  "code": "F23",
+  "route": "profile",
+  "title": "Профиль и настройки",
+  "role": "user",
+  "theme": "light",
+  "state": "вкладка: Безопасность",
+  "size": [
+   1280,
+   967
+  ]
+ },
+ {
+  "file": "045_F23_profile__vkladka_interfeys.png",
+  "code": "F23",
+  "route": "profile",
+  "title": "Профиль и настройки",
+  "role": "user",
+  "theme": "light",
+  "state": "вкладка: Интерфейс",
+  "size": [
+   1280,
+   967
+  ]
+ },
+ {
+  "file": "046_F23_profile__vkladka_goryachie_klavishi.png",
+  "code": "F23",
+  "route": "profile",
+  "title": "Профиль и настройки",
+  "role": "user",
+  "theme": "light",
+  "state": "вкладка: Горячие клавиши",
+  "size": [
+   1280,
+   967
+  ]
+ },
+ {
+  "file": "047_F24_org_events.png",
+  "code": "F24",
+  "route": "org_events",
+  "title": "Мои мероприятия",
+  "role": "organizer",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1028
+  ]
+ },
+ {
+  "file": "048_F25_event_editor__novoe_meropriyatie.png",
+  "code": "F25",
+  "route": "event_editor",
+  "title": "Редактор мероприятия",
+  "role": "organizer",
+  "theme": "light",
+  "state": "новое мероприятие",
+  "size": [
+   1280,
+   984
+  ]
+ },
+ {
+  "file": "049_F25_event_editor__oshibki_poley.png",
+  "code": "F25",
+  "route": "event_editor",
+  "title": "Редактор мероприятия",
+  "role": "organizer",
+  "theme": "light",
+  "state": "ошибки полей",
+  "size": [
+   1280,
+   1003
+  ]
+ },
+ {
+  "file": "050_F25_event_editor__opublikovano.png",
+  "code": "F25",
+  "route": "event_editor",
+  "title": "Редактор мероприятия",
+  "role": "organizer",
+  "theme": "light",
+  "state": "опубликовано",
+  "size": [
+   1280,
+   1132
+  ]
+ },
+ {
+  "file": "051_F25_event_editor__tolko_prosmotr.png",
+  "code": "F25",
+  "route": "event_editor",
+  "title": "Редактор мероприятия",
+  "role": "organizer",
+  "theme": "light",
+  "state": "только просмотр",
+  "size": [
+   1280,
+   1097
+  ]
+ },
+ {
+  "file": "052_F26_event_sales.png",
+  "code": "F26",
+  "route": "event_sales",
+  "title": "Продажи по мероприятию",
+  "role": "organizer",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1078
+  ]
+ },
+ {
+  "file": "053_F27_event_trash.png",
+  "code": "F27",
+  "route": "event_trash",
+  "title": "Корзина мероприятий",
+  "role": "organizer",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "054_F27_event_trash__administrator.png",
+  "code": "F27",
+  "route": "event_trash",
+  "title": "Корзина мероприятий",
+  "role": "admin",
+  "theme": "light",
+  "state": "администратор",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "055_F28_import_wizard__shag_1_fayl_ne_vybran.png",
+  "code": "F28",
+  "route": "import_wizard",
+  "title": "Мастер импорта",
+  "role": "organizer",
+  "theme": "light",
+  "state": "шаг 1: файл не выбран",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "056_F28_import_wizard__shag_1_fayl_vybran.png",
+  "code": "F28",
+  "route": "import_wizard",
+  "title": "Мастер импорта",
+  "role": "organizer",
+  "theme": "light",
+  "state": "шаг 1: файл выбран",
+  "size": [
+   1280,
+   1062
+  ]
+ },
+ {
+  "file": "057_F28_import_wizard__shag_2_sopostavlenie.png",
+  "code": "F28",
+  "route": "import_wizard",
+  "title": "Мастер импорта",
+  "role": "organizer",
+  "theme": "light",
+  "state": "шаг 2: сопоставление",
+  "size": [
+   1280,
+   965
+  ]
+ },
+ {
+  "file": "058_F28_import_wizard__shag_3_proverka.png",
+  "code": "F28",
+  "route": "import_wizard",
+  "title": "Мастер импорта",
+  "role": "organizer",
+  "theme": "light",
+  "state": "шаг 3: проверка",
+  "size": [
+   1280,
+   1346
+  ]
+ },
+ {
+  "file": "059_F28_import_wizard__shag_4_gotovo.png",
+  "code": "F28",
+  "route": "import_wizard",
+  "title": "Мастер импорта",
+  "role": "organizer",
+  "theme": "light",
+  "state": "шаг 4: готово",
+  "size": [
+   1280,
+   1088
+  ]
+ },
+ {
+  "file": "060_F29_export_wizard__shag_1_dannye.png",
+  "code": "F29",
+  "route": "export_wizard",
+  "title": "Мастер экспорта",
+  "role": "organizer",
+  "theme": "light",
+  "state": "шаг 1: данные",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "061_F29_export_wizard__shag_2_format.png",
+  "code": "F29",
+  "route": "export_wizard",
+  "title": "Мастер экспорта",
+  "role": "organizer",
+  "theme": "light",
+  "state": "шаг 2: формат",
+  "size": [
+   1280,
+   1174
+  ]
+ },
+ {
+  "file": "062_F29_export_wizard__shag_3_gotovo.png",
+  "code": "F29",
+  "route": "export_wizard",
+  "title": "Мастер экспорта",
+  "role": "organizer",
+  "theme": "light",
+  "state": "шаг 3: готово",
+  "size": [
+   1280,
+   768
+  ]
+ },
+ {
+  "file": "063_F30_catalogs.png",
+  "code": "F30",
+  "route": "catalogs",
+  "title": "Справочники",
+  "role": "organizer",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1093
+  ]
+ },
+ {
+  "file": "064_F30_catalogs__ploschadki.png",
+  "code": "F30",
+  "route": "catalogs",
+  "title": "Справочники",
+  "role": "admin",
+  "theme": "light",
+  "state": "площадки",
+  "size": [
+   1280,
+   1005
+  ]
+ },
+ {
+  "file": "065_F41_templates.png",
+  "code": "F41",
+  "route": "templates",
+  "title": "Шаблоны импорта и экспорта",
+  "role": "organizer",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "066_F41_templates__shablon.png",
+  "code": "F41",
+  "route": "templates",
+  "title": "Шаблоны импорта и экспорта",
+  "role": "organizer",
+  "theme": "light",
+  "state": "шаблон",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "067_F31_moderation.png",
+  "code": "F31",
+  "route": "moderation",
+  "title": "Модерация отзывов",
+  "role": "moderator",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   768
+  ]
+ },
+ {
+  "file": "068_F31_moderation__opublikovannye.png",
+  "code": "F31",
+  "route": "moderation",
+  "title": "Модерация отзывов",
+  "role": "moderator",
+  "theme": "light",
+  "state": "опубликованные",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "069_F32_moderation_review__otzyv_s_podozritelnymi_priznakami.png",
+  "code": "F32",
+  "route": "moderation_review",
+  "title": "Проверка отзыва",
+  "role": "moderator",
+  "theme": "light",
+  "state": "отзыв с подозрительными признаками",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "070_F33_admin_dashboard.png",
+  "code": "F33",
+  "route": "admin_dashboard",
+  "title": "Дашборд",
+  "role": "admin",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1206
+  ]
+ },
+ {
+  "file": "071_F34_admin_users.png",
+  "code": "F34",
+  "route": "admin_users",
+  "title": "Пользователи",
+  "role": "admin",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   972
+  ]
+ },
+ {
+  "file": "072_F35_admin_user_card.png",
+  "code": "F35",
+  "route": "admin_user_card",
+  "title": "Карточка пользователя",
+  "role": "admin",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   868
+  ]
+ },
+ {
+  "file": "073_F35_admin_user_card__svoya_uchetnaya_zapis.png",
+  "code": "F35",
+  "route": "admin_user_card",
+  "title": "Карточка пользователя",
+  "role": "admin",
+  "theme": "light",
+  "state": "своя учётная запись",
+  "size": [
+   1280,
+   1088
+  ]
+ },
+ {
+  "file": "074_F36_admin_api.png",
+  "code": "F36",
+  "route": "admin_api",
+  "title": "Внешние API",
+  "role": "admin",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1594
+  ]
+ },
+ {
+  "file": "075_F36_admin_api__istochnik_otklyuchen.png",
+  "code": "F36",
+  "route": "admin_api",
+  "title": "Внешние API",
+  "role": "admin",
+  "theme": "light",
+  "state": "источник отключён",
+  "size": [
+   1280,
+   1253
+  ]
+ },
+ {
+  "file": "076_F36_admin_api__est_izmeneniya.png",
+  "code": "F36",
+  "route": "admin_api",
+  "title": "Внешние API",
+  "role": "admin",
+  "theme": "light",
+  "state": "есть изменения",
+  "size": [
+   1280,
+   1594
+  ]
+ },
+ {
+  "file": "077_F37_admin_cache.png",
+  "code": "F37",
+  "route": "admin_cache",
+  "title": "Кеш API",
+  "role": "admin",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1045
+  ]
+ },
+ {
+  "file": "078_F38_admin_sync.png",
+  "code": "F38",
+  "route": "admin_sync",
+  "title": "Синхронизация",
+  "role": "admin",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1271
+  ]
+ },
+ {
+  "file": "079_F38_admin_sync__konflikt_versiy.png",
+  "code": "F38",
+  "route": "admin_sync",
+  "title": "Синхронизация",
+  "role": "admin",
+  "theme": "light",
+  "state": "конфликт версий",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "080_F38_admin_sync__posle_zapuska.png",
+  "code": "F38",
+  "route": "admin_sync",
+  "title": "Синхронизация",
+  "role": "admin",
+  "theme": "light",
+  "state": "после запуска",
+  "size": [
+   1280,
+   1426
+  ]
+ },
+ {
+  "file": "081_F39_admin_audit.png",
+  "code": "F39",
+  "route": "admin_audit",
+  "title": "Журнал аудита",
+  "role": "admin",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1057
+  ]
+ },
+ {
+  "file": "082_F40_admin_logs.png",
+  "code": "F40",
+  "route": "admin_logs",
+  "title": "Журналы приложения",
+  "role": "admin",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1288
+  ]
+ },
+ {
+  "file": "083_F42_admin_settings.png",
+  "code": "F42",
+  "route": "admin_settings",
+  "title": "Настройки системы",
+  "role": "admin",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   1056
+  ]
+ },
+ {
+  "file": "084_E403_error_403__polzovatel_otkryl_admin_razdel.png",
+  "code": "E403",
+  "route": "error_403",
+  "title": "Нет доступа",
+  "role": "user",
+  "theme": "light",
+  "state": "пользователь открыл админ-раздел",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "085_E404_error_404__meropriyatie_ne_naydeno.png",
+  "code": "E404",
+  "route": "error_404",
+  "title": "Не найдено",
+  "role": "user",
+  "theme": "light",
+  "state": "мероприятие не найдено",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "086_E500_error_500.png",
+  "code": "E500",
+  "route": "error_500",
+  "title": "Ошибка сервера",
+  "role": "user",
+  "theme": "light",
+  "state": "",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "087_F05_home__oflayn_rezhim.png",
+  "code": "F05",
+  "route": "home",
+  "title": "Главная",
+  "role": "user",
+  "theme": "light",
+  "state": "офлайн-режим",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "088_F24_org_events__oflayn_rezhim.png",
+  "code": "F24",
+  "route": "org_events",
+  "title": "Мои мероприятия",
+  "role": "organizer",
+  "theme": "light",
+  "state": "офлайн-режим",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "089_F06_events__vsplyvayuschie_uvedomleniya.png",
+  "code": "F06",
+  "route": "events",
+  "title": "Каталог мероприятий",
+  "role": "user",
+  "theme": "light",
+  "state": "всплывающие уведомления",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "090_F06_events__podtverzhdenie_deystviya.png",
+  "code": "F06",
+  "route": "events",
+  "title": "Каталог мероприятий",
+  "role": "user",
+  "theme": "light",
+  "state": "подтверждение действия",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "091_F25_event_editor__nesohranennye_izmeneniya.png",
+  "code": "F25",
+  "route": "event_editor",
+  "title": "Редактор мероприятия",
+  "role": "organizer",
+  "theme": "light",
+  "state": "несохранённые изменения",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "092_F06_events__dialog_oshibki.png",
+  "code": "F06",
+  "route": "events",
+  "title": "Каталог мероприятий",
+  "role": "user",
+  "theme": "light",
+  "state": "диалог ошибки",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "093_F06_events__spravka_po_goryachim_klavisham.png",
+  "code": "F06",
+  "route": "events",
+  "title": "Каталог мероприятий",
+  "role": "user",
+  "theme": "light",
+  "state": "справка по горячим клавишам",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "094_F05_home__temnaya_tema__dark.png",
+  "code": "F05",
+  "route": "home",
+  "title": "Главная",
+  "role": "user",
+  "theme": "dark",
+  "state": "тёмная тема",
+  "size": [
+   1280,
+   1900
+  ]
+ },
+ {
+  "file": "095_F06_events__temnaya_tema__dark.png",
+  "code": "F06",
+  "route": "events",
+  "title": "Каталог мероприятий",
+  "role": "user",
+  "theme": "dark",
+  "state": "тёмная тема",
+  "size": [
+   1280,
+   1774
+  ]
+ },
+ {
+  "file": "096_F07_event_details__temnaya_tema__dark.png",
+  "code": "F07",
+  "route": "event_details",
+  "title": "Карточка мероприятия",
+  "role": "user",
+  "theme": "dark",
+  "state": "тёмная тема",
+  "size": [
+   1280,
+   1281
+  ]
+ },
+ {
+  "file": "097_F13_checkout__temnaya_tema__dark.png",
+  "code": "F13",
+  "route": "checkout",
+  "title": "Оформление заказа",
+  "role": "user",
+  "theme": "dark",
+  "state": "тёмная тема",
+  "size": [
+   1280,
+   768
+  ]
+ },
+ {
+  "file": "098_F18_my_tickets__temnaya_tema__dark.png",
+  "code": "F18",
+  "route": "my_tickets",
+  "title": "Мои билеты",
+  "role": "user",
+  "theme": "dark",
+  "state": "тёмная тема",
+  "size": [
+   1280,
+   944
+  ]
+ },
+ {
+  "file": "099_F24_org_events__temnaya_tema__dark.png",
+  "code": "F24",
+  "route": "org_events",
+  "title": "Мои мероприятия",
+  "role": "organizer",
+  "theme": "dark",
+  "state": "тёмная тема",
+  "size": [
+   1280,
+   1028
+  ]
+ },
+ {
+  "file": "100_F25_event_editor__temnaya_tema__dark.png",
+  "code": "F25",
+  "route": "event_editor",
+  "title": "Редактор мероприятия",
+  "role": "organizer",
+  "theme": "dark",
+  "state": "тёмная тема",
+  "size": [
+   1280,
+   1132
+  ]
+ },
+ {
+  "file": "101_F31_moderation__temnaya_tema__dark.png",
+  "code": "F31",
+  "route": "moderation",
+  "title": "Модерация отзывов",
+  "role": "moderator",
+  "theme": "dark",
+  "state": "тёмная тема",
+  "size": [
+   1280,
+   768
+  ]
+ },
+ {
+  "file": "102_F33_admin_dashboard__temnaya_tema__dark.png",
+  "code": "F33",
+  "route": "admin_dashboard",
+  "title": "Дашборд",
+  "role": "admin",
+  "theme": "dark",
+  "state": "тёмная тема",
+  "size": [
+   1280,
+   1206
+  ]
+ },
+ {
+  "file": "103_F42_admin_settings__temnaya_tema__dark.png",
+  "code": "F42",
+  "route": "admin_settings",
+  "title": "Настройки системы",
+  "role": "admin",
+  "theme": "dark",
+  "state": "тёмная тема",
+  "size": [
+   1280,
+   1056
+  ]
+ },
+ {
+  "file": "104_F01_login__temnaya_tema__dark.png",
+  "code": "F01",
+  "route": "login",
+  "title": "Вход",
+  "role": "guest",
+  "theme": "dark",
+  "state": "тёмная тема",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "105_F32_moderation_review__temnaya_tema_dialog__dark.png",
+  "code": "F32",
+  "route": "moderation_review",
+  "title": "Проверка отзыва",
+  "role": "moderator",
+  "theme": "dark",
+  "state": "тёмная тема, диалог",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "106_F06_events__okno_1024_768.png",
+  "code": "F06",
+  "route": "events",
+  "title": "Каталог мероприятий",
+  "role": "user",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "107_F07_event_details__okno_1024_768.png",
+  "code": "F07",
+  "route": "event_details",
+  "title": "Карточка мероприятия",
+  "role": "user",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "108_F13_checkout__okno_1024_768.png",
+  "code": "F13",
+  "route": "checkout",
+  "title": "Оформление заказа",
+  "role": "user",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "109_F17_order_details__okno_1024_768.png",
+  "code": "F17",
+  "route": "order_details",
+  "title": "Заказ",
+  "role": "user",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "110_F09_venue_details__okno_1024_768.png",
+  "code": "F09",
+  "route": "venue_details",
+  "title": "Площадка",
+  "role": "user",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "111_F25_event_editor__okno_1024_768.png",
+  "code": "F25",
+  "route": "event_editor",
+  "title": "Редактор мероприятия",
+  "role": "organizer",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "112_F26_event_sales__okno_1024_768.png",
+  "code": "F26",
+  "route": "event_sales",
+  "title": "Продажи по мероприятию",
+  "role": "organizer",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "113_F33_admin_dashboard__okno_1024_768.png",
+  "code": "F33",
+  "route": "admin_dashboard",
+  "title": "Дашборд",
+  "role": "admin",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "114_F34_admin_users__okno_1024_768.png",
+  "code": "F34",
+  "route": "admin_users",
+  "title": "Пользователи",
+  "role": "admin",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "115_F35_admin_user_card__okno_1024_768.png",
+  "code": "F35",
+  "route": "admin_user_card",
+  "title": "Карточка пользователя",
+  "role": "admin",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "116_F36_admin_api__okno_1024_768.png",
+  "code": "F36",
+  "route": "admin_api",
+  "title": "Внешние API",
+  "role": "admin",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "117_F37_admin_cache__okno_1024_768.png",
+  "code": "F37",
+  "route": "admin_cache",
+  "title": "Кеш API",
+  "role": "admin",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "118_F38_admin_sync__okno_1024_768.png",
+  "code": "F38",
+  "route": "admin_sync",
+  "title": "Синхронизация",
+  "role": "admin",
+  "theme": "light",
+  "state": "окно 1024×768",
+  "size": [
+   1024,
+   768
+  ]
+ },
+ {
+  "file": "119_F05_home__english.png",
+  "code": "F05",
+  "route": "home",
+  "title": "Главная",
+  "role": "user",
+  "theme": "light",
+  "state": "English",
+  "size": [
+   1280,
+   860
+  ]
+ },
+ {
+  "file": "120_F33_admin_dashboard__english.png",
+  "code": "F33",
+  "route": "admin_dashboard",
+  "title": "Дашборд",
+  "role": "admin",
+  "theme": "light",
+  "state": "English",
+  "size": [
+   1280,
+   860
+  ]
+ }
+]
