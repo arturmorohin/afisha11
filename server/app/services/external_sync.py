@@ -1,0 +1,412 @@
+"""Загрузка данных из внешних источников (ВНЕ-07, ПТ-25, метод 124 «Запустить загрузку данных из внешних API»).
+
+Что делает загрузка KudaGo. По каждому выбранному городу читаются площадки (/places/) и мероприятия (/events/ с площадкой внутри),
+записи приводятся к общей форме адаптером (integrations/kudago.py) и записываются в таблицы venue и event:
+
+* ключ записи — пара (api_source_id, external_id): повторная загрузка обновляет существующие записи и не создаёт дубликатов;
+* мероприятия публикуются от имени источника (organizer_id пуст, статус «Опубликовано»);
+* то, что уже изменено вручную, не затирается: мероприятие или площадка из корзины остаются в корзине, статус мероприятия
+  (отменено, завершено) загрузка не меняет, обновляются только данные источника (название, описание, даты, возраст, картинка,
+  ссылка, площадка, категория);
+* площадку, совпавшую по городу, названию и адресу с уже существующей (например, созданной вручную), загрузка не дублирует
+  (уникальный индекс БД это бы и не позволил), а использует существующую и не меняет её;
+* категория берётся по category.external_slug, неизвестная — «Другое» (список неизвестных попадает в итог, чтобы администратор мог
+  завести соответствующую категорию);
+* запись, которую нельзя привести к форме (нет названия, дат, площадки, событие уже прошло), пропускается с причиной; сбой
+  записи одной строки откатывает только её (точка сохранения), а не страницу.
+
+Загрузка идёт в фоне (запросов много, а частота ограничена — до 5 в секунду), поэтому метод возвращает «запуск» с номером, а ход
+виден в GET /admin/sync/status. Состояние запусков хранится в памяти процесса (последние 20); итог каждого запуска пишется в журнал
+аудита (действие sync) и в api_source (last_sync_at, last_status). Одновременно для источника выполняется один запуск.
+"""
+import itertools
+import logging
+import threading
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy.engine import Connection
+from sqlalchemy.exc import DBAPIError
+
+from ..core.errors import ApiError, HTTP_TITLES, conflict
+from ..db import sql as q
+from ..db.session import run_tx
+from ..integrations import kudago
+from ..integrations.http import ExternalApiError
+from ..jobs import runner
+from . import audit
+from .organizer import Problems
+
+log = logging.getLogger("afisha.sync")
+
+SUPPORTED = ("kudago",)                  # источники, для которых есть адаптер загрузки
+MODES = {"incremental": "Обычная: использовать кеш, пока он свеж", "full": "Полная: игнорировать кеш и запросить всё заново"}
+DEFAULT_DAYS, MAX_DAYS = 30, 180
+DEFAULT_PAGES, MAX_PAGES = 3, 20
+HISTORY = 20
+MAX_NOTES = 50                           # сколько подробных замечаний (пропущенных записей, ошибок) хранится в запуске
+
+
+# ---------------------------------------------------------------- запуск в памяти
+
+@dataclass
+class SyncRun:
+    id: int
+    source: str
+    mode: str
+    cities: List[str]
+    days: int
+    max_pages: int
+    requested_by: Optional[int]
+    automatic: bool = False
+    status: str = "running"                                   # running → done | failed
+    step: str = "Подготовка"
+    started_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    finished_at: Optional[datetime] = None
+    counters: Counter = field(default_factory=Counter)
+    skipped: Counter = field(default_factory=Counter)         # причина → число пропущенных записей
+    errors: List[str] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
+    unknown_categories: List[str] = field(default_factory=list)
+    requests_from_cache: int = 0
+    requests_stale: int = 0
+
+    def error(self, text: str) -> None:
+        log.warning("Загрузка %s #%d: %s", self.source, self.id, text)
+        if len(self.errors) < MAX_NOTES:
+            self.errors.append(text)
+
+    def warn(self, text: str) -> None:
+        if text not in self.warnings:
+            log.warning("Загрузка %s #%d: %s", self.source, self.id, text)
+            self.warnings.append(text)
+
+    def skip(self, reason: str) -> None:
+        self.skipped[reason] += 1
+
+    def public(self) -> Dict[str, Any]:
+        end = self.finished_at or datetime.now(timezone.utc)
+        return {
+            "id": self.id, "source": self.source, "mode": self.mode, "mode_label": MODES[self.mode], "cities": self.cities,
+            "days": self.days, "max_pages": self.max_pages, "automatic": self.automatic, "requested_by": self.requested_by,
+            "status": self.status, "step": self.step, "started_at": self.started_at, "finished_at": self.finished_at,
+            "duration_sec": round((end - self.started_at).total_seconds(), 1),
+            "venues": {"created": self.counters["venues_created"], "updated": self.counters["venues_updated"],
+                       "unchanged": self.counters["venues_unchanged"]},
+            "events": {"created": self.counters["events_created"], "updated": self.counters["events_updated"],
+                       "unchanged": self.counters["events_unchanged"], "skipped": sum(self.skipped.values())},
+            "skipped_reasons": dict(self.skipped), "unknown_categories": self.unknown_categories,
+            "pages_from_cache": self.requests_from_cache, "pages_stale": self.requests_stale, "warnings": self.warnings,
+            "errors": self.errors,
+        }
+
+
+_runs: Dict[int, SyncRun] = {}
+_lock = threading.Lock()
+_ids = itertools.count(1)
+
+
+def runs(source: Optional[str] = None) -> List[SyncRun]:
+    """Запуски, новые первыми."""
+    with _lock:
+        items = [r for r in _runs.values() if source is None or r.source == source]
+    return sorted(items, key=lambda r: r.id, reverse=True)
+
+
+def running(source: str) -> Optional[SyncRun]:
+    return next((r for r in runs(source) if r.status == "running"), None)
+
+
+def reset() -> None:
+    """Забыть историю запусков (тесты)."""
+    with _lock:
+        _runs.clear()
+
+
+def _register(run_factory) -> SyncRun:
+    """Создаёт запись о запуске, если для источника нет выполняющегося: проверка и регистрация — под одной блокировкой."""
+    with _lock:
+        source, run = run_factory()
+        if any(r.source == source and r.status == "running" for r in _runs.values()):
+            raise conflict("Загрузка из источника «%s» уже выполняется: дождитесь её окончания" % source, "sync_running")
+        _runs[run.id] = run
+        for old in sorted(_runs)[:-HISTORY]:
+            if _runs[old].status != "running":
+                del _runs[old]
+        return run
+
+
+# ---------------------------------------------------------------- запуск
+
+def _active_cities(conn: Connection, slugs: Optional[List[str]]) -> List[Dict[str, Any]]:
+    rows = q.rows(conn, "SELECT id, name, slug FROM city WHERE is_active ORDER BY id")
+    if not slugs:
+        return rows
+    by_slug = {r["slug"]: r for r in rows}
+    errors = Problems()
+    unknown = [s for s in slugs if s not in by_slug]
+    if unknown:
+        errors.add("cities", "Неизвестные города: %s. Доступны: %s" % (", ".join(unknown), ", ".join(by_slug)))
+    errors.raise_if_any()
+    return [by_slug[s] for s in dict.fromkeys(slugs)]
+
+
+def start(source: str, mode: str = "incremental", cities: Optional[List[str]] = None, days: int = DEFAULT_DAYS,
+          max_pages: int = DEFAULT_PAGES, user_id: Optional[int] = None, automatic: bool = False, background: bool = True) -> SyncRun:
+    """Проверяет запрос и запускает загрузку. Ошибки запроса: 422 (поля), 404 (источника нет), 409 (отключён или уже выполняется)."""
+    errors = Problems()
+    if source not in SUPPORTED:
+        errors.add("source", "Загрузка для источника «%s» не поддерживается. Доступны: %s" % (source, ", ".join(SUPPORTED)))
+    if mode not in MODES:
+        errors.add("mode", "Режим: %s" % " или ".join(MODES))
+    if not 1 <= days <= MAX_DAYS:
+        errors.add("days", "Срок загрузки — от 1 до %d суток" % MAX_DAYS)
+    if not 1 <= max_pages <= MAX_PAGES:
+        errors.add("max_pages", "Число страниц на город — от 1 до %d" % MAX_PAGES)
+    errors.raise_if_any()
+
+    def check(conn: Connection):
+        row = q.one(conn, "SELECT id, name, is_enabled FROM api_source WHERE code = :c", {"c": source})
+        if row is None:
+            raise ApiError(404, "not_found", HTTP_TITLES[404], "Источник «%s» не найден в таблице api_source" % source)
+        if not row["is_enabled"]:
+            raise conflict("Источник «%s» отключён: включите его на экране «Внешние API»" % row["name"], "source_disabled")
+        return _active_cities(conn, cities)
+
+    chosen = run_tx(check, readonly=True)
+    run = _register(lambda: (source, SyncRun(id=next(_ids), source=source, mode=mode, cities=[c["slug"] for c in chosen], days=days,
+                                             max_pages=max_pages, requested_by=user_id, automatic=automatic)))
+    if background:
+        runner.submit(execute, run.id)
+    return run
+
+
+def get(run_id: int) -> Optional[SyncRun]:
+    with _lock:
+        return _runs.get(run_id)
+
+
+# ---------------------------------------------------------------- запись в БД
+
+_VENUE_FIELDS = "name, address, latitude, longitude, phone, website_url, description"
+_EVENT_FIELDS = "title, description, start_at, end_at, age_limit, image_url, source_url, venue_id, category_id"
+
+
+def upsert_venue(conn: Connection, source_id: int, city_id: int, place: kudago.ExtPlace) -> Dict[str, Any]:
+    """{"id", "action"}: created | updated | unchanged | reused (совпала с существующей) | skipped (в корзине)."""
+    params = {"s": source_id, "e": place.external_id, "c": city_id, "n": place.name, "a": place.address, "lat": place.latitude,
+              "lon": place.longitude, "ph": place.phone, "w": place.website_url, "d": place.description}
+    row = q.one(conn, "SELECT id, deleted_at FROM venue WHERE api_source_id = :s AND external_id = :e FOR UPDATE", params)
+    if row is not None:
+        if row["deleted_at"] is not None:
+            return {"id": None, "action": "skipped", "reason": "площадка в корзине"}
+        changed = q.scalar(conn, """
+            UPDATE venue SET city_id = :c, name = :n, address = :a, latitude = CAST(:lat AS numeric), longitude = CAST(:lon AS numeric),
+                   phone = :ph, website_url = :w, description = :d
+             WHERE id = :id AND (city_id, name, address, latitude, longitude, phone, website_url, description) IS DISTINCT FROM
+                   (:c, :n, :a, CAST(:lat AS numeric), CAST(:lon AS numeric), :ph, :w, :d) RETURNING id""", dict(params, id=row["id"]))
+        return {"id": row["id"], "action": "updated" if changed else "unchanged"}
+    twin = q.scalar(conn, """
+        SELECT id FROM venue WHERE city_id = :c AND lower(name) = lower(:n) AND lower(address) = lower(:a) AND deleted_at IS NULL""", params)
+    if twin is not None:
+        return {"id": twin, "action": "reused"}
+    new_id = q.scalar(conn, """
+        INSERT INTO venue (city_id, api_source_id, external_id, name, address, latitude, longitude, phone, website_url, description)
+        VALUES (:c, :s, :e, :n, :a, CAST(:lat AS numeric), CAST(:lon AS numeric), :ph, :w, :d) RETURNING id""", params)
+    return {"id": new_id, "action": "created"}
+
+
+def upsert_event(conn: Connection, source_id: int, venue_id: int, category_id: int, ev: kudago.ExtEvent) -> Dict[str, Any]:
+    """{"action"}: created | updated | unchanged | skipped (в корзине). Статус существующего мероприятия не меняется."""
+    params = {"s": source_id, "e": ev.external_id, "v": venue_id, "cat": category_id, "t": ev.title, "d": ev.description,
+              "st": ev.start_at, "en": ev.end_at, "age": ev.age_limit, "img": ev.image_url, "url": ev.source_url}
+    row = q.one(conn, "SELECT id, deleted_at FROM event WHERE api_source_id = :s AND external_id = :e FOR UPDATE", params)
+    if row is not None:
+        if row["deleted_at"] is not None:
+            return {"action": "skipped", "reason": "мероприятие в корзине"}
+        changed = q.scalar(conn, """
+            UPDATE event SET title = :t, description = :d, start_at = :st, end_at = :en, age_limit = :age, image_url = :img,
+                   source_url = :url, venue_id = :v, category_id = :cat
+             WHERE id = :id AND (title, description, start_at, end_at, age_limit, image_url, source_url, venue_id, category_id)
+                   IS DISTINCT FROM (:t, :d, :st, :en, :age, :img, :url, :v, :cat) RETURNING id""", dict(params, id=row["id"]))
+        return {"action": "updated" if changed else "unchanged"}
+    q.execute(conn, """
+        INSERT INTO event (venue_id, category_id, api_source_id, external_id, source_url, title, description, start_at, end_at,
+                           age_limit, image_url, status)
+        VALUES (:v, :cat, :s, :e, :url, :t, :d, :st, :en, :age, :img, 'published')""", params)
+    return {"action": "created"}
+
+
+def _category_map(conn: Connection) -> Dict[str, Any]:
+    rows = q.rows(conn, "SELECT id, slug, external_slug FROM category ORDER BY sort_order, id")
+    by_external = {r["external_slug"]: r["id"] for r in rows if r["external_slug"]}
+    fallback = next((r["id"] for r in rows if r["slug"] == "other"), rows[0]["id"] if rows else None)
+    return {"by_external": by_external, "fallback": fallback}
+
+
+# ---------------------------------------------------------------- выполнение
+
+class _Stop(Exception):
+    """Загрузку нельзя продолжать (источник отключён и т. п.)."""
+
+
+def _page_note(run: SyncRun, page: kudago.Page) -> None:
+    run.requests_from_cache += 1 if page.from_cache else 0
+    if page.stale:
+        run.requests_stale += 1
+        run.warn("Источник недоступен: использованы сохранённые ранее (устаревшие) данные")
+
+
+def _safely(conn: Connection, run: SyncRun, what: str, fn):
+    """Запись одной строки в точке сохранения: её сбой не откатывает остальные записи страницы."""
+    try:
+        with conn.begin_nested():
+            return fn()
+    except DBAPIError as exc:
+        text = str(getattr(exc, "orig", exc)).strip().splitlines()[0][:200]
+        run.skip("не записано: ошибка БД")
+        run.error("%s: %s" % (what, text))
+        return None
+
+
+def _sync_places(run: SyncRun, source_id: int, city: Dict[str, Any], venue_ids: Dict[str, int], use_cache: bool) -> None:
+    for number, page in enumerate(kudago.places_pages(city["slug"], max_pages=run.max_pages, user_id=run.requested_by, use_cache=use_cache), 1):
+        run.step = "%s: площадки, страница %d" % (city["name"], number)
+        _page_note(run, page)
+
+        def write(conn: Connection):
+            for raw in page.items:
+                place, reason = kudago.place_from(raw)
+                if place is None:
+                    run.skip("площадка: " + reason)
+                    continue
+                res = _safely(conn, run, "площадка %s" % place.external_id, lambda: upsert_venue(conn, source_id, city["id"], place))
+                if res is None:
+                    continue
+                if res["id"] is None:
+                    run.skip("площадка: " + res["reason"])
+                    continue
+                venue_ids[place.external_id] = res["id"]
+                key = {"created": "venues_created", "updated": "venues_updated"}.get(res["action"], "venues_unchanged")
+                run.counters[key] += 1
+        run_tx(write, user_id=run.requested_by)
+
+
+def _sync_events(run: SyncRun, source_id: int, city: Dict[str, Any], venue_ids: Dict[str, int], cats: Dict[str, Any],
+                 now: datetime, use_cache: bool) -> None:
+    until = now + timedelta(days=run.days)
+    unknown = set(run.unknown_categories)
+    for number, page in enumerate(kudago.events_pages(city["slug"], now, until, max_pages=run.max_pages, user_id=run.requested_by,
+                                                      use_cache=use_cache), 1):
+        run.step = "%s: мероприятия, страница %d" % (city["name"], number)
+        _page_note(run, page)
+
+        def write(conn: Connection):
+            for raw in page.items:
+                ev, reason = kudago.event_from(raw, now)
+                if ev is None:
+                    run.skip(reason)
+                    continue
+                venue_id = venue_ids.get(ev.place_external_id)
+                if venue_id is None and ev.place is not None:                  # площадка пришла только внутри события
+                    res = _safely(conn, run, "площадка %s" % ev.place.external_id, lambda: upsert_venue(conn, source_id, city["id"], ev.place))
+                    if res and res["id"] is not None:
+                        venue_id = venue_ids[ev.place_external_id] = res["id"]
+                        run.counters["venues_" + {"created": "created", "updated": "updated"}.get(res["action"], "unchanged")] += 1
+                if venue_id is None:
+                    venue_id = q.scalar(conn, "SELECT id FROM venue WHERE api_source_id = :s AND external_id = :e AND deleted_at IS NULL",
+                                        {"s": source_id, "e": ev.place_external_id})
+                if venue_id is None:
+                    run.skip("нет данных площадки")
+                    continue
+                category_id = next((cats["by_external"][s] for s in ev.category_slugs if s in cats["by_external"]), None)
+                if category_id is None:
+                    unknown.update(s for s in ev.category_slugs if s not in cats["by_external"])
+                    category_id = cats["fallback"]
+                res = _safely(conn, run, "мероприятие %s" % ev.external_id, lambda: upsert_event(conn, source_id, venue_id, category_id, ev))
+                if res is None:
+                    continue
+                if res["action"] == "skipped":
+                    run.skip(res["reason"])
+                else:
+                    run.counters["events_" + res["action"]] += 1
+        run_tx(write, user_id=run.requested_by)
+    run.unknown_categories = sorted(unknown)
+
+
+def execute(run_id: int) -> None:
+    """Рабочая часть запуска (в потоке пула). Ничего не бросает наружу: итог — в состоянии запуска, журнале аудита и api_source."""
+    run = get(run_id)
+    if run is None:
+        return
+    failed = False
+    try:
+        now = datetime.now(timezone.utc)
+        use_cache = run.mode != "full"
+        info = run_tx(lambda c: {"source": q.one(c, "SELECT id FROM api_source WHERE code = :c", {"c": run.source}),
+                                 "cities": [r for r in _active_cities(c, run.cities)], "cats": _category_map(c)}, readonly=True)
+        source_id = info["source"]["id"]
+        run.step = "Категории KudaGo"
+        try:
+            remote = kudago.categories(run.requested_by, use_cache)
+            known = set(info["cats"]["by_external"])
+            run.unknown_categories = sorted(c["slug"] for c in remote if isinstance(c.get("slug"), str) and c["slug"] not in known)
+        except ExternalApiError as exc:
+            run.error("категории: %s" % (exc.detail or exc.title))
+        for city in info["cities"]:
+            venue_ids: Dict[str, int] = {}
+            try:
+                _sync_places(run, source_id, city, venue_ids, use_cache)
+                _sync_events(run, source_id, city, venue_ids, info["cats"], now, use_cache)
+            except ExternalApiError as exc:
+                failed = True
+                run.error("%s: %s" % (city["name"], exc.detail or exc.title))
+                if exc.code in ("source_disabled", "source_unknown"):
+                    break
+    except Exception as exc:  # noqa: BLE001 - загрузка не должна ронять поток пула
+        failed = True
+        log.exception("Загрузка %s #%d завершилась сбоем", run.source, run.id)
+        run.error("непредвиденная ошибка: %s" % (str(exc).strip().splitlines()[0][:200] if str(exc).strip() else type(exc).__name__))
+    _finish(run, failed)
+
+
+def _finish(run: SyncRun, failed: bool) -> None:
+    run.finished_at = datetime.now(timezone.utc)
+    run.status = "failed" if failed else "done"
+    run.step = "Завершено" if not failed else "Завершено с ошибками"
+    unhealthy = failed or run.requests_stale > 0                  # источник не отвечал, даже если выручил устаревший кеш
+    summary = run.public()
+    try:
+        def work(conn: Connection):
+            row = q.one(conn, "SELECT id FROM api_source WHERE code = :c", {"c": run.source})
+            q.execute(conn, "UPDATE api_source SET last_sync_at = CURRENT_TIMESTAMP, last_status = :s WHERE id = :id",
+                      {"s": "error" if unhealthy else "ok", "id": row["id"]})
+            audit.write(conn, run.requested_by, "sync", "api_source", row["id"], "warning" if unhealthy else "info", None,
+                        {k: summary[k] for k in ("mode", "cities", "venues", "events", "skipped_reasons", "unknown_categories", "warnings",
+                                                 "errors", "status")})
+        run_tx(work)
+    except Exception:  # noqa: BLE001
+        log.exception("Не удалось записать итог загрузки %s #%d", run.source, run.id)
+    log.info("Загрузка %s #%d: %s; площадки %s, мероприятия %s", run.source, run.id, run.status, summary["venues"], summary["events"])
+
+
+# ---------------------------------------------------------------- автозагрузка по расписанию
+
+def auto_tick(now: Optional[datetime] = None) -> List[int]:
+    """Проход планировщика: для источников с включённой автосинхронизацией, у которых прошёл sync_interval_min, запускает загрузку."""
+    now = now or datetime.now(timezone.utc)
+    sources = run_tx(lambda c: q.rows(c, """
+        SELECT code, last_sync_at, sync_interval_min FROM api_source WHERE auto_sync_enabled AND is_enabled ORDER BY id"""), readonly=True)
+    started: List[int] = []
+    for src in sources:
+        if src["code"] not in SUPPORTED or running(src["code"]) is not None:
+            continue
+        if src["last_sync_at"] is not None and now < src["last_sync_at"] + timedelta(minutes=src["sync_interval_min"]):
+            continue
+        try:
+            started.append(start(src["code"], automatic=True).id)
+        except ApiError as exc:
+            log.warning("Автозагрузка %s не запущена: %s", src["code"], exc.detail or exc.title)
+    return started
