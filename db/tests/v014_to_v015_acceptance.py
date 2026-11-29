@@ -31,13 +31,17 @@ from fastapi.testclient import TestClient
 from app.core.config import load_settings
 from app.main import create_app
 import os
-settings = replace(load_settings(), challenge_token_seconds=2)
+settings = load_settings()
+assert settings.challenge_token_seconds == 300
+seconds = int(os.environ['A11_CHALLENGE_SECONDS'])
+if seconds != 300:
+    settings = replace(settings, challenge_token_seconds=seconds)
 with TestClient(create_app(settings)) as client:
     r = client.post('/api/v1/auth/login', json={'login':'admin','password':'Admin#2026'})
     assert r.status_code == 200 and r.json()['two_factor_required'], (r.status_code, r.json().get('code'))
     with open(os.environ['A11_TOKEN_FILE'], 'w', encoding='utf8') as f:
         f.write(r.json()['challenge_token'])
-    assert r.json()['expires_in'] == 2
+    assert r.json()['expires_in'] == seconds
 '''
 NEW = r'''
 from fastapi.testclient import TestClient
@@ -81,7 +85,10 @@ def user_env(database, token_file, directory):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--admin-user', default='postgres')
+    parser.add_argument('--challenge-seconds', type=int, default=300, help='по умолчанию штатный TTL V014 300 с')
     args = parser.parse_args()
+    if args.challenge_seconds < 1:
+        parser.error('challenge-seconds должен быть положительным')
     if not os.environ.get('PGHOST'):
         parser.error('PGHOST должен указывать на расходный кластер')
     database = 'a11_upgrade_' + uuid.uuid4().hex[:10]
@@ -112,6 +119,7 @@ def main():
                 assert c.execute("SELECT two_factor_enabled AND two_factor_secret_enc IS NOT NULL FROM afisha.user_account WHERE login='admin'").fetchone()[0]
                 assert c.execute('SELECT count(*) FROM afisha.event').fetchone()[0] > 0
             env = user_env(database, token, tmp)
+            env['A11_CHALLENGE_SECONDS'] = str(args.challenge_seconds)
             run(sys.executable, '-c', OLD, cwd=old / 'server', env=env)  # завершает старый процесс
             before = acc.inspect_database(args.admin_user, database)[0]
             assert len(before) == 30
@@ -130,7 +138,7 @@ def main():
                 assert c.execute("SELECT two_factor_enabled AND two_factor_secret_enc IS NOT NULL FROM afisha.user_account WHERE login='admin'").fetchone()[0]
             env = user_env(database, token, tmp)
             run(sys.executable, '-c', NEW, cwd=ROOT / 'server', env=env)
-            print('V014 demo → V015: прежний процесс остановлен, challenge с тестовым TTL 2 с истёк, данные 29 таблиц сохранены')
+            print(f'V014 demo → V015: прежний процесс остановлен, challenge TTL {args.challenge_seconds} с истёк, данные 29 таблиц сохранены')
             print('Новый процесс: старый challenge отклонён, действующая 2FA и админ-доступ работают, повтор отклонён')
         finally:
             if created:

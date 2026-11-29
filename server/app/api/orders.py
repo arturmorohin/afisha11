@@ -77,7 +77,9 @@ def pay_order(order_id: int, body: PayIn, idempotency_key: Optional[str] = Heade
     fp = idempotency.fingerprint("pay", order_id, body.method, body.gateway_token)
 
     def action():
-        order = run_tx(lambda c: orders.pay_order(c, user.id, order_id, body.method, body.gateway_token), user_id=user.id, ip=user.ip)
+        # Вызов шлюза находится внутри транзакции: автоматический повтор после 40P01/40001
+        # мог бы повторить внешний платёж. Сейчас шлюз — заглушка, но не рассчитываем на это.
+        order = run_tx(lambda c: orders.pay_order(c, user.id, order_id, body.method, body.gateway_token), user_id=user.id, ip=user.ip, retries=0)
         return 200, to_jsonable_python(OrderOut.model_validate(order)), {}
 
     status, payload, headers = idempotency.execute(user.id, "orders:pay", key, fp, action)
