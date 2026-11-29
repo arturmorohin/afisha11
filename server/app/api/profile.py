@@ -182,7 +182,7 @@ def two_factor_enable(body: CodeIn, user: CurrentUser = Depends(guard("U"))):
             return "already"
         if not row["secret"]:
             return "no_setup"
-        if not security.verify_totp(row["secret"], body.code, user_id=user.id):
+        if not auth_svc.consume_totp(conn, user.id, row["secret"], body.code):
             return "bad_code"
         q.execute(conn, "UPDATE user_account SET two_factor_enabled = true WHERE id = :id", {"id": user.id})
         audit.write(conn, user.id, "update", "user_account", user.id, "security", None, {"two_factor": "enabled"}, user.ip)
@@ -214,7 +214,7 @@ def two_factor_disable(body: TwoFactorDisableIn, user: CurrentUser = Depends(gua
             return "not_enabled"
         if not security.verify_password(row["password_hash"], body.password):
             return "bad_password"
-        if not security.verify_totp(row["secret"], body.code, user_id=user.id):
+        if not auth_svc.consume_totp(conn, user.id, row["secret"], body.code):
             return "bad_code"
         q.execute(conn, "UPDATE user_account SET two_factor_enabled = false, two_factor_secret_enc = NULL WHERE id = :id", {"id": user.id})
         audit.write(conn, user.id, "update", "user_account", user.id, "security", None, {"two_factor": "disabled"}, user.ip)
@@ -227,7 +227,6 @@ def two_factor_disable(body: TwoFactorDisableIn, user: CurrentUser = Depends(gua
         raise unprocessable("Неверный пароль", "password")
     if status == "bad_code":
         raise unprocessable("Неверный код", "code")
-    security.forget_totp_counter(user.id)
     return Response(status_code=204)
 
 

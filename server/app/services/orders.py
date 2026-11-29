@@ -1,10 +1,10 @@
 """Заказы и билеты (ЗАК-01…ЗАК-10, БП-01…БП-13).
 
-Логика заказа выполняется здесь, в одной транзакции на операцию. Порядок блокировок един для всех операций и
-исключает взаимные блокировки: мероприятие (FOR SHARE) → типы билетов (FOR UPDATE по возрастанию id); при отмене
-и возврате — заказ → типы билетов по возрастанию id. Блокировка строки мероприятия не даёт организатору снять его
-с публикации или отменить в тот момент, когда оформляется заказ (иначе заказ мог бы появиться на снятом мероприятии
-мимо проверки UA050).
+Логика заказа выполняется здесь в одной транзакции на операцию. Покупка, оплата и пользовательская отмена берут
+блокировки в порядке мероприятие (FOR SHARE) → заказ (FOR UPDATE) → типы билетов (по возрастанию id). Отмена
+мероприятия сначала блокирует мероприятие, затем заказы и типы. Это исключает конкретный цикл при вставке
+уведомления с внешним ключом на мероприятие; не является доказательством отсутствия всех других deadlock.
+
 
 Что делают триггеры БД и чего здесь нет намеренно: отмена мероприятия сама отменяет заказы, возвращает остатки,
 аннулирует билеты и рассылает уведомления (fn_event_cancel_cascade); переходы статусов проверяет
@@ -294,6 +294,20 @@ def create_order(conn: Connection, user_id: int, raw_items: Iterable[Dict[str, A
 
 # ---------------------------------------------------------------- оплата
 
+def _lock_order_event(conn: Connection, user_id: int, order_id: int, skip_locked: bool = False) -> bool:
+    """Сначала мероприятие: FK уведомления не должен ждать его после захвата заказа.
+
+    Поиск ограничен владельцем; отсутствующий заказ по-прежнему обрабатывает _lock_order (404).
+    Все позиции штатного заказа принадлежат одному мероприятию.
+    """
+    row = q.one(conn, """
+        SELECT e.id FROM order_header o JOIN order_item oi ON oi.order_id = o.id
+          JOIN ticket_type tt ON tt.id = oi.ticket_type_id JOIN event e ON e.id = tt.event_id
+         WHERE o.id = :id AND o.user_id = :u ORDER BY oi.id LIMIT 1 FOR SHARE OF e
+    """ + (" SKIP LOCKED" if skip_locked else ""), {"id": order_id, "u": user_id})
+    return row is not None
+
+
 def _lock_order(conn: Connection, user_id: int, order_id: int) -> Dict[str, Any]:
     row = q.one(conn, """
         SELECT id, user_id, order_number, status, total_amount, expires_at, (expires_at IS NOT NULL AND expires_at <= CURRENT_TIMESTAMP) AS expired
@@ -343,6 +357,7 @@ def _issue_tickets(conn: Connection, order_id: int, holder_name: Optional[str]) 
 
 def pay_order(conn: Connection, user_id: int, order_id: int, method: str, token: str) -> Dict[str, Any]:
     """БП-08: оплатить можно новый заказ до конца резерва. Отказ шлюза — 402, транзакция откатывается, заказ остаётся «new»."""
+    _lock_order_event(conn, user_id, order_id)
     order = _lock_order(conn, user_id, order_id)
     if order["status"] != "new":
         raise ua_error("UA006", "Оплатить можно только новый заказ; сейчас заказ %s" % STATUS_RU.get(order["status"], order["status"]))
@@ -385,6 +400,7 @@ def _restore_stock(conn: Connection, order_id: int) -> None:
 def cancel_order(conn: Connection, user_id: int, order_id: int) -> Dict[str, Any]:
     """БП-09, БП-10: новый заказ отменяется в любой момент, оплаченный возвращается не позднее чем за
     refund_deadline_hours до начала; завершённый и уже закрытый — нет."""
+    _lock_order_event(conn, user_id, order_id)
     order = _lock_order(conn, user_id, order_id)
     status = order["status"]
     if status not in ("new", "paid"):
@@ -415,12 +431,21 @@ def cancel_order(conn: Connection, user_id: int, order_id: int) -> Dict[str, Any
 def expire_orders(conn: Connection, limit: int = 500) -> int:
     """ЗАК-04, БП-01: просроченные новые заказы отменяются, билеты возвращаются в продажу, покупатель уведомляется.
     SKIP LOCKED — заказ, который в этот момент оплачивается или отменяется, пропускается до следующего прохода."""
-    rows = q.rows(conn, """
-        SELECT id, user_id, order_number FROM order_header
-         WHERE status = 'new' AND expires_at <= CURRENT_TIMESTAMP
-         ORDER BY expires_at, id LIMIT :n FOR UPDATE SKIP LOCKED
+    candidates = q.rows(conn, """
+        SELECT id, user_id FROM order_header WHERE status = 'new' AND expires_at <= CURRENT_TIMESTAMP
+         ORDER BY expires_at, id LIMIT :n
     """, {"n": limit})
-    for row in rows:
+    processed = 0
+    for candidate in candidates:
+        # Не удерживать заказ, ожидая мероприятие: иначе FK уведомления замыкает цикл с отменой.
+        if not _lock_order_event(conn, candidate["user_id"], candidate["id"], skip_locked=True):
+            continue
+        row = q.one(conn, """
+            SELECT id, user_id, order_number FROM order_header
+             WHERE id = :id AND status = 'new' AND expires_at <= CURRENT_TIMESTAMP FOR UPDATE SKIP LOCKED
+        """, {"id": candidate["id"]})
+        if row is None:
+            continue
         event = _order_event(conn, row["id"], 0)
         _restore_stock(conn, row["id"])
         q.execute(conn, "UPDATE order_header SET status = 'cancelled', cancelled_at = CURRENT_TIMESTAMP, cancel_reason = 'reservation_expired' WHERE id = :id",
@@ -428,7 +453,8 @@ def expire_orders(conn: Connection, limit: int = 500) -> int:
         notifications.notify(conn, row["user_id"], "order_expired", "Резерв по заказу %s истёк" % row["order_number"],
                              "Заказ отменён, билеты возвращены в продажу." + (" Мероприятие «%s»." % event["title"] if event else ""),
                              event_id=event.get("id"), order_id=row["id"])
-    return len(rows)
+        processed += 1
+    return processed
 
 
 def finish_events(conn: Connection) -> Dict[str, int]:

@@ -16,8 +16,8 @@ def test_2fa_changes_never_record_secret_or_token(client, make_user, monkeypatch
 
     # Фиксированное время: два последовательных TOTP-шага без ожидания часов.
     now = [1795900000]
-    verify = security.verify_totp
-    monkeypatch.setattr(security, "verify_totp", lambda s, code, user_id=None: verify(s, code, user_id=user_id, moment=now[0]))
+    verify = security.totp_counter
+    monkeypatch.setattr(security, "totp_counter", lambda s, code: verify(s, code, moment=now[0]))
     enabled = call(client, "POST", "/me/2fa/enable", user, json={"code": security.totp_at(secret, now[0])})
     assert enabled.status_code == 204, enabled.text
     now[0] += 30

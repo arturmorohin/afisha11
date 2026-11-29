@@ -14,6 +14,7 @@ from ..core.errors import ApiError, HTTP_TITLES, unprocessable
 from ..core.etag import apply_etag, etag_of_json
 from ..db import sql as q
 from ..db.session import ping, run_tx
+from ..db.schema_check import CYRILLIC_LOCALE_ERROR, check_cyrillic_locale
 
 router = APIRouter(tags=["Служебные"])
 
@@ -37,8 +38,14 @@ def ready(response: Response) -> Dict[str, Any]:
     db_ok = ping()
     version = schema_version() if db_ok else None
     schema_ok = version is not None and version >= EXPECTED_SCHEMA_VERSION
+    locale_ok = None
+    if db_ok:
+        try:
+            locale_ok = run_tx(check_cyrillic_locale, readonly=True)
+        except Exception:  # noqa: BLE001 - готовность не подтверждена
+            locale_ok = None
     scheduler = getattr(ctx.scheduler, "running", None) if ctx.scheduler is not None else None
-    ok = db_ok and schema_ok
+    ok = db_ok and schema_ok and locale_ok is True
     if not ok:
         response.status_code = 503
     return {
@@ -46,6 +53,9 @@ def ready(response: Response) -> Dict[str, Any]:
         "database": "ok" if db_ok else "unavailable",
         "schema_version": version,
         "expected_schema_version": EXPECTED_SCHEMA_VERSION,
+        "locale": "ok" if locale_ok is True else ("unsupported" if locale_ok is False else "unavailable"),
+        "locale_error": (CYRILLIC_LOCALE_ERROR if locale_ok is False else
+                         "Не удалось проверить локаль БД." if db_ok and locale_ok is None else None),
         "scheduler": "disabled" if not ctx.settings.scheduler_enabled else ("running" if scheduler else "stopped"),
         "uptime_seconds": int(time.time() - ctx.started_at) if ctx.started_at else None,
     }

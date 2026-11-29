@@ -27,6 +27,8 @@ REQUIRED_COLUMNS: Dict[str, str] = {
     "notification": "id user_id notification_type title body event_id order_id is_read created_at read_at",
     "order_header": "id order_number user_id status total_amount payment_method expires_at created_at paid_at cancelled_at completed_at cancel_reason updated_at",
     "order_item": "id order_id ticket_type_id quantity unit_price",
+    "order_creation_idempotency": "user_id key_hash fingerprint expires_at status_code response_body",
+    "payment_idempotency": "user_id key_hash fingerprint expires_at status_code response_body",
     "recommendation": "id user_id event_id score reason generated_at expires_at is_dismissed",
     "review": "id user_id event_id rating content status moderated_by moderated_at reject_reason created_at updated_at deleted_at",
     "saved_filter": "id user_id name screen filter_params is_default created_at",
@@ -34,6 +36,8 @@ REQUIRED_COLUMNS: Dict[str, str] = {
     "status_transition": "id entity_type from_status to_status required_role description",
     "subscription": "id user_id category_id interest_id venue_id organizer_id is_active notify_in_app created_at",
     "sync_operation": "id user_id client_uuid device_id entity_type entity_id operation payload client_updated_at status conflict_resolution error_message received_at processed_at",
+    "two_factor_state": "user_id last_counter",
+    "two_factor_challenge_used": "user_id jti expires_at",
     "ticket": "id order_item_id ticket_code holder_name seat_label status issued_at used_at",
     "ticket_type": "id event_id name description price quantity_total quantity_available sales_start_at sales_end_at max_per_order is_active created_at updated_at",
     "user_account": "id role_id city_id login email password_hash full_name phone birth_date locale notification_prefs two_factor_enabled two_factor_secret_enc is_active must_change_password failed_login_count locked_until last_login_at password_changed_at created_at updated_at deleted_at",
@@ -42,6 +46,24 @@ REQUIRED_COLUMNS: Dict[str, str] = {
     "user_session": "id user_id refresh_token_hash device_info ip_address created_at last_seen_at expires_at revoked_at revoked_reason",
     "venue": "id city_id api_source_id external_id name address latitude longitude capacity phone website_url description is_ready geocoded_at created_at updated_at deleted_at deleted_by",
 }
+
+
+CYRILLIC_LOCALE_ERROR = (
+    "Локаль базы не поддерживает регистронезависимый поиск по кириллице: "
+    "lower/upper/ILIKE работают некорректно. Нужна UTF-8 локаль с корректными правилами кириллицы; "
+    "проверьте локаль и миграцию данных с администратором БД."
+)
+
+
+def check_cyrillic_locale(conn: Connection) -> bool:
+    """Проверяет поведение локали БД, а не её название; проба включает букву Ё."""
+    upper = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
+    lower = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+    return bool(q.scalar(conn, """
+        SELECT lower(CAST(:upper AS text)) = CAST(:lower AS text)
+           AND upper(CAST(:lower AS text)) = CAST(:upper AS text)
+           AND CAST(:upper AS text) ILIKE CAST(:lower AS text)
+    """, {"upper": upper, "lower": lower}))
 
 
 def check_schema(conn: Connection) -> Dict[str, object]:

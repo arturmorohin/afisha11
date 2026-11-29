@@ -6,8 +6,6 @@
 сохраниться), а ошибка выбрасывается уже после неё.
 """
 import secrets
-import threading
-import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Tuple
 
@@ -21,20 +19,18 @@ from ..db.session import run_tx
 from . import audit
 from . import settings as sysset
 
-_used_challenges: Dict[str, float] = {}
-_used_lock = threading.Lock()
-
-
-def _consume_challenge(jti: str, exp: float) -> bool:
-    """Одноразовость challenge-токена: повторное предъявление отклоняется."""
-    now = time.time()
-    with _used_lock:
-        for key in [k for k, v in _used_challenges.items() if v < now]:
-            del _used_challenges[key]
-        if jti in _used_challenges:
-            return False
-        _used_challenges[jti] = exp
-        return True
+def consume_totp(conn: Connection, user_id: int, secret: str, code: str) -> bool:
+    """Вызывающий обязан держать FOR UPDATE user_account до завершения транзакции."""
+    counter = security.totp_counter(secret, code)
+    if counter is None:
+        return False
+    accepted = q.scalar(conn, """
+        INSERT INTO two_factor_state (user_id, last_counter) VALUES (:uid, :counter)
+        ON CONFLICT (user_id) DO UPDATE SET last_counter = EXCLUDED.last_counter
+        WHERE two_factor_state.last_counter < EXCLUDED.last_counter
+        RETURNING last_counter
+    """, {"uid": user_id, "counter": counter})
+    return accepted is not None
 
 
 def locked_error(seconds: int) -> ApiError:
@@ -138,7 +134,6 @@ def login(login_value: str, password: str, ip: Optional[str], device: Optional[s
             q.execute(conn, "UPDATE user_account SET password_hash = :h WHERE id = :id",
                       {"h": security.hash_password(password), "id": u["id"]})
         if u["two_factor_enabled"]:
-            q.execute(conn, "UPDATE user_account SET failed_login_count = 0 WHERE id = :id", {"id": u["id"]})
             return "challenge", u["id"]
         return "ok", _success(conn, u, ip, device, s)
 
@@ -161,6 +156,12 @@ def verify_two_factor(challenge: str, code: str, ip: Optional[str], device: Opti
     except security.TokenError as exc:
         raise unauthorized(str(exc) if exc.expired else "Недействительный токен подтверждения", code="invalid_challenge")
     uid = payload["uid"]
+    jti = payload.get("jti")
+    exp = payload.get("exp")
+    if not isinstance(jti, str) or not 1 <= len(jti) <= 128 or not isinstance(exp, int) or isinstance(exp, bool):
+        raise unauthorized("Недействительный токен подтверждения", code="invalid_challenge")
+
+    jti = security.sha256_hex(jti)
 
     def tx(conn: Connection):
         now = datetime.now(timezone.utc)
@@ -173,15 +174,22 @@ def verify_two_factor(challenge: str, code: str, ip: Optional[str], device: Opti
         """, {"id": uid, "key": s.secret_key})
         if u is None or u["deleted_at"] is not None or not u["two_factor_enabled"] or not u["totp_secret"]:
             return "invalid", None
+        # Токен может истечь, пока запрос ожидает блокировку строки.
+        now = datetime.now(timezone.utc)
+        if now.timestamp() >= exp:
+            return "invalid", None
         if u["locked_until"] is not None and u["locked_until"] > now:
             return "locked", _remaining(u["locked_until"], now)
         if not u["is_active"]:
             return "blocked", None
-        if not security.verify_totp(u["totp_secret"], code, user_id=uid):
+        q.execute(conn, "DELETE FROM two_factor_challenge_used WHERE user_id = :uid AND expires_at <= clock_timestamp()", {"uid": uid})
+        if q.scalar(conn, "SELECT 1 FROM two_factor_challenge_used WHERE user_id = :uid AND jti = :jti", {"uid": uid, "jti": jti}):
+            return "invalid", None
+        if not consume_totp(conn, uid, u["totp_secret"], code):
             secs = _register_failure(conn, u, now, ip, "bad_totp")
             return ("locked", secs) if secs else ("bad_code", None)
-        if not _consume_challenge(payload["jti"], float(payload["exp"])):
-            return "invalid", None
+        q.execute(conn, "INSERT INTO two_factor_challenge_used (user_id, jti, expires_at) VALUES (:uid, :jti, to_timestamp(:exp))",
+                  {"uid": uid, "jti": jti, "exp": exp})
         return "ok", _success(conn, u, ip, device, s)
 
     status, data = run_tx(tx, ip=ip)

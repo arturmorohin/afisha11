@@ -32,6 +32,8 @@ def make_engine(dsn: str, pool_size: int = 10, max_overflow: int = 10, statement
         dsn,
         pool_size=pool_size,
         max_overflow=max_overflow,
+        hide_parameters=True,  # SQL может содержать ключи/секреты как связанные параметры
+
         pool_pre_ping=True,
         pool_recycle=1800,
         pool_timeout=10,

@@ -328,7 +328,8 @@ def register_error_handlers(app: FastAPI) -> None:
     async def _db(request: Request, exc: DBAPIError):
         err = translate_db_error(exc)
         if err.status >= 500:
-            log.error("Ошибка БД %s: %s", sqlstate_of(exc), exc, extra={"request_id": getattr(request.state, "request_id", None)})
+            # Сообщение/DETAIL драйвера может содержать значения параметров и секреты.
+            log.error("Ошибка БД SQLSTATE=%s", sqlstate_of(exc), extra={"request_id": getattr(request.state, "request_id", None)})
         return problem_response(request, err)
 
     @app.exception_handler(PoolTimeoutError)
