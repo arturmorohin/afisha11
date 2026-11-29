@@ -5,7 +5,7 @@
 --        -v no_seed=1 -f install.sql
 --   psql -U postgres -d afisha11 -v ON_ERROR_STOP=1 -f tests/clean_install_test.sql
 --
--- Что проверяется: миграции V000–V016 применены, справочные данные загружены, демо-учётных записей нет, а вся цепочка
+-- Что проверяется: миграции V000–V017 применены, справочные данные загружены, демо-учётных записей нет, а вся цепочка
 -- «пользователи → площадка → мероприятие → публикация → заказ → оплата → возврат» работает на пустой базе.
 -- Тест выполняется в транзакции и откатывается; запускать его нужно ДО создания администратора (tools/create_admin.py).
 -- ============================================================================================
@@ -34,9 +34,9 @@ END $f$;
 -- ---------------------------------------------------------------- 1. Миграции и состояние чистой базы
 DO $t$
 BEGIN
-    PERFORM pg_temp.assert((SELECT count(*) FROM schema_migration) = 17 AND (SELECT max(version) FROM schema_migration) = 'V016',
-        'применены миграции V000–V016 (17 записей в schema_migration)');
-    PERFORM pg_temp.assert((SELECT count(*) FROM pg_tables WHERE schemaname = 'afisha') = 33, 'создано 33 таблицы схемы afisha');
+    PERFORM pg_temp.assert((SELECT count(*) FROM schema_migration) = 18 AND (SELECT max(version) FROM schema_migration) = 'V017',
+        'применены миграции V000–V017 (18 записей в schema_migration)');
+    PERFORM pg_temp.assert((SELECT count(*) FROM pg_tables WHERE schemaname = 'afisha') = 34, 'создано 34 таблицы схемы afisha');
     PERFORM pg_temp.assert((SELECT count(*) FROM user_account) = 0 AND (SELECT count(*) FROM event) = 0
                            AND (SELECT count(*) FROM order_header) = 0 AND (SELECT count(*) FROM audit_log) = 0,
         'пользовательских данных нет (тест рассчитан на установку с -v no_seed=1)');

@@ -1,5 +1,5 @@
 -- ====================================================================================
--- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V016
+-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V017
 -- Выполнять от имени владельца (afisha_owner) в базе afisha11 после 00_init_database.sql.
 -- Скрипт создан автоматически из миграций; редактировать миграции, а не этот файл.
 -- ====================================================================================
@@ -2511,4 +2511,31 @@ REVOKE ALL ON payment_idempotency FROM afisha_readonly, PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON payment_idempotency TO afisha_app;
 
 INSERT INTO schema_migration (version, name, checksum) VALUES ('V016', 'payment_idempotency', '05df962baf53aaa52588e036487c8410e73e80b2336ca325b1d7320d32987c92') ON CONFLICT DO NOTHING;
+
+-- >>>>>>>>>> V017 order_creation_idempotency
+-- Афиша 11 · миграция V017 «order_creation_idempotency» · up
+-- СУБД: PostgreSQL 15+. Все объекты создаются в схеме afisha (search_path = afisha, public).
+
+SET search_path = afisha, public;
+
+-- Успешный ответ создания заказа и резерв фиксируются одной транзакцией.
+-- Таблица отдельна от оплаты: один и тот же ключ разных операций не конфликтует.
+CREATE TABLE order_creation_idempotency (
+    user_id bigint NOT NULL REFERENCES user_account(id) ON DELETE CASCADE,
+    key_hash char(64) NOT NULL,
+    fingerprint char(64) NOT NULL,
+    expires_at timestamptz NOT NULL,
+    status_code smallint,
+    response_body jsonb,
+    PRIMARY KEY (user_id, key_hash),
+    CONSTRAINT chk_order_creation_idempotency_response CHECK (
+        (status_code IS NULL AND response_body IS NULL) OR (status_code = 201 AND response_body IS NOT NULL)
+    )
+);
+CREATE INDEX idx_order_creation_idempotency_expiry ON order_creation_idempotency (expires_at);
+-- Ответ содержит данные заказа и потенциально личные сведения.
+REVOKE ALL ON order_creation_idempotency FROM afisha_readonly, PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON order_creation_idempotency TO afisha_app;
+
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V017', 'order_creation_idempotency', 'a61e7ef9b9b6ed38cd43059d57f137940ecc9eced0907b71caac1b65f593308d') ON CONFLICT DO NOTHING;
 

@@ -85,6 +85,9 @@ def purge_sessions() -> Dict[str, Any]:
         q.execute(conn, """DELETE FROM payment_idempotency WHERE ctid IN
             (SELECT ctid FROM payment_idempotency WHERE expires_at <= CURRENT_TIMESTAMP
              ORDER BY expires_at LIMIT 1000 FOR UPDATE SKIP LOCKED)""")
+        q.execute(conn, """DELETE FROM order_creation_idempotency WHERE ctid IN
+            (SELECT ctid FROM order_creation_idempotency WHERE expires_at <= CURRENT_TIMESTAMP
+             ORDER BY expires_at LIMIT 1000 FOR UPDATE SKIP LOCKED)""")
         return count
     return {"count": _step_tx(work)}
 

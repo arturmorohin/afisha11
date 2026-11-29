@@ -62,7 +62,7 @@ def main():
             env = os.environ.copy()
             env['AFISHA_DB_DSN'] = f'postgresql://afisha_owner@/{database}?host={env["PGHOST"]}'
             tool = str(ROOT / 'db/tools/migrate.py')
-            for action in (['up'], ['verify']):
+            for action in (['up', '--to', 'V016'], ['verify']):
                 run(sys.executable, tool, *action, env=env)
             after = acc.inspect_database(args.admin_user, database)[0]
             after.pop('schema_migration')
@@ -72,11 +72,12 @@ def main():
                 assert c.execute('SELECT max(version) FROM afisha.schema_migration').fetchone()[0] == 'V016'
                 assert c.execute("SELECT NOT has_table_privilege('afisha_readonly','afisha.payment_idempotency','SELECT')").fetchone()[0]
                 assert c.execute("SELECT has_table_privilege('afisha_app','afisha.payment_idempotency','SELECT,INSERT,UPDATE,DELETE')").fetchone()[0]
+            run(sys.executable, tool, 'up', '--to', 'V017', env=env)
             acc.start_server(database)
             run(sys.executable, tool, 'down', '--steps', '1', env=env)
             run(sys.executable, tool, 'up', env=env)
             run(sys.executable, tool, 'verify', env=env)
-            print('V015 demo → V016: 31 исходная таблица сохранила отпечатки строк; ACL, readiness, down/up и verify пройдены')
+            print('V015 demo → V016 → V017: 31 исходная таблица сохранила отпечатки строк; ACL V016, readiness V017, down/up V017 и verify пройдены')
         finally:
             if created:
                 with acc.connect(args.admin_user, 'postgres') as c:

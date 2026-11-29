@@ -1,8 +1,8 @@
 """Идемпотентность POST /orders и POST /orders/{id}/pay (4.8 ТЗ): повтор с тем же Idempotency-Key
 в течение 24 часов возвращает прежний ответ.
 
-Создание заказа и мероприятия пока используют память процесса; оплата хранит успешный ответ в PostgreSQL
-в той же транзакции, что и заказ. Сохраняются только успешные ответы: после ошибки повтор выполняется заново.
+Создание заказа и оплата хранят успешные ответы в PostgreSQL в одной транзакции с операцией;
+создание мероприятия использует память процесса. Сохраняются только успешные ответы: после ошибки повтор выполняется заново.
 """
 import hashlib
 import re
@@ -117,39 +117,54 @@ def execute(user_id: int, scope: str, key: Optional[str], fp: str,
     return status, body, headers
 
 
-def execute_payment(conn, user_id: int, key: str, fp: str, action: Callable) -> Tuple[int, Any, Dict[str, str]]:
-    """Оплата и успешный ответ атомарны в одной транзакции PostgreSQL.
+def _execute_order_operation(conn, user_id: int, key: str, fp: str, action: Callable, *, creation: bool) -> Tuple[int, Any, Dict[str, str]]:
+    """Создание или оплата и успешный ответ атомарны в одной транзакции PostgreSQL.
 
     Конкурирующий INSERT по тому же ключу ждёт окончания первой транзакции. Откат удаляет
     незавершённую запись; после commit другие процессы читают сохранённый ответ. В БД нет
-    открытых значений ключа и токена. Вызывается только внутри run_tx с retries=0.
+    открытых значений ключа и токена. Для оплаты вызывается внутри run_tx с retries=0;
+    создание заказа может повторять транзакцию только при откате (внешних эффектов нет).
     """
     from ..db import sql as q
 
+    # Имена таблиц только из кода, не из запроса. Они разделяют области ключей операций.
+    table = "order_creation_idempotency" if creation else "payment_idempotency"
     key_hash = hashlib.sha256(key.encode('utf-8')).hexdigest()
     params = {'user_id': user_id, 'key_hash': key_hash, 'fingerprint': fp}
-    inserted = q.one(conn, """
-        INSERT INTO payment_idempotency (user_id, key_hash, fingerprint, expires_at)
+    inserted = q.one(conn, f"""
+        INSERT INTO {table} (user_id, key_hash, fingerprint, expires_at)
         VALUES (:user_id, :key_hash, :fingerprint, CURRENT_TIMESTAMP + interval '24 hours')
         ON CONFLICT (user_id, key_hash) DO UPDATE
            SET fingerprint = EXCLUDED.fingerprint, expires_at = EXCLUDED.expires_at,
                status_code = NULL, response_body = NULL
-         WHERE payment_idempotency.expires_at <= CURRENT_TIMESTAMP
+         WHERE {table}.expires_at <= CURRENT_TIMESTAMP
         RETURNING user_id
     """, params)
     if inserted is None:
-        entry = q.one(conn, """
-            SELECT fingerprint, status_code, response_body FROM payment_idempotency
+        entry = q.one(conn, f"""
+            SELECT fingerprint, status_code, response_body FROM {table}
              WHERE user_id = :user_id AND key_hash = :key_hash
         """, params)
         if entry is None or entry['status_code'] is None or entry['response_body'] is None:
-            raise ApiError(503, 'idempotency_unavailable', HTTP_TITLES[503], 'Результат оплаты временно недоступен')
+            raise ApiError(503, 'idempotency_unavailable', HTTP_TITLES[503], 'Результат операции временно недоступен')
         if entry['fingerprint'] != fp:
             raise ApiError(422, 'idempotency_key_reused', HTTP_TITLES[422], 'Этот Idempotency-Key уже использован с другими данными запроса')
-        return entry['status_code'], entry['response_body'], {'Idempotent-Replayed': 'true'}
+        headers = {'Idempotent-Replayed': 'true'}
+        if creation:
+            headers['Location'] = '/api/v1/orders/%d' % entry['response_body']['id']
+        return entry['status_code'], entry['response_body'], headers
     status, body, headers = action(conn)
-    q.execute(conn, """
-        UPDATE payment_idempotency SET status_code = :status, response_body = CAST(:body AS jsonb)
+    q.execute(conn, f"""
+        UPDATE {table} SET status_code = :status, response_body = CAST(:body AS jsonb)
+         {", expires_at = clock_timestamp() + interval '24 hours'" if creation else ""}
          WHERE user_id = :user_id AND key_hash = :key_hash
     """, {**params, 'status': status, 'body': q.jb(body)})
     return status, body, headers
+
+
+def execute_payment(conn, user_id: int, key: str, fp: str, action: Callable) -> Tuple[int, Any, Dict[str, str]]:
+    return _execute_order_operation(conn, user_id, key, fp, action, creation=False)
+
+
+def execute_order_creation(conn, user_id: int, key: str, fp: str, action: Callable) -> Tuple[int, Any, Dict[str, str]]:
+    return _execute_order_operation(conn, user_id, key, fp, action, creation=True)

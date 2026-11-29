@@ -1,4 +1,5 @@
 """Идемпотентность создания: независимые Python-процессы и общая настоящая PostgreSQL."""
+import hashlib
 import json
 import os
 import queue
@@ -174,6 +175,29 @@ def test_rollback_then_new_attempt(make_user, shop, workers):
     a.send({**p, 'fail': True}); failure = a.response()
     assert failure['status'] == 503 and failure['body']['code'] == 'injected_rollback'
     check(buyer, shop, 0, 0)
+    assert scalar('SELECT count(*) FROM order_creation_idempotency WHERE user_id=%s AND key_hash=%s', buyer['id'], hashlib.sha256(p['key'].encode()).hexdigest()) == 0
     b.send(p); first = b.response(); assert first['status'] == 201 and first['replayed'] is None
     check(buyer, shop, 1, 2)
     a.send(p); second = a.response(); check(buyer, shop, 1, 2); replay(first, second)
+
+
+def test_concurrent_first_rolls_back(make_user, shop, workers):
+    buyer, p = setup(make_user, shop); a, b = workers(), workers()
+    a.send({**p, 'block': True, 'fail': True}); gate = a.line(); assert gate.startswith('GATE ')
+    holder = int(gate.split()[1])
+    try:
+        b.send({**p, 'observe': True}); message = b.line(); assert message.startswith('CONTENDING ')
+        waiter = int(message.split()[1]); deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if holder in db(lambda c: c.exec_driver_sql('SELECT pg_blocking_pids(%s)', (waiter,)).scalar_one()):
+                break
+            time.sleep(.01)
+        else:
+            raise AssertionError('второй запрос не ждёт первый')
+        check(buyer, shop, 0, 0)
+    finally:
+        a.go()
+    first, second = a.response(), b.response()
+    assert first['status'] == 503 and second['status'] == 201 and second['replayed'] is None
+    check(buyer, shop, 1, 2)
+    a.send(p); replay(second, a.response()); check(buyer, shop, 1, 2)
