@@ -120,8 +120,8 @@
 119,adm,POST,/admin/cache/invalidate,Инвалидировать выбранные записи или источник,найден
 120,adm,POST,/admin/cache/clear,Очистить кеш (источник или весь),найден
 121,adm,POST,/admin/cache/refresh,Обновить кеш сейчас (запрос к внешнему API),найден
-122,adm,GET,/admin/sync/status,"Плитки: последняя синхронизация, ожидают, конфликты, ошибки",отсутствует
-123,adm,GET,/admin/sync/queue,Очередь синхронизации всех пользователей,отсутствует
+122,adm,GET,/admin/sync/status,"Плитки: последняя синхронизация, ожидают, конфликты, ошибки",найден
+123,adm,GET,/admin/sync/queue,Очередь синхронизации всех пользователей,найден
 124,adm,POST,/admin/sync/run,"Запустить загрузку данных из внешних API (источник, режим)",отсутствует
 125,adm,POST,/admin/sync/operations/{id}/resolve,Разрешить конфликт: server_wins или client_wins,отсутствует
 126,adm,POST,/admin/sync/operations/{id}/retry,Повторить операцию с ошибкой: failed → pending,отсутствует
