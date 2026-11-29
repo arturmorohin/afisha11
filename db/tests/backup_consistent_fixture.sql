@@ -9,9 +9,10 @@ BEGIN
  INSERT INTO user_account (role_id, login, email, password_hash, full_name)
  VALUES ((SELECT id FROM user_role WHERE code='organizer'), 'backup_org', 'backup_org@example.test',
  '$argon2id$v=19$m=65536,t=3,p=4$c2FsdA$aGFzaA', 'Backup organiser') RETURNING id INTO org;
- INSERT INTO user_account (role_id, login, email, password_hash, full_name, two_factor_secret_enc)
+ INSERT INTO user_account (role_id, login, email, password_hash, full_name, two_factor_secret_enc, two_factor_enabled)
  VALUES ((SELECT id FROM user_role WHERE code='user'), 'backup_buyer', 'backup_buyer@example.test',
- '$argon2id$v=19$m=65536,t=3,p=4$c2FsdA$aGFzaA', 'Backup buyer', pgp_sym_encrypt('TEST-ONLY-TOTP-SECRET','test-only-key')) RETURNING id INTO buyer;
+ '$argon2id$v=19$m=8192,t=1,p=1$dGVzdG9ubHlzYWx0MTIzNA$SabFnUq1R3/OUpvPdTOWgg', 'Backup buyer', pgp_sym_encrypt('JBSWY3DPEHPK3PXP','test-only-key'), true) RETURNING id INTO buyer;
+ UPDATE api_source SET auth_type='api_key', api_key_encrypted=pgp_sym_encrypt('TEST-ONLY-API-KEY', 'test-only-key') WHERE code='nominatim';
  INSERT INTO venue(city_id,name,address,capacity,is_ready) VALUES ((SELECT min(id) FROM city), 'Backup venue', 'Test address', 100, true) RETURNING id INTO venue_id;
  INSERT INTO event(organizer_id,venue_id,category_id,title,start_at,end_at)
  VALUES(org,venue_id,(SELECT min(id) FROM category),'Backup event',now()+interval '10 days',now()+interval '10 days 3 hours') RETURNING id INTO event_id;

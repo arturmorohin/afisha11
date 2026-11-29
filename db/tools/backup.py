@@ -267,6 +267,10 @@ def cmd_restore(a):
     locale = restore_locale(meta, a)
     create_restore_db(a.admin_user, a.target_db, locale)
     restore_archive(a.admin_user, a.target_db, fn)
+    if table_counts(a.admin_user, a.target_db) != meta['counts']:
+        sys.exit('Ошибка: набор таблиц или количество строк не совпало с метаданными; БД оставлена для разбора.')
+    check_hash(fn, meta)
+    psql(a.admin_user, 'postgres', f"COMMENT ON DATABASE {a.target_db} IS 'afisha11-backup-sha256:{meta['sha256']}'")
     print(f'Восстановлено в базу {a.target_db}. Проверьте данные, права и работу приложения.')
 
 
