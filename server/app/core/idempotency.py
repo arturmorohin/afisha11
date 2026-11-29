@@ -1,8 +1,8 @@
 """Идемпотентность POST /orders и POST /orders/{id}/pay (4.8 ТЗ): повтор с тем же Idempotency-Key
 в течение 24 часов возвращает прежний ответ.
 
-Хранилище — в памяти процесса (в схеме БД нет таблицы для ключей); сервер запускается в одном процессе.
-Сохраняются только успешные ответы: после ошибки повтор с тем же ключом выполняется заново.
+Создание заказа и мероприятия пока используют память процесса; оплата хранит успешный ответ в PostgreSQL
+в той же транзакции, что и заказ. Сохраняются только успешные ответы: после ошибки повтор выполняется заново.
 """
 import hashlib
 import re
@@ -114,4 +114,42 @@ def execute(user_id: int, scope: str, key: Optional[str], fp: str,
         store.abort(user_id, scope, key)
         raise
     store.finish(user_id, scope, key, status, body, headers)
+    return status, body, headers
+
+
+def execute_payment(conn, user_id: int, key: str, fp: str, action: Callable) -> Tuple[int, Any, Dict[str, str]]:
+    """Оплата и успешный ответ атомарны в одной транзакции PostgreSQL.
+
+    Конкурирующий INSERT по тому же ключу ждёт окончания первой транзакции. Откат удаляет
+    незавершённую запись; после commit другие процессы читают сохранённый ответ. В БД нет
+    открытых значений ключа и токена. Вызывается только внутри run_tx с retries=0.
+    """
+    from ..db import sql as q
+
+    key_hash = hashlib.sha256(key.encode('utf-8')).hexdigest()
+    params = {'user_id': user_id, 'key_hash': key_hash, 'fingerprint': fp}
+    inserted = q.one(conn, """
+        INSERT INTO payment_idempotency (user_id, key_hash, fingerprint, expires_at)
+        VALUES (:user_id, :key_hash, :fingerprint, CURRENT_TIMESTAMP + interval '24 hours')
+        ON CONFLICT (user_id, key_hash) DO UPDATE
+           SET fingerprint = EXCLUDED.fingerprint, expires_at = EXCLUDED.expires_at,
+               status_code = NULL, response_body = NULL
+         WHERE payment_idempotency.expires_at <= CURRENT_TIMESTAMP
+        RETURNING user_id
+    """, params)
+    if inserted is None:
+        entry = q.one(conn, """
+            SELECT fingerprint, status_code, response_body FROM payment_idempotency
+             WHERE user_id = :user_id AND key_hash = :key_hash
+        """, params)
+        if entry is None or entry['status_code'] is None or entry['response_body'] is None:
+            raise ApiError(503, 'idempotency_unavailable', HTTP_TITLES[503], 'Результат оплаты временно недоступен')
+        if entry['fingerprint'] != fp:
+            raise ApiError(422, 'idempotency_key_reused', HTTP_TITLES[422], 'Этот Idempotency-Key уже использован с другими данными запроса')
+        return entry['status_code'], entry['response_body'], {'Idempotent-Replayed': 'true'}
+    status, body, headers = action(conn)
+    q.execute(conn, """
+        UPDATE payment_idempotency SET status_code = :status, response_body = CAST(:body AS jsonb)
+         WHERE user_id = :user_id AND key_hash = :key_hash
+    """, {**params, 'status': status, 'body': q.jb(body)})
     return status, body, headers

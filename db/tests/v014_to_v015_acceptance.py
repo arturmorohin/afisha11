@@ -127,7 +127,7 @@ def main():
             expires = int(jwt.get_unverified_claims(token.read_text(encoding='utf8'))['exp'])
             time.sleep(max(0, expires - time.time() + 1.1))
             env['AFISHA_DB_DSN'] = f'postgresql://afisha_owner@/{database}?host={env["PGHOST"]}'
-            run(sys.executable, str(ROOT / 'db/tools/migrate.py'), 'up', env=env)
+            run(sys.executable, str(ROOT / 'db/tools/migrate.py'), 'up', '--to', 'V015', env=env)
             run(sys.executable, str(ROOT / 'db/tools/migrate.py'), 'verify', env=env)
             after = acc.inspect_database(args.admin_user, database)[0]
             for extra in ('schema_migration', 'two_factor_state', 'two_factor_challenge_used'):
@@ -136,10 +136,12 @@ def main():
             with acc.connect(args.admin_user, database) as c:
                 assert c.execute('SELECT max(version) FROM afisha.schema_migration').fetchone()[0] == 'V015'
                 assert c.execute("SELECT two_factor_enabled AND two_factor_secret_enc IS NOT NULL FROM afisha.user_account WHERE login='admin'").fetchone()[0]
+            run(sys.executable, str(ROOT / 'db/tools/migrate.py'), 'up', '--to', 'V016', env=env)
+            run(sys.executable, str(ROOT / 'db/tools/migrate.py'), 'verify', env=env)
             env = user_env(database, token, tmp)
             run(sys.executable, '-c', NEW, cwd=ROOT / 'server', env=env)
             print(f'V014 demo → V015: прежний процесс остановлен, challenge TTL {args.challenge_seconds} с истёк, данные 29 таблиц сохранены')
-            print('Новый процесс: старый challenge отклонён, действующая 2FA и админ-доступ работают, повтор отклонён')
+            print('После V016 новый процесс: старый challenge отклонён, действующая 2FA и админ-доступ работают, повтор отклонён')
         finally:
             if created:
                 with acc.connect(args.admin_user, 'postgres') as c:

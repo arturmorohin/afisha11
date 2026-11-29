@@ -6,7 +6,7 @@
 * orders           — просроченные заказы «Новый» отменяются, билеты возвращаются в продажу (БП-01);
 * events           — мероприятия, которые закончились, становятся «Завершено», а их оплаченные заказы — «Завершён» (МЕР-07);
 * api_cache        — инвалидированные записи и записи, истёкшие более api_cache_keep_days суток назад, удаляются (ПТ-28);
-* sessions         — сессии, истёкшие или отозванные более SESSION_KEEP_DAYS суток назад, удаляются;
+* sessions         — сессии старше SESSION_KEEP_DAYS и просроченные результаты идемпотентной оплаты удаляются;
 * recommendations  — просроченные и не скрытые пользователем рекомендации старше суток удаляются (при открытии они пересчитаются);
 * trash            — мероприятия из корзины старше trash_keep_days суток удаляются окончательно, если по ним нет заказов и отзывов (БП-16);
 * job_files        — файлы выгрузок и «осиротевшие» каталоги задач старше EXPORT_KEEP_DAYS суток удаляются, временные файлы загрузки
@@ -79,7 +79,14 @@ def purge_api_cache() -> Dict[str, Any]:
 
 
 def purge_sessions() -> Dict[str, Any]:
-    return {"count": _step_tx(lambda c: q.scalar(c, "SELECT fn_purge_sessions(:days)", {"days": SESSION_KEEP_DAYS}))}
+    def work(conn):
+        count = q.scalar(conn, "SELECT fn_purge_sessions(:days)", {"days": SESSION_KEEP_DAYS})
+        # Просроченные сохранённые ответы содержат личные данные; не ждём занятую запись оплаты.
+        q.execute(conn, """DELETE FROM payment_idempotency WHERE ctid IN
+            (SELECT ctid FROM payment_idempotency WHERE expires_at <= CURRENT_TIMESTAMP
+             ORDER BY expires_at LIMIT 1000 FOR UPDATE SKIP LOCKED)""")
+        return count
+    return {"count": _step_tx(work)}
 
 
 def purge_recommendations() -> Dict[str, Any]:

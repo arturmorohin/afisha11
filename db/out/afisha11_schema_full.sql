@@ -1,5 +1,5 @@
 -- ====================================================================================
--- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V015
+-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V016
 -- Выполнять от имени владельца (afisha_owner) в базе afisha11 после 00_init_database.sql.
 -- Скрипт создан автоматически из миграций; редактировать миграции, а не этот файл.
 -- ====================================================================================
@@ -2484,4 +2484,31 @@ REVOKE ALL ON two_factor_state, two_factor_challenge_used FROM afisha_readonly, 
 GRANT SELECT, INSERT, UPDATE, DELETE ON two_factor_state, two_factor_challenge_used TO afisha_app;
 
 INSERT INTO schema_migration (version, name, checksum) VALUES ('V015', 'two_factor_replay', '875bbf177158e879087c94910631b21c43b8d934e07dfa0641bce09538fd859f') ON CONFLICT DO NOTHING;
+
+-- >>>>>>>>>> V016 payment_idempotency
+-- Афиша 11 · миграция V016 «payment_idempotency» · up
+-- СУБД: PostgreSQL 15+. Все объекты создаются в схеме afisha (search_path = afisha, public).
+
+SET search_path = afisha, public;
+
+-- Результат успешной оплаты и запись ключа фиксируются в одной транзакции с заказом.
+-- Значения ключа и токена шлюза не сохраняются в открытом виде.
+CREATE TABLE payment_idempotency (
+    user_id bigint NOT NULL REFERENCES user_account(id) ON DELETE CASCADE,
+    key_hash char(64) NOT NULL,
+    fingerprint char(64) NOT NULL,
+    expires_at timestamptz NOT NULL,
+    status_code smallint,
+    response_body jsonb,
+    PRIMARY KEY (user_id, key_hash),
+    CONSTRAINT chk_payment_idempotency_response CHECK (
+        (status_code IS NULL AND response_body IS NULL) OR (status_code = 200 AND response_body IS NOT NULL)
+    )
+);
+CREATE INDEX idx_payment_idempotency_expiry ON payment_idempotency (expires_at);
+-- Тело ответа содержит персональные данные и билеты; аналитикам доступ не нужен.
+REVOKE ALL ON payment_idempotency FROM afisha_readonly, PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON payment_idempotency TO afisha_app;
+
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V016', 'payment_idempotency', '05df962baf53aaa52588e036487c8410e73e80b2336ca325b1d7320d32987c92') ON CONFLICT DO NOTHING;
 

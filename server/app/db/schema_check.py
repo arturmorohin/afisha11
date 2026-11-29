@@ -27,6 +27,7 @@ REQUIRED_COLUMNS: Dict[str, str] = {
     "notification": "id user_id notification_type title body event_id order_id is_read created_at read_at",
     "order_header": "id order_number user_id status total_amount payment_method expires_at created_at paid_at cancelled_at completed_at cancel_reason updated_at",
     "order_item": "id order_id ticket_type_id quantity unit_price",
+    "payment_idempotency": "user_id key_hash fingerprint expires_at status_code response_body",
     "recommendation": "id user_id event_id score reason generated_at expires_at is_dismissed",
     "review": "id user_id event_id rating content status moderated_by moderated_at reject_reason created_at updated_at deleted_at",
     "saved_filter": "id user_id name screen filter_params is_default created_at",

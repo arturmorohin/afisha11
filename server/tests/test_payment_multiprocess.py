@@ -1,4 +1,5 @@
 """HTTP-оплата в независимых процессах, общая PostgreSQL, контролируемый шлюз-заглушка."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -6,11 +7,12 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 import uuid
 
 import pytest
 
-from tests.conftest import call, notifications_of, scalar
+from tests.conftest import call, db, notifications_of, scalar
 from tests.helpers import place, stock
 from tests.test_orders import shop  # noqa: F401
 
@@ -18,9 +20,11 @@ CHILD = r'''
 import json, os, sys
 import psycopg
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy import event
 from fastapi.testclient import TestClient
 from app.main import create_app
 from app.services import payment, notifications
+from app.db import session
 
 base_charge = payment.charge
 base_notify = notifications.notify
@@ -32,7 +36,7 @@ def charge(*args, **kwargs):
     finally:
         os.close(fd)
     if control.get('block'):
-        print('GATE', flush=True)
+        print('GATE %d' % control['backend_pid'], flush=True)
         assert sys.stdin.readline().strip() == 'GO'
     return base_charge(*args, **kwargs)
 def notify(conn, user_id, ntype, *args, **kwargs):
@@ -42,6 +46,16 @@ def notify(conn, user_id, ntype, *args, **kwargs):
 payment.charge = charge
 notifications.notify = notify
 with TestClient(create_app()) as client:
+    @event.listens_for(session.get_engine(), 'before_cursor_execute')
+    def observe(conn, cursor, statement, params, context, executemany):
+        if control.get('block'):
+            control['backend_pid'] = conn.connection.driver_connection.info.backend_pid
+        if control.get('observe') and not control.get('observed') and (
+            'INSERT INTO payment_idempotency' in statement or
+            ('FROM order_header WHERE id' in statement and 'FOR UPDATE' in statement)
+        ):
+            control['observed'] = True
+            print('CONTENDING %d' % conn.connection.driver_connection.info.backend_pid, flush=True)
     print('READY', flush=True)
     for line in sys.stdin:
         params = json.loads(line)
@@ -156,9 +170,21 @@ def test_concurrent_same_key_independent_processes(client, make_user, shop, work
     start, path = workers
     a, b = start(), start()
     a.send({**p, 'block': True})
-    assert a.line() == 'GATE'  # первый запрос в заглушке до commit
+    gate = a.line()  # первый запрос в заглушке до commit
+    assert gate.startswith('GATE '), gate
+    holder = int(gate.split()[1])
     try:
-        b.send(p)  # второй процесс начинает пока первый удерживает транзакцию
+        b.send({**p, 'observe': True})
+        message = b.line()
+        assert message.startswith('CONTENDING '), message
+        waiter = int(message.split()[1])
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if holder in db(lambda c: c.exec_driver_sql('SELECT pg_blocking_pids(%s)', (waiter,)).scalar_one()):
+                break
+            time.sleep(.01)
+        else:
+            raise AssertionError('второй процесс не дождался блокировки PostgreSQL')
     finally:
         a.go()
     first, second = a.response(), b.response()
@@ -187,6 +213,7 @@ def test_rollback_503_then_new_attempt_other_process(client, make_user, shop, wo
     a.send({**p, 'fail':True}); first = a.response()
     assert first['status'] == 503 and first['body']['code'] == '40P01'
     check(buyer, order, shop, path, status='new', calls=1, ticket_count=0, notification_count=0)
+    assert scalar('SELECT count(*) FROM payment_idempotency WHERE user_id=%s AND key_hash=%s', buyer['id'], hashlib.sha256(p['key'].encode()).hexdigest()) == 0
     b.send(p); second = b.response()
     assert second['status'] == 200 and second['replayed'] is None
     check(buyer, order, shop, path, status='paid', calls=2, ticket_count=2, notification_count=1)
