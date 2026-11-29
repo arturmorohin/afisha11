@@ -10,7 +10,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import security
-from .applog import request_id_var, user_id_var
+from .applog import mask_secrets, request_id_var, user_id_var
 from .context import get_context
 from .errors import HTTP_TITLES, PROBLEM_JSON, problem_body, valid_request_id
 from .netaddr import last_forwarded
@@ -55,7 +55,13 @@ class RequestContextMiddleware:
         ctx = get_context()
         headers = Headers(scope=scope)
         incoming = headers.get("x-request-id")
-        rid = incoming if valid_request_id(incoming) else uuid.uuid4().hex
+        # Номер должен совпадать в ответе и после маскирования журнала. Недоверенный
+        # заголовок, похожий на телефон/карту/секрет, не помещаем в лог как исключение.
+        rid = incoming if valid_request_id(incoming) and mask_secrets(incoming) == incoming else None
+        while rid is None:
+            candidate = uuid.uuid4().hex
+            if mask_secrets(candidate) == candidate:
+                rid = candidate
         scope.setdefault("state", {})["request_id"] = rid
         token = request_id_var.set(rid)
         method, path = scope["method"], scope["path"]
