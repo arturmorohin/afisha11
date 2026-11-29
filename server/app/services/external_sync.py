@@ -21,7 +21,9 @@
 запуски источника между процессами. История и прогресс остаются локальными для процесса.
 """
 import itertools
+import json
 import logging
+import tempfile
 import threading
 from collections import Counter
 from dataclasses import dataclass, field
@@ -47,6 +49,7 @@ MODES = {"incremental": "Обычная: использовать кеш, пок
 DEFAULT_DAYS, MAX_DAYS = 30, 180
 DEFAULT_PAGES, MAX_PAGES = 3, 20
 HISTORY = 20
+MAX_STAGED_BYTES = 64 * 1024 * 1024  # предел временного файла данных одного запуска
 MAX_NOTES = 50                           # сколько подробных замечаний (пропущенных записей, ошибок) хранится в запуске
 
 
@@ -75,6 +78,7 @@ class SyncRun:
     requests_stale: int = 0
     _lock_connection: Any = field(default=None, repr=False)
     _executing: bool = field(default=False, repr=False)
+    _forbidden: bool = field(default=False, repr=False)
 
     def error(self, text: str) -> None:
         log.warning("Загрузка %s #%d: %s", self.source, self.id, text)
@@ -364,8 +368,8 @@ def _safely(conn: Connection, run: SyncRun, what: str, fn):
         return None
 
 
-def _sync_places(run: SyncRun, source_id: int, city: Dict[str, Any], venue_ids: Dict[str, int], use_cache: bool) -> None:
-    for number, page in enumerate(kudago.places_pages(city["slug"], max_pages=run.max_pages, user_id=run.requested_by, use_cache=use_cache), 1):
+def _sync_places(run: SyncRun, source_id: int, city: Dict[str, Any], venue_ids: Dict[str, int], pages) -> None:
+    for number, page in enumerate(pages, 1):
         run.step = "%s: площадки, страница %d" % (city["name"], number)
         _page_note(run, page)
 
@@ -388,11 +392,9 @@ def _sync_places(run: SyncRun, source_id: int, city: Dict[str, Any], venue_ids: 
 
 
 def _sync_events(run: SyncRun, source_id: int, city: Dict[str, Any], venue_ids: Dict[str, int], cats: Dict[str, Any],
-                 now: datetime, use_cache: bool) -> None:
-    until = now + timedelta(days=run.days)
+                 now: datetime, pages) -> None:
     unknown = set(run.unknown_categories)
-    for number, page in enumerate(kudago.events_pages(city["slug"], now, until, max_pages=run.max_pages, user_id=run.requested_by,
-                                                      use_cache=use_cache), 1):
+    for number, page in enumerate(pages, 1):
         run.step = "%s: мероприятия, страница %d" % (city["name"], number)
         _page_note(run, page)
 
@@ -451,16 +453,47 @@ def execute(run_id: int) -> None:
                 run.unknown_categories = sorted(c["slug"] for c in remote if isinstance(c.get("slug"), str) and c["slug"] not in known)
             except ExternalApiError as exc:
                 run.error("категории: %s" % (exc.detail or exc.title))
-            for city in info["cities"]:
-                venue_ids: Dict[str, int] = {}
-                try:
-                    _sync_places(run, source_id, city, venue_ids, use_cache)
-                    _sync_events(run, source_id, city, venue_ids, info["cats"], now, use_cache)
-                except ExternalApiError as exc:
-                    failed = True
-                    run.error("%s: %s" % (city["name"], exc.detail or exc.title))
-                    if exc.code in ("source_disabled", "source_unknown"):
-                        break
+                if exc.upstream_status == 403:
+                    run._forbidden = True
+                    raise _Stop from exc
+            # Сначала собрать все страницы: сетевой отказ не оставляет частично применённые площадки/мероприятия.
+            # Временный файл закрывается и удаляется при любом выходе; общий размер ограничен.
+            with tempfile.TemporaryFile(mode="w+b") as staged:
+                index = {}
+                for city in info["cities"]:
+                    try:
+                        run.step = "%s: получение страниц" % city["name"]
+                        for kind, pages in (
+                            ("places", kudago.places_pages(city["slug"], max_pages=run.max_pages, user_id=run.requested_by, use_cache=use_cache)),
+                            ("events", kudago.events_pages(city["slug"], now, now + timedelta(days=run.days), max_pages=run.max_pages,
+                                                          user_id=run.requested_by, use_cache=use_cache)),
+                        ):
+                            begin = staged.tell()
+                            for page in pages:
+                                line = json.dumps([page.items, page.has_next, page.from_cache, page.stale], ensure_ascii=False).encode("utf-8") + b"\n"
+                                if staged.tell() + len(line) > MAX_STAGED_BYTES:
+                                    raise _Stop("превышен предел временных данных загрузки (64 МиБ)")
+                                staged.write(line)
+                            index[(city["slug"], kind)] = (begin, staged.tell())
+                    except ExternalApiError as exc:
+                        run.error("%s: %s" % (city["name"], exc.detail or exc.title))
+                        run._forbidden = exc.upstream_status == 403
+                        raise _Stop from exc
+
+                def read_pages(city, kind):
+                    begin, end = index[(city["slug"], kind)]
+                    staged.seek(begin)
+                    while staged.tell() < end:
+                        yield kudago.Page(*json.loads(staged.readline()))
+
+                for city in info["cities"]:
+                    venue_ids: Dict[str, int] = {}
+                    _sync_places(run, source_id, city, venue_ids, read_pages(city, "places"))
+                    _sync_events(run, source_id, city, venue_ids, info["cats"], now, read_pages(city, "events"))
+        except _Stop as exc:
+            failed = True
+            if str(exc):
+                run.error(str(exc))
         except Exception as exc:  # noqa: BLE001 - загрузка не должна ронять поток пула
             failed = True
             log.exception("Загрузка %s #%d завершилась сбоем", run.source, run.id)
@@ -480,7 +513,8 @@ def execute(run_id: int) -> None:
 def _finish(run: SyncRun, failed: bool) -> None:
     run.finished_at = datetime.now(timezone.utc)
     run.status = "failed" if failed else "done"
-    run.step = "Завершено" if not failed else "Завершено с ошибками"
+    run.step = ("Завершено" if not failed else
+                "Завершено: источник отказал в доступе (HTTP 403)" if run._forbidden else "Завершено с ошибками")
     unhealthy = failed or run.requests_stale > 0                  # источник не отвечал, даже если выручил устаревший кеш
     summary = run.public()
     try:

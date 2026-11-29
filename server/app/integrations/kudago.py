@@ -120,7 +120,10 @@ def events_pages(location: str, since: datetime, until: datetime, *, max_pages: 
 
 def categories(user_id: Optional[int] = None, use_cache: bool = True) -> List[Dict[str, Any]]:
     """Справочник категорий KudaGo: [{"id", "slug", "name"}]."""
-    return [c for c in _page("/event-categories/", {"lang": "ru"}, 1, user_id, use_cache).items if isinstance(c, dict)]
+    # Историческая спецификация справочника указывала lang, order_by, fields, а не параметры пагинации.
+    data = fetch_json(SOURCE, "/event-categories/", {"lang": "ru"}, user_id=user_id, use_cache=use_cache).data
+    items = data if isinstance(data, list) else data.get("results", []) if isinstance(data, dict) else []
+    return [c for c in items if isinstance(c, dict)] if isinstance(items, list) else []
 
 
 # ---------------------------------------------------------------- приведение значений
