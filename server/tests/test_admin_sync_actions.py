@@ -194,3 +194,13 @@ def test_path_id_requires_positive_integer(client, admin):
     for action in ('resolve', 'retry', 'discard'):
         kw = {'json': {'resolution': 'server_wins'}} if action == 'resolve' else {}
         assert act(client, admin, 0, action, **kw).status_code == 422
+
+
+def test_optional_comment_reaches_author_not_audit_and_known_secret_masked(client, admin, conflict_event):
+    owner, eid, item, oid = conflict_event
+    r = act(client, admin, oid, 'resolve', json={'resolution': 'server_wins', 'comment': 'Проверено. token=must-not-leak'})
+    assert r.status_code == 200
+    notes = notifications_of(owner['id'], 'system')
+    assert 'Проверено' in notes[0][1] and 'must-not-leak' not in notes[0][1]
+    audit_data = scalar("SELECT new_values::text FROM audit_log WHERE entity_type='sync_operation' AND entity_id=%s", oid)
+    assert 'must-not-leak' not in audit_data and 'Проверено' not in audit_data

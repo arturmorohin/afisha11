@@ -17,7 +17,8 @@
 
 Загрузка идёт в фоне (запросов много, а частота ограничена — до 5 в секунду), поэтому метод возвращает «запуск» с номером, а ход
 виден в GET /admin/sync/status. Состояние запусков хранится в памяти процесса (последние 20); итог каждого запуска пишется в журнал
-аудита (действие sync) и в api_source (last_sync_at, last_status). Одновременно для источника выполняется один запуск.
+аудита (действие sync) и в api_source (last_sync_at, last_status). PostgreSQL session lock не допускает параллельные
+запуски источника между процессами. История и прогресс остаются локальными для процесса.
 """
 import itertools
 import logging
@@ -32,7 +33,7 @@ from sqlalchemy.exc import DBAPIError
 
 from ..core.errors import ApiError, HTTP_TITLES, conflict
 from ..db import sql as q
-from ..db.session import run_tx
+from ..db.session import get_engine, run_tx
 from ..integrations import kudago
 from ..integrations.http import ExternalApiError
 from ..jobs import runner
@@ -72,6 +73,8 @@ class SyncRun:
     unknown_categories: List[str] = field(default_factory=list)
     requests_from_cache: int = 0
     requests_stale: int = 0
+    _lock_connection: Any = field(default=None, repr=False)
+    _executing: bool = field(default=False, repr=False)
 
     def error(self, text: str) -> None:
         log.warning("Загрузка %s #%d: %s", self.source, self.id, text)
@@ -120,9 +123,14 @@ def running(source: str) -> Optional[SyncRun]:
 
 
 def reset() -> None:
-    """Забыть историю запусков (тесты)."""
+    """Забыть историю тестов; активному потоку нельзя отдать его блокировку."""
     with _lock:
+        if any(r._executing for r in _runs.values()):
+            raise RuntimeError("Нельзя сбросить историю во время загрузки")
+        old = list(_runs.values())
         _runs.clear()
+    for run in old:
+        _release_lock(run)
 
 
 def _register(run_factory) -> SyncRun:
@@ -136,6 +144,63 @@ def _register(run_factory) -> SyncRun:
             if _runs[old].status != "running":
                 del _runs[old]
         return run
+
+
+# PostgreSQL session lock: общий для всех процессов, не занимает транзакцию во время сети.
+# Пространство из двух целых отделено от одноключевых advisory locks и блокировки обслуживания.
+_LOCK_NAMESPACE = 1095121110
+
+
+def _acquire_lock(source: str):
+    conn = get_engine().connect()
+    try:
+        acquired = q.scalar(conn, "SELECT pg_try_advisory_lock(:ns, hashtext(:source))",
+                            {"ns": _LOCK_NAMESPACE, "source": source})
+        conn.commit()
+    except BaseException:
+        conn.invalidate()  # сервер мог взять блокировку, а ответ потеряться
+        conn.close()
+        raise
+    if not acquired:
+        conn.close()
+        raise conflict("Загрузка из источника уже выполняется в другом процессе", "sync_running")
+    return conn
+
+
+def _locked_tx(run: SyncRun, fn, *, user_id=None, readonly=False):
+    """Блокировка и запись на одном соединении: после потери lock данные не применяются."""
+    conn = run._lock_connection
+    if conn is None:
+        raise RuntimeError("Блокировка загрузки отсутствует")
+    with conn.begin():
+        if readonly:
+            q.execute(conn, "SET TRANSACTION READ ONLY")
+        held = q.scalar(conn, """SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory'
+            AND pid=pg_backend_pid() AND granted AND classid=CAST(:ns AS oid)
+            AND objid=CAST((hashtext(:source)::bigint & 4294967295) AS oid) AND objsubid=2)""",
+                        {"ns": _LOCK_NAMESPACE, "source": run.source})
+        if not held:
+            raise RuntimeError("Блокировка загрузки потеряна")
+        if user_id is not None:
+            q.execute(conn, "SELECT set_config('afisha.user_id', :u, true)", {"u": str(user_id)})
+        return fn(conn)
+
+
+def _release_lock(run: SyncRun):
+    conn, run._lock_connection = run._lock_connection, None
+    if conn is None:
+        return
+    try:
+        ok = q.scalar(conn, "SELECT pg_advisory_unlock(:ns, hashtext(:source))",
+                      {"ns": _LOCK_NAMESPACE, "source": run.source})
+        conn.commit()
+        if not ok:
+            raise RuntimeError("Блокировка загрузки потеряна при освобождении")
+    except BaseException:
+        conn.invalidate()  # блокировка не должна утечь в пул
+        log.exception("Не удалось освободить блокировку загрузки %s", run.source)
+    finally:
+        conn.close()
 
 
 # ---------------------------------------------------------------- запуск
@@ -154,7 +219,8 @@ def _active_cities(conn: Connection, slugs: Optional[List[str]]) -> List[Dict[st
 
 
 def start(source: str, mode: str = "incremental", cities: Optional[List[str]] = None, days: int = DEFAULT_DAYS,
-          max_pages: int = DEFAULT_PAGES, user_id: Optional[int] = None, automatic: bool = False, background: bool = True) -> SyncRun:
+          max_pages: int = DEFAULT_PAGES, user_id: Optional[int] = None, automatic: bool = False, background: bool = True,
+          audit_request: bool = False, ip: Optional[str] = None, scheduled_at: Optional[datetime] = None) -> SyncRun:
     """Проверяет запрос и запускает загрузку. Ошибки запроса: 422 (поля), 404 (источника нет), 409 (отключён или уже выполняется)."""
     errors = Problems()
     if source not in SUPPORTED:
@@ -176,11 +242,38 @@ def start(source: str, mode: str = "incremental", cities: Optional[List[str]] = 
         return _active_cities(conn, cities)
 
     chosen = run_tx(check, readonly=True)
-    run = _register(lambda: (source, SyncRun(id=next(_ids), source=source, mode=mode, cities=[c["slug"] for c in chosen], days=days,
-                                             max_pages=max_pages, requested_by=user_id, automatic=automatic)))
-    if background:
-        runner.submit(execute, run.id)
-    return run
+    conn = _acquire_lock(source)
+    run = None
+    try:
+        if automatic:
+            def still_due(c):
+                row = q.one(c, "SELECT is_enabled, auto_sync_enabled, last_sync_at, sync_interval_min FROM api_source WHERE code = :c", {"c": source})
+                now = scheduled_at or datetime.now(timezone.utc)
+                return bool(row and row["is_enabled"] and row["auto_sync_enabled"] and
+                            (row["last_sync_at"] is None or now >= row["last_sync_at"] + timedelta(minutes=row["sync_interval_min"])))
+            probe = SyncRun(id=0, source=source, mode=mode, cities=[], days=days, max_pages=max_pages,
+                            requested_by=user_id, _lock_connection=conn)
+            if not _locked_tx(probe, still_due, readonly=True):
+                raise conflict("Автосинхронизация уже не требуется", "sync_not_due")
+        run = _register(lambda: (source, SyncRun(id=next(_ids), source=source, mode=mode, cities=[c["slug"] for c in chosen], days=days,
+                                                 max_pages=max_pages, requested_by=user_id, automatic=automatic, _lock_connection=conn)))
+        if audit_request:
+            if user_id is None:
+                raise ValueError("Для аудита запуска требуется пользователь")
+            _locked_tx(run, lambda c: audit.write(c, user_id, "update", "external_sync_request", None, "info",
+                       new={"source": source, "mode": mode, "action": "requested"}, ip=ip), user_id=user_id)
+        if background:
+            runner.submit(execute, run.id)
+        return run
+    except BaseException:
+        if run is None:
+            run = SyncRun(id=0, source=source, mode=mode, cities=[], days=days, max_pages=max_pages,
+                          requested_by=user_id, _lock_connection=conn)
+        else:
+            with _lock:
+                _runs.pop(run.id, None)
+        _release_lock(run)
+        raise
 
 
 def get(run_id: int) -> Optional[SyncRun]:
@@ -291,7 +384,7 @@ def _sync_places(run: SyncRun, source_id: int, city: Dict[str, Any], venue_ids: 
                 venue_ids[place.external_id] = res["id"]
                 key = {"created": "venues_created", "updated": "venues_updated"}.get(res["action"], "venues_unchanged")
                 run.counters[key] += 1
-        run_tx(write, user_id=run.requested_by)
+        _locked_tx(run, write, user_id=run.requested_by)
 
 
 def _sync_events(run: SyncRun, source_id: int, city: Dict[str, Any], venue_ids: Dict[str, int], cats: Dict[str, Any],
@@ -332,44 +425,56 @@ def _sync_events(run: SyncRun, source_id: int, city: Dict[str, Any], venue_ids: 
                     run.skip(res["reason"])
                 else:
                     run.counters["events_" + res["action"]] += 1
-        run_tx(write, user_id=run.requested_by)
+        _locked_tx(run, write, user_id=run.requested_by)
     run.unknown_categories = sorted(unknown)
 
 
 def execute(run_id: int) -> None:
     """Рабочая часть запуска (в потоке пула). Ничего не бросает наружу: итог — в состоянии запуска, журнале аудита и api_source."""
-    run = get(run_id)
-    if run is None:
-        return
-    failed = False
+    with _lock:
+        run = _runs.get(run_id)
+        if run is None or run._executing or run.status != "running":
+            return
+        run._executing = True
     try:
-        now = datetime.now(timezone.utc)
-        use_cache = run.mode != "full"
-        info = run_tx(lambda c: {"source": q.one(c, "SELECT id FROM api_source WHERE code = :c", {"c": run.source}),
-                                 "cities": [r for r in _active_cities(c, run.cities)], "cats": _category_map(c)}, readonly=True)
-        source_id = info["source"]["id"]
-        run.step = "Категории KudaGo"
+        failed = False
         try:
-            remote = kudago.categories(run.requested_by, use_cache)
-            known = set(info["cats"]["by_external"])
-            run.unknown_categories = sorted(c["slug"] for c in remote if isinstance(c.get("slug"), str) and c["slug"] not in known)
-        except ExternalApiError as exc:
-            run.error("категории: %s" % (exc.detail or exc.title))
-        for city in info["cities"]:
-            venue_ids: Dict[str, int] = {}
+            now = datetime.now(timezone.utc)
+            use_cache = run.mode != "full"
+            info = _locked_tx(run, lambda c: {"source": q.one(c, "SELECT id FROM api_source WHERE code = :c", {"c": run.source}),
+                                             "cities": [r for r in _active_cities(c, run.cities)], "cats": _category_map(c)}, readonly=True)
+            source_id = info["source"]["id"]
+            run.step = "Категории KudaGo"
             try:
-                _sync_places(run, source_id, city, venue_ids, use_cache)
-                _sync_events(run, source_id, city, venue_ids, info["cats"], now, use_cache)
+                remote = kudago.categories(run.requested_by, use_cache)
+                known = set(info["cats"]["by_external"])
+                run.unknown_categories = sorted(c["slug"] for c in remote if isinstance(c.get("slug"), str) and c["slug"] not in known)
             except ExternalApiError as exc:
-                failed = True
-                run.error("%s: %s" % (city["name"], exc.detail or exc.title))
-                if exc.code in ("source_disabled", "source_unknown"):
-                    break
-    except Exception as exc:  # noqa: BLE001 - загрузка не должна ронять поток пула
-        failed = True
-        log.exception("Загрузка %s #%d завершилась сбоем", run.source, run.id)
-        run.error("непредвиденная ошибка: %s" % (str(exc).strip().splitlines()[0][:200] if str(exc).strip() else type(exc).__name__))
-    _finish(run, failed)
+                run.error("категории: %s" % (exc.detail or exc.title))
+            for city in info["cities"]:
+                venue_ids: Dict[str, int] = {}
+                try:
+                    _sync_places(run, source_id, city, venue_ids, use_cache)
+                    _sync_events(run, source_id, city, venue_ids, info["cats"], now, use_cache)
+                except ExternalApiError as exc:
+                    failed = True
+                    run.error("%s: %s" % (city["name"], exc.detail or exc.title))
+                    if exc.code in ("source_disabled", "source_unknown"):
+                        break
+        except Exception as exc:  # noqa: BLE001 - загрузка не должна ронять поток пула
+            failed = True
+            log.exception("Загрузка %s #%d завершилась сбоем", run.source, run.id)
+            run.error("непредвиденная ошибка: %s" % (str(exc).strip().splitlines()[0][:200] if str(exc).strip() else type(exc).__name__))
+        _finish(run, failed)
+
+    finally:
+        _release_lock(run)
+        with _lock:
+            if run.status == "running":
+                run.status = "failed"
+                run.finished_at = datetime.now(timezone.utc)
+                run.step = "Завершено с ошибками"
+            run._executing = False
 
 
 def _finish(run: SyncRun, failed: bool) -> None:
@@ -384,9 +489,10 @@ def _finish(run: SyncRun, failed: bool) -> None:
             q.execute(conn, "UPDATE api_source SET last_sync_at = CURRENT_TIMESTAMP, last_status = :s WHERE id = :id",
                       {"s": "error" if unhealthy else "ok", "id": row["id"]})
             audit.write(conn, run.requested_by, "sync", "api_source", row["id"], "warning" if unhealthy else "info", None,
-                        {k: summary[k] for k in ("mode", "cities", "venues", "events", "skipped_reasons", "unknown_categories", "warnings",
-                                                 "errors", "status")})
-        run_tx(work)
+                        {"mode": run.mode, "venues": summary["venues"], "events": summary["events"],
+                         "unknown_categories_count": len(run.unknown_categories), "warnings_count": len(run.warnings),
+                         "errors_count": len(run.errors), "status": run.status})
+        _locked_tx(run, work)
     except Exception:  # noqa: BLE001
         log.exception("Не удалось записать итог загрузки %s #%d", run.source, run.id)
     log.info("Загрузка %s #%d: %s; площадки %s, мероприятия %s", run.source, run.id, run.status, summary["venues"], summary["events"])
@@ -406,7 +512,8 @@ def auto_tick(now: Optional[datetime] = None) -> List[int]:
         if src["last_sync_at"] is not None and now < src["last_sync_at"] + timedelta(minutes=src["sync_interval_min"]):
             continue
         try:
-            started.append(start(src["code"], automatic=True).id)
+            started.append(start(src["code"], automatic=True, scheduled_at=now).id)
         except ApiError as exc:
-            log.warning("Автозагрузка %s не запущена: %s", src["code"], exc.detail or exc.title)
+            if exc.code != "sync_not_due":
+                log.warning("Автозагрузка %s не запущена: %s", src["code"], exc.detail or exc.title)
     return started

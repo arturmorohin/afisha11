@@ -1,17 +1,17 @@
 """Чтение состояния и очереди синхронизации (F38)."""
-from typing import Annotated, Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Dict, List, Optional
 from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from ..core.deps import CurrentUser, check_admin_network, guard
 from ..core.pagination import PageParams, page_params, parse_choices, respond
 from ..db.session import run_tx
 from ..schemas.common import Page, errs
-from ..schemas.sync import ENTITY_TYPES, OPERATIONS, STATUSES
-from ..services import admin_sync
+from ..schemas.sync import ENTITY_TYPES, OPERATIONS, STATUSES, ResolveIn, SyncRunIn
+from ..services import admin_sync, external_sync
 
 router = APIRouter(prefix='/admin/sync', tags=['Администрирование: синхронизация'], dependencies=[Depends(check_admin_network)])
 
@@ -79,11 +79,6 @@ def queue(response: Response, status: Optional[str] = Query(None, description='�
     return returned
 
 
-class ResolveInput(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    resolution: Literal['server_wins', 'client_wins']
-
-
 class OperationResult(BaseModel):
     id: int
     status: str
@@ -93,12 +88,12 @@ class OperationResult(BaseModel):
 
 @router.post('/operations/{operation_id}/resolve', response_model=OperationResult, summary='Разрешить конфликт',
              responses=errs(401, 403, 404, 409, 422))
-def resolve(operation_id: Annotated[int, Path(ge=1)], body: ResolveInput, user: CurrentUser = Depends(guard('A'))):
+def resolve(operation_id: Annotated[int, Path(ge=1)], body: ResolveIn, user: CurrentUser = Depends(guard('A'))):
     """Только conflict → discarded (server_wins) или → applied (client_wins). Применение идёт от автора с актуальными правами.
 
     Если применять нельзя, конфликт сохраняется и возвращается 409. Повтор того же решения возвращает duplicate=true.
     """
-    return run_tx(lambda c: admin_sync.change(c, user, operation_id, 'resolve', body.resolution), user_id=user.id, ip=user.ip)
+    return run_tx(lambda c: admin_sync.change(c, user, operation_id, 'resolve', body.resolution, body.comment), user_id=user.id, ip=user.ip)
 
 
 @router.post('/operations/{operation_id}/retry', response_model=OperationResult, summary='Поставить ошибочную операцию на повтор',
@@ -113,3 +108,29 @@ def retry(operation_id: Annotated[int, Path(ge=1)], user: CurrentUser = Depends(
 def discard(operation_id: Annotated[int, Path(ge=1)], user: CurrentUser = Depends(guard('A'))):
     """Только failed → discarded; повтор возвращает duplicate=true."""
     return run_tx(lambda c: admin_sync.change(c, user, operation_id, 'discard'), user_id=user.id, ip=user.ip)
+
+
+class StartResult(BaseModel):
+    id: int
+    source: str
+    mode: str
+    status: str
+    started_at: datetime
+    runs_scope: str = 'process'
+
+
+@router.post('/run', response_model=StartResult, status_code=202, summary='Запустить загрузку внешнего источника',
+             responses=errs(401, 403, 404, 409, 422))
+def run(body: SyncRunIn, user: CurrentUser = Depends(guard('A'))):
+    """Фоновая загрузка KudaGo. incremental использует свежий кеш, full обращается к источнику без него.
+
+    Один запуск источника в одной БД между процессами; параллельный запрос возвращает 409. Состояние текущего
+    запуска и номер доступны только в текущем процессе; итоги сохраняются в БД. Если запуск не поставлен в пул,
+    блокировка освобождается. Запрос запуска и итог записываются в аудит без входных данных или секретов.
+    """
+    run = external_sync.start(body.source, mode=body.mode, cities=body.cities,
+                              days=body.days if body.days is not None else external_sync.DEFAULT_DAYS,
+                              max_pages=body.max_pages if body.max_pages is not None else external_sync.DEFAULT_PAGES,
+                              user_id=user.id, audit_request=True, ip=user.ip)
+    return {'id': run.id, 'source': run.source, 'mode': run.mode, 'status': run.status,
+            'started_at': run.started_at, 'runs_scope': 'process'}

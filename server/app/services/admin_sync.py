@@ -56,7 +56,7 @@ def _locked_operation(conn, operation_id):
     return row
 
 
-def change(conn, admin, operation_id, action, resolution=None):
+def change(conn, admin, operation_id, action, resolution=None, comment=None):
     """Блокировка строки сериализует запросы, применение, смену статуса, уведомление и аудит — одна транзакция."""
     from ..core.errors import conflict
     from . import notifications, sync_apply
@@ -102,7 +102,9 @@ def change(conn, admin, operation_id, action, resolution=None):
     audit.write(conn, admin.id, 'sync', 'sync_operation', operation_id, 'info',
                 {'status': status}, {'status': new_status, 'action': action, 'resolution': resolution}, admin.ip)
     if action == 'resolve':
-        notifications.notify(conn, row['user_id'], 'system', 'Конфликт синхронизации разрешён',
-                             'Операция №%d: %s' % (operation_id, 'применена версия клиента' if resolution == 'client_wins'
-                                                   else 'оставлена версия сервера'))
+        body = 'Операция №%d: %s' % (operation_id, 'применена версия клиента' if resolution == 'client_wins'
+                                      else 'оставлена версия сервера')
+        if comment:
+            body += '. ' + applog.mask_secrets(comment)
+        notifications.notify(conn, row['user_id'], 'system', 'Конфликт синхронизации разрешён', body)
     return {'id': operation_id, 'status': new_status, 'conflict_resolution': resolution, 'duplicate': False}

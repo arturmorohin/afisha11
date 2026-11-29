@@ -122,7 +122,7 @@
 121,adm,POST,/admin/cache/refresh,Обновить кеш сейчас (запрос к внешнему API),найден
 122,adm,GET,/admin/sync/status,"Плитки: последняя синхронизация, ожидают, конфликты, ошибки",найден
 123,adm,GET,/admin/sync/queue,Очередь синхронизации всех пользователей,найден
-124,adm,POST,/admin/sync/run,"Запустить загрузку данных из внешних API (источник, режим)",отсутствует
+124,adm,POST,/admin/sync/run,"Запустить загрузку данных из внешних API (источник, режим)",найден
 125,adm,POST,/admin/sync/operations/{id}/resolve,Разрешить конфликт: server_wins или client_wins,найден
 126,adm,POST,/admin/sync/operations/{id}/retry,Повторить операцию с ошибкой: failed → pending,найден
 127,adm,POST,/admin/sync/operations/{id}/discard,Отбросить операцию с ошибкой: failed → discarded,найден

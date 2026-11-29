@@ -23,6 +23,7 @@
   применяется и получает статус «конфликт»; решение принимает администратор (метод 125).
 """
 import json
+import re
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Literal, Optional
@@ -319,10 +320,10 @@ class SyncRunIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source: str = Field("kudago", pattern=r"^[a-z][a-z0-9_]{1,29}$", description="Код источника; загрузчик есть у KudaGo")
-    mode: Literal["incremental", "full"] = Field("incremental", description="incremental — только изменения с прошлой загрузки; full — всё за период")
+    mode: Literal["incremental", "full"] = Field("incremental", description="incremental — использовать свежий кеш; full — повторно запросить данные без кеша")
     cities: Optional[List[str]] = Field(None, max_length=20, description="Коды городов KudaGo (msk, spb, kzn…); по умолчанию — города из справочника")
-    days: Optional[int] = Field(None, ge=1, le=365, description="Глубина загрузки в днях вперёд")
-    max_pages: Optional[int] = Field(None, ge=1, le=50, description="Не больше страниц ответа на город (защита от «бесконечной» загрузки)")
+    days: Optional[int] = Field(None, ge=1, le=180, description="Глубина загрузки в днях вперёд")
+    max_pages: Optional[int] = Field(None, ge=1, le=20, description="Не больше страниц ответа на город (защита от «бесконечной» загрузки)")
 
     @field_validator("cities")
     @classmethod
@@ -331,6 +332,6 @@ class SyncRunIn(BaseModel):
             return None
         cleaned = [c.strip().lower() for c in value]
         for code in cleaned:
-            if not code or len(code) > 30 or not all(ch.isalnum() or ch in "-_" for ch in code):
+            if not re.fullmatch(r"[a-z0-9_-]{1,30}", code):
                 raise ValueError("Код города: латинские буквы, цифры, «-» и «_», до 30 знаков")
         return sorted(set(cleaned)) or None
