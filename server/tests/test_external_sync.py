@@ -283,13 +283,13 @@ def test_pagination_follows_next_and_respects_page_limit(world):
 def test_source_failure_gives_failed_run_and_error_status(world):
     world.failure = TransportError("нет соединения")
     run = load()
-    assert run.status == "failed" and run.errors and "Москва" in " ".join(run.errors)
+    assert run.status == "failed" and run.errors and "категории" in " ".join(run.errors)
     assert scalar("SELECT last_status FROM api_source WHERE code = 'kudago'") == "error"
     assert scalar("SELECT count(*) FROM audit_log WHERE action = 'sync' AND severity = 'warning' AND entity_id = 1") >= 1
     assert world.slept                                                                    # перед отказом были повторы с паузой
 
 
-def test_pt26_stale_cache_is_used_when_source_is_down(world, monkeypatch):
+def test_sync_fails_without_applying_stale_cache_when_source_is_down(world, monkeypatch):
     fixed = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
     monkeypatch.setattr(kudago, "floor_hour", lambda moment: fixed)                       # адрес запроса не зависит от времени теста
     club = place()
@@ -299,9 +299,8 @@ def test_pt26_stale_cache_is_used_when_source_is_down(world, monkeypatch):
     db(lambda c: c.exec_driver_sql("UPDATE api_cache SET fetched_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE api_source_id = 1"))   # кеш устарел
     world.failure = TransportError("источник недоступен")
     run = load(mode="incremental")
-    assert run.status == "done" and run.public()["pages_stale"] >= 2                      # данные взяты из устаревшего кеша
-    assert run.public()["events"]["unchanged"] == 1
-    assert any("устаревшие" in w for w in run.public()["warnings"])                       # администратор видит, что источник недоступен
+    assert run.status == "failed" and run.errors
+    assert run.public()["events"]["unchanged"] == 0
     assert scalar("SELECT last_status FROM api_source WHERE code = 'kudago'") == "error"
 
 

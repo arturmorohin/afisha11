@@ -72,7 +72,7 @@ def test_staging_limit_fails_without_partial_data(world, monkeypatch):
     monkeypatch.setattr(sync, 'MAX_STAGED_BYTES', 1)
     run = sync.start('kudago', mode='full', cities=['msk'], background=False)
     sync.execute(run.id)
-    assert run.status == 'failed' and any('предел временных данных' in e for e in run.errors)
+    assert run.status == 'failed' and any('общий предел данных' in e for e in run.errors)
     assert snapshot() == before and venue_row(p['id']) is None
 
 
@@ -117,3 +117,74 @@ def test_403_does_not_update_previous_venues(world):
     run = sync.start('kudago', mode='full', cities=['msk'], background=False)
     sync.execute(run.id)
     assert run.status == 'failed' and snapshot() == before and venue_row(p['id']) == before_row
+
+
+def test_limit_is_cumulative_across_categories_and_pages(world, monkeypatch):
+    import json
+    from app.integrations import kudago
+    p = place(); ev = event(p)
+    world.places['msk'] = [p]; world.events['msk'] = [ev]
+    # Каждая часть помещается сама по себе, но общий размер категорий и двух страниц — нет.
+    category_bytes = len(json.dumps(world.categories, ensure_ascii=False).encode('utf-8'))
+    place_bytes = len(json.dumps([[p], False, False, False], ensure_ascii=False).encode('utf-8')) + 1
+    event_bytes = len(json.dumps([[ev], False, False, False], ensure_ascii=False).encode('utf-8')) + 1
+    monkeypatch.setattr(sync, 'MAX_STAGED_BYTES', max(category_bytes + place_bytes, event_bytes))
+    before = snapshot()
+    run = sync.start('kudago', mode='full', cities=['msk'], background=False)
+    sync.execute(run.id)
+    assert run.status == 'failed' and any('общий предел' in e for e in run.errors)
+    assert snapshot() == before and venue_row(p['id']) is None
+    monkeypatch.setattr(sync, 'MAX_STAGED_BYTES', 64 * 1024 * 1024)
+    again = sync.start('kudago', mode='full', cities=['msk'], background=False)
+    sync.execute(again.id)
+    assert again.status == 'done' and event_row(ev['id']) is not None
+
+
+def test_late_503_with_stale_cached_page_fails_and_releases_lock(world, monkeypatch):
+    from datetime import datetime, timezone
+    from app.integrations import kudago
+    from tests.conftest import db
+    monkeypatch.setattr(kudago, 'floor_hour', lambda moment: datetime(2026, 12, 1, 10, tzinfo=timezone.utc))
+    monkeypatch.setattr(kudago, 'PAGE_SIZE', 1)
+    p = place(); e1, e2 = event(p), event(p)
+    world.places['msk'] = [p]; world.events['msk'] = [e1, e2]
+    first = sync.start('kudago', mode='incremental', cities=['msk'], background=False)
+    sync.execute(first.id)
+    assert first.status == 'done'
+    before, prior = snapshot(), venue_row(p['id'])
+    db(lambda c: c.exec_driver_sql("UPDATE api_cache SET fetched_at=now()-interval '2 hours', expires_at=now()-interval '1 hour' WHERE api_source_id=1 AND request_url LIKE '%%/events/%%'"))
+    p['title'] = 'изменено'
+    def late(url, params, headers, timeout):
+        if '/events/' in url and params['page'] == 2:
+            return TransportResponse(503, b'unavailable', {})
+        return world(url, params, headers, timeout)
+    http.configure(transport=late)
+    run = sync.start('kudago', mode='incremental', cities=['msk'], background=False)
+    sync.execute(run.id)
+    assert run.status == 'failed' and snapshot() == before and venue_row(p['id']) == prior
+    http.configure(transport=world)
+    retry = sync.start('kudago', mode='full', cities=['msk'], background=False)
+    sync.execute(retry.id)
+    assert retry.status == 'done'
+
+
+def test_late_second_city_failure_preserves_all_cities_and_allows_retry(world):
+    first, second = place(), place()
+    e1, e2 = event(first), event(second)
+    world.places.update(msk=[first], spb=[second])
+    world.events.update(msk=[e1], spb=[e2])
+    before = snapshot()
+    def late(url, params, headers, timeout):
+        if '/events/' in url and params.get('location') == 'spb':
+            return TransportResponse(403, b'Forbidden', {})
+        return world(url, params, headers, timeout)
+    http.configure(transport=late)
+    run = sync.start('kudago', mode='full', cities=['msk', 'spb'], background=False)
+    sync.execute(run.id)
+    assert run.status == 'failed' and snapshot() == before
+    assert venue_row(first['id']) is None and venue_row(second['id']) is None
+    assert event_row(e1['id']) is None and event_row(e2['id']) is None
+    http.configure(transport=world)
+    retry = sync.start('kudago', mode='full', cities=['msk', 'spb'], background=False)
+    sync.execute(retry.id)
+    assert retry.status == 'done' and event_row(e1['id']) is not None and event_row(e2['id']) is not None

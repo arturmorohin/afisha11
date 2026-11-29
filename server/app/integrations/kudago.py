@@ -78,8 +78,8 @@ class ExtEvent:
 
 # ---------------------------------------------------------------- чтение страниц
 
-def _page(path: str, params: Dict[str, Any], page: int, user_id: Optional[int], use_cache: bool) -> Page:
-    result: ApiResult = fetch_json(SOURCE, path, dict(params, page=page, page_size=PAGE_SIZE), user_id=user_id, use_cache=use_cache)
+def _page(path: str, params: Dict[str, Any], page: int, user_id: Optional[int], use_cache: bool, allow_stale: bool) -> Page:
+    result: ApiResult = fetch_json(SOURCE, path, dict(params, page=page, page_size=PAGE_SIZE), user_id=user_id, use_cache=use_cache, allow_stale=allow_stale)
     data = result.data
     if isinstance(data, list):                                   # справочники (категории, города) приходят списком без страниц
         return Page(list(data), False, result.from_cache, result.stale)
@@ -89,18 +89,18 @@ def _page(path: str, params: Dict[str, Any], page: int, user_id: Optional[int], 
     return Page(list(items) if isinstance(items, list) else [], bool(data.get("next")), result.from_cache, result.stale)
 
 
-def pages(path: str, params: Dict[str, Any], *, max_pages: int, user_id: Optional[int] = None, use_cache: bool = True) -> Iterator[Page]:
+def pages(path: str, params: Dict[str, Any], *, max_pages: int, user_id: Optional[int] = None, use_cache: bool = True, allow_stale: bool = True) -> Iterator[Page]:
     """Постраничное чтение: следующая страница запрашивается, пока в ответе есть `next` и не достигнут предел max_pages."""
     for number in range(1, max(1, max_pages) + 1):
-        page = _page(path, params, number, user_id, use_cache)
+        page = _page(path, params, number, user_id, use_cache, allow_stale)
         yield page
         if not page.has_next or not page.items:
             return
 
 
-def places_pages(location: str, *, max_pages: int, user_id: Optional[int] = None, use_cache: bool = True) -> Iterator[Page]:
+def places_pages(location: str, *, max_pages: int, user_id: Optional[int] = None, use_cache: bool = True, allow_stale: bool = True) -> Iterator[Page]:
     return pages("/places/", {"location": location, "lang": "ru", "text_format": "text", "fields": PLACE_FIELDS},
-                 max_pages=max_pages, user_id=user_id, use_cache=use_cache)
+                 max_pages=max_pages, user_id=user_id, use_cache=use_cache, allow_stale=allow_stale)
 
 
 def floor_hour(moment: datetime) -> datetime:
@@ -111,17 +111,17 @@ def floor_hour(moment: datetime) -> datetime:
 
 
 def events_pages(location: str, since: datetime, until: datetime, *, max_pages: int, user_id: Optional[int] = None,
-                 use_cache: bool = True) -> Iterator[Page]:
+                 use_cache: bool = True, allow_stale: bool = True) -> Iterator[Page]:
     """Мероприятия города, актуальные в промежутке [since, until]. Площадка приходит вместе с событием (expand=place)."""
     params = {"location": location, "lang": "ru", "text_format": "text", "fields": EVENT_FIELDS, "expand": "place",
               "actual_since": int(floor_hour(since).timestamp()), "actual_until": int(floor_hour(until).timestamp())}
-    return pages("/events/", params, max_pages=max_pages, user_id=user_id, use_cache=use_cache)
+    return pages("/events/", params, max_pages=max_pages, user_id=user_id, use_cache=use_cache, allow_stale=allow_stale)
 
 
-def categories(user_id: Optional[int] = None, use_cache: bool = True) -> List[Dict[str, Any]]:
+def categories(user_id: Optional[int] = None, use_cache: bool = True, allow_stale: bool = True) -> List[Dict[str, Any]]:
     """Справочник категорий KudaGo: [{"id", "slug", "name"}]."""
     # Историческая спецификация справочника указывала lang, order_by, fields, а не параметры пагинации.
-    data = fetch_json(SOURCE, "/event-categories/", {"lang": "ru"}, user_id=user_id, use_cache=use_cache).data
+    data = fetch_json(SOURCE, "/event-categories/", {"lang": "ru"}, user_id=user_id, use_cache=use_cache, allow_stale=allow_stale).data
     items = data if isinstance(data, list) else data.get("results", []) if isinstance(data, dict) else []
     return [c for c in items if isinstance(c, dict)] if isinstance(items, list) else []
 

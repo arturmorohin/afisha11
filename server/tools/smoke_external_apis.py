@@ -9,7 +9,6 @@
 сценарием не проверяются. Ответы полностью не печатаются.
 """
 import argparse
-import html
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -42,43 +41,26 @@ def valid_contact(contact):
     return bool(re.fullmatch(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', contact)) and not contact.lower().endswith(('@example.com', '@example.org', '@example.net'))
 
 
-def _diagnostic_text(value, contact, limit=500):
-    """Минимальная локальная маскировка; произвольный ответ нельзя гарантированно обезличить."""
-    value = value[:4096].replace(contact, '[контакт скрыт]')
-    value = re.sub(r'(?is)<(script|style)\b[^>]*>.*?</\1\s*>', ' ', value)
-    value = html.unescape(re.sub(r'<[^>]*>', ' ', value))
-    value = re.sub(r'(?i)\bhttps?://[^\s<>"\']+', '[ссылка скрыта]', value)
-    value = re.sub(r'(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b', '[email скрыт]', value)
-    value = re.sub(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', '[IP скрыт]', value)
-    value = re.sub(r'(?i)\b(bearer|authorization|password|secret|token|api[_-]?key|cookie)\b["\']?\s*[:= ]+\s*["\']?[^\s,;"\']+', r'\1=[скрыто]', value)
-    value = re.sub(r'\b[A-Za-z0-9_/-]{32,}\b', '[длинное значение скрыто]', value)
-    value = ''.join(ch if ch.isprintable() else ' ' for ch in value)
-    return ' '.join(value.split())[:limit]
-
-
 def diagnostic_403(exc, request, contact):
-    """Только для локального запуска по явному запросу; не журналируется и не пишет файл."""
+    """Вывод только фиксированных или строго проверенных значений; тело не читаем."""
     url = urlsplit(request.full_url)
-    safe_params = {'lang': 'ru'}
     parsed = parse_qsl(url.query, keep_blank_values=True)
-    if (url.scheme, url.netloc, url.path) == ('https', 'kudago.com', '/public-api/v1.4/event-categories/') and all(safe_params.get(k) == v for k, v in parsed) and len(parsed) == len(set(k for k, _ in parsed)):
+    if ((url.scheme, url.netloc, url.path) == ('https', 'kudago.com', '/public-api/v1.4/event-categories/')
+            and all(k == 'lang' and v == 'ru' for k, v in parsed) and len(parsed) <= 1):
         shown = 'https://kudago.com' + url.path + ('?' + urlencode(parsed) if parsed else '')
     else:
         shown = '[URL скрыт: параметры не входят в разрешённый набор]'
-    print('KudaGo 403 — локальная диагностика; проверьте данные перед передачей:')
+    print('KudaGo 403 — локальная диагностика:')
     print('URL: ' + shown)
     print('Запрос: Accept=application/json; User-Agent=Afisha11Smoke/1.0 (контакт скрыт)')
-    for name in ('Content-Type', 'Retry-After', 'Date', 'Server', 'Via', 'X-Request-ID'):
-        value = exc.headers.get(name) if exc.headers else None
-        if value:
-            print(name + ': ' + _diagnostic_text(value, contact, 160))
-    try:
-        raw = exc.read(2048)
-        fragment = _diagnostic_text(raw.decode('utf-8', errors='replace'), contact)
-        print('Фрагмент ответа (до 500 символов): ' + (fragment or '[пусто]'))
-    except (OSError, ValueError):
-        print('Фрагмент ответа недоступен')
-    print('Маскировка неполная: перед публикацией удалите оставшиеся личные данные и секреты.')
+    headers = exc.headers
+    content_type = (headers.get('Content-Type', '') if headers else '').lower().split(';', 1)[0].strip()
+    if content_type in {'application/json', 'application/problem+json', 'text/plain', 'text/html'}:
+        print('Content-Type: ' + content_type)
+    retry = headers.get('Retry-After', '') if headers else ''
+    if re.fullmatch(r'[0-9]{1,6}', retry):
+        print('Retry-After: ' + retry)
+    print('Другие заголовки и тело ответа не выводятся.')
 
 
 def bridge(contact, diagnose_403=False):

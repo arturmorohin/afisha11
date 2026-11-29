@@ -448,14 +448,17 @@ def execute(run_id: int) -> None:
             source_id = info["source"]["id"]
             run.step = "Категории KudaGo"
             try:
-                remote = kudago.categories(run.requested_by, use_cache)
+                remote = kudago.categories(run.requested_by, use_cache, allow_stale=False)
+                category_size = len(json.dumps(remote, ensure_ascii=False).encode("utf-8"))
+                if category_size > MAX_STAGED_BYTES:
+                    raise _Stop("превышен общий предел данных загрузки")
                 known = set(info["cats"]["by_external"])
                 run.unknown_categories = sorted(c["slug"] for c in remote if isinstance(c.get("slug"), str) and c["slug"] not in known)
+                del remote
             except ExternalApiError as exc:
                 run.error("категории: %s" % (exc.detail or exc.title))
-                if exc.upstream_status == 403:
-                    run._forbidden = True
-                    raise _Stop from exc
+                run._forbidden = exc.upstream_status == 403
+                raise _Stop from exc
             # Сначала собрать все страницы: сетевой отказ не оставляет частично применённые площадки/мероприятия.
             # Временный файл закрывается и удаляется при любом выходе; общий размер ограничен.
             with tempfile.TemporaryFile(mode="w+b") as staged:
@@ -464,15 +467,15 @@ def execute(run_id: int) -> None:
                     try:
                         run.step = "%s: получение страниц" % city["name"]
                         for kind, pages in (
-                            ("places", kudago.places_pages(city["slug"], max_pages=run.max_pages, user_id=run.requested_by, use_cache=use_cache)),
+                            ("places", kudago.places_pages(city["slug"], max_pages=run.max_pages, user_id=run.requested_by, use_cache=use_cache, allow_stale=False)),
                             ("events", kudago.events_pages(city["slug"], now, now + timedelta(days=run.days), max_pages=run.max_pages,
-                                                          user_id=run.requested_by, use_cache=use_cache)),
+                                                          user_id=run.requested_by, use_cache=use_cache, allow_stale=False)),
                         ):
                             begin = staged.tell()
                             for page in pages:
                                 line = json.dumps([page.items, page.has_next, page.from_cache, page.stale], ensure_ascii=False).encode("utf-8") + b"\n"
-                                if staged.tell() + len(line) > MAX_STAGED_BYTES:
-                                    raise _Stop("превышен предел временных данных загрузки (64 МиБ)")
+                                if category_size + staged.tell() + len(line) > MAX_STAGED_BYTES:
+                                    raise _Stop("превышен общий предел данных загрузки")
                                 staged.write(line)
                             index[(city["slug"], kind)] = (begin, staged.tell())
                     except ExternalApiError as exc:

@@ -68,10 +68,10 @@ def test_optional_403_diagnostics_one_call_and_bounded_redacted(capsys, monkeypa
     assert err.value.code == 403 and len(calls) == 1
     output = capsys.readouterr().out
     assert 'https://kudago.com/public-api/v1.4/event-categories/?lang=ru' in output
-    assert 'Content-Type: text/plain' in output and 'Retry-After: 120' in output and 'Forbidden' in output
+    assert 'Content-Type: text/plain' in output and 'Retry-After: 120' in output and 'Forbidden' not in output
     assert 'person@project.test' not in output and 'secret-value' not in output and 'json-secret' not in output
     assert 'secret-cookie-value' not in output and '192.168.1.5' not in output
-    assert len(output) < 1500 and 'Маскировка неполная' in output
+    assert len(output) < 1500 and 'тело ответа не выводятся' in output
     with pytest.raises(RuntimeError):
         fetch('kudago', '/event-categories/', {})
     assert len(calls) == 1
@@ -97,3 +97,31 @@ def test_category_request_uses_only_documented_legacy_parameter(monkeypatch):
     monkeypatch.setattr(smoke.kudago, 'fetch_json', fetch)
     assert smoke.kudago.categories(use_cache=False) == [{'slug': 'concert'}]
     assert seen == [('kudago', '/event-categories/', {'lang': 'ru'})]
+
+
+def test_diagnostics_off_by_default_and_malicious_headers_omitted(capsys, monkeypatch):
+    from email.message import Message
+    from io import BytesIO
+    from urllib.error import HTTPError
+    headers = Message()
+    headers['Content-Type'] = 'private-secret'
+    headers['Retry-After'] = 'secret-after'
+    headers['X-Request-ID'] = 'private-id'
+    headers['Server'] = 'internal-secret'
+    reads = []
+    class Body(BytesIO):
+        def read(self, *args):
+            reads.append(args)
+            return super().read(*args)
+    class Opener:
+        def open(self, request, timeout):
+            raise HTTPError(request.full_url, 403, 'private-reason', headers, Body(b'private-body'))
+    monkeypatch.setattr(smoke, 'build_opener', lambda *a: Opener())
+    with pytest.raises(HTTPError):
+        smoke.bridge('person@project.test')('kudago', '/event-categories/', {'lang': 'ru'})
+    assert capsys.readouterr().out == ''
+    with pytest.raises(HTTPError):
+        smoke.bridge('person@project.test', True)('kudago', '/event-categories/', {'lang': 'ru'})
+    output = capsys.readouterr().out
+    assert all(x not in output for x in ('private-secret', 'secret-after', 'private-id', 'internal-secret', 'private-body', 'private-reason'))
+    assert not reads
