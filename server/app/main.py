@@ -20,7 +20,7 @@ from .core.etag import NotModified, not_modified_response
 from .core.middleware import API_PREFIX, RequestContextMiddleware
 from .core.ratelimit import SlidingWindowLimiter
 from .db import session
-from .db.schema_check import check_schema
+from .db.schema_check import CYRILLIC_LOCALE_ERROR, check_cyrillic_locale, check_schema
 
 log = logging.getLogger("afisha.app")
 
@@ -56,9 +56,15 @@ REST API приложения «Афиша 11». Базовый адрес: `/ap
 def _startup_checks(settings: Settings, ctx: AppContext) -> None:
     """Проверка соединения и схемы БД; при необходимости — автоматическое применение миграций."""
     try:
+        locale_ok = session.run_tx(check_cyrillic_locale, readonly=True)
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError("Не удалось проверить локаль и подключение к БД (AFISHA_DB_DSN); проверьте PostgreSQL и collation.") from exc
+    if not locale_ok:
+        raise RuntimeError(CYRILLIC_LOCALE_ERROR)
+    try:
         report = session.run_tx(check_schema, readonly=True)
     except Exception as exc:  # noqa: BLE001
-        raise RuntimeError("Не удалось подключиться к БД (AFISHA_DB_DSN): %s" % exc) from exc
+        raise RuntimeError("Не удалось проверить схему БД (AFISHA_DB_DSN).") from exc
     if report["errors"] and settings.auto_migrate:
         from .db.migrate import run_migrations
 

@@ -46,6 +46,24 @@ REQUIRED_COLUMNS: Dict[str, str] = {
 }
 
 
+CYRILLIC_LOCALE_ERROR = (
+    "Локаль базы не поддерживает регистронезависимый поиск по кириллице: "
+    "lower/upper/ILIKE работают некорректно. Нужна UTF-8 локаль с корректными правилами кириллицы; "
+    "проверьте локаль и миграцию данных с администратором БД."
+)
+
+
+def check_cyrillic_locale(conn: Connection) -> bool:
+    """Проверяет поведение локали БД, а не её название; проба включает букву Ё."""
+    upper = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
+    lower = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+    return bool(q.scalar(conn, """
+        SELECT lower(CAST(:upper AS text)) = CAST(:lower AS text)
+           AND upper(CAST(:lower AS text)) = CAST(:upper AS text)
+           AND CAST(:upper AS text) ILIKE CAST(:lower AS text)
+    """, {"upper": upper, "lower": lower}))
+
+
 def check_schema(conn: Connection) -> Dict[str, object]:
     """Возвращает {"version": …, "errors": [...], "warnings": [...]}; errors — запуск невозможен."""
     version: Optional[str] = None
