@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest==9.1.1
+httpx==0.28.1
+# Проверка содержимого PDF, в том числе на системах без pdftotext
+pypdf==7.2.0

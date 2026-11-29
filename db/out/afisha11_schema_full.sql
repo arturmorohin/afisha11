@@ -1,5 +1,5 @@
 -- ====================================================================================
--- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V010 (V010 — справочные данные)
+-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V014
 -- Выполнять от имени владельца (afisha_owner) в базе afisha11 после 00_init_database.sql.
 -- Скрипт создан автоматически из миграций; редактировать миграции, а не этот файл.
 -- ====================================================================================
@@ -2293,4 +2293,171 @@ END
 $seq$;
 
 INSERT INTO schema_migration (version, name, checksum) VALUES ('V010', 'reference_data', 'e2424332e548c0ac637d5f9997cd6b6a77ca779f6b416cfd0245bbe4ef4c1d7e') ON CONFLICT DO NOTHING;
+
+-- >>>>>>>>>> V011 other_category
+-- Афиша 11 · миграция V011 «other_category» · up
+-- СУБД: PostgreSQL 15+. Все объекты создаются в схеме afisha (search_path = afisha, public).
+
+SET search_path = afisha, public;
+
+-- Категория по умолчанию для импорта и неизвестных внешних категорий.
+-- ID создаётся последовательностью: на существующих базах у другой категории он может быть занят.
+-- Существующую запись с кодом other не переименовываем и не заменяем.
+DO $migration$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM category WHERE slug = 'other') THEN
+        IF EXISTS (SELECT 1 FROM category WHERE name = 'Другое') THEN
+            RAISE EXCEPTION 'Категория «Другое» уже существует с другим кодом; согласуйте её код перед миграцией V011';
+        END IF;
+        -- Как и в V010, установка справочных данных не создаёт пользовательский аудит.
+        ALTER TABLE category DISABLE TRIGGER USER;
+        INSERT INTO category (name, slug, external_slug, description, sort_order)
+        VALUES ('Другое', 'other', NULL, 'Мероприятия без подходящей категории', 120);
+        ALTER TABLE category ENABLE TRIGGER USER;
+    END IF;
+END
+$migration$;
+
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V011', 'other_category', '464f137853d94d8fe79d9240d61a83ce636bba5ffbd27f4746176735b117fd51') ON CONFLICT DO NOTHING;
+
+-- >>>>>>>>>> V012 last_publication
+-- Афиша 11 · миграция V012 «last_publication» · up
+-- СУБД: PostgreSQL 15+. Все объекты создаются в схеме afisha (search_path = afisha, public).
+
+SET search_path = afisha, public;
+
+-- При новой публикации запоминаем её время; снятие в черновик прежнее время сохраняет.
+CREATE OR REPLACE FUNCTION fn_event_before_write() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+    IF NEW.status = 'published' AND (NEW.published_at IS NULL OR
+       (TG_OP = 'UPDATE' AND OLD.status IS DISTINCT FROM NEW.status)) THEN
+        NEW.published_at := CURRENT_TIMESTAMP;
+    END IF;
+    -- нельзя снять с публикации мероприятие с оплаченными заказами
+    IF TG_OP = 'UPDATE' AND OLD.status = 'published' AND NEW.status = 'draft' AND EXISTS (
+        SELECT 1 FROM order_header o JOIN order_item oi ON oi.order_id = o.id JOIN ticket_type tt ON tt.id = oi.ticket_type_id
+         WHERE tt.event_id = NEW.id AND o.status IN ('new', 'paid')) THEN
+        RAISE EXCEPTION 'Нельзя снять с публикации мероприятие, на которое есть активные заказы' USING ERRCODE = 'UA050';
+    END IF;
+    -- нельзя перемещать в корзину мероприятие с активными заказами
+    IF TG_OP = 'UPDATE' AND OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL AND EXISTS (
+        SELECT 1 FROM order_header o JOIN order_item oi ON oi.order_id = o.id JOIN ticket_type tt ON tt.id = oi.ticket_type_id
+         WHERE tt.event_id = NEW.id AND o.status IN ('new', 'paid')) THEN
+        RAISE EXCEPTION 'Нельзя удалить мероприятие с активными заказами: сначала отмените мероприятие' USING ERRCODE = 'UA050';
+    END IF;
+    IF TG_OP = 'UPDATE' AND NEW.deleted_at IS NULL THEN
+        NEW.deleted_by := NULL;
+    ELSIF NEW.deleted_at IS NOT NULL AND NEW.deleted_by IS NULL THEN
+        NEW.deleted_by := fn_current_user_id();
+    END IF;
+    RETURN NEW;
+END
+$fn$;
+COMMENT ON COLUMN event.published_at IS 'Время последней публикации; сохраняется при снятии в черновик';
+
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V012', 'last_publication', '770b84a8860843ebbd592ee4ac9d5e04e446409c9a3eb52f75e7af45e7d118fb') ON CONFLICT DO NOTHING;
+
+-- >>>>>>>>>> V013 audit_coverage
+-- Афиша 11 · миграция V013 «audit_coverage» · up
+-- СУБД: PostgreSQL 15+. Все объекты создаются в схеме afisha (search_path = afisha, public).
+
+SET search_path = afisha, public;
+
+-- События безопасности и полный аудит редактируемых полей площадки и шаблонов.
+CREATE OR REPLACE FUNCTION fn_audit_row() RETURNS trigger LANGUAGE plpgsql AS $fn$
+DECLARE
+    c_secret  text[] := ARRAY['password_hash', 'two_factor_secret_enc', 'api_key_encrypted', 'refresh_token_hash', 'search_vector'];
+    v_old_all jsonb;
+    v_new_all jsonb;
+    v_old     jsonb;
+    v_new     jsonb;
+    v_action  varchar(20);
+    v_id      bigint;
+    v_sev     varchar(10) := 'info';
+    k         text;
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        v_new := to_jsonb(NEW) - c_secret;
+        v_id := NEW.id;
+        v_action := 'insert';
+    ELSIF TG_OP = 'DELETE' THEN
+        v_old := to_jsonb(OLD) - c_secret;
+        v_id := OLD.id;
+        v_action := 'delete';
+        v_sev := 'warning';
+    ELSE
+        v_old_all := to_jsonb(OLD) - c_secret;
+        v_new_all := to_jsonb(NEW) - c_secret;
+        SELECT jsonb_object_agg(n.key, n.value), jsonb_object_agg(n.key, v_old_all -> n.key)
+          INTO v_new, v_old
+          FROM jsonb_each(v_new_all) AS n
+         WHERE n.value IS DISTINCT FROM (v_old_all -> n.key) AND n.key <> 'updated_at';
+        -- изменения секретных полей фиксируются без значений
+        FOREACH k IN ARRAY c_secret LOOP
+            IF (to_jsonb(OLD) ->> k) IS DISTINCT FROM (to_jsonb(NEW) ->> k) THEN
+                v_new := COALESCE(v_new, '{}'::jsonb) || jsonb_build_object(k, '***изменено***');
+                v_sev := 'security';
+            END IF;
+        END LOOP;
+        IF v_new IS NULL THEN
+            RETURN NULL;
+        END IF;
+        v_id := NEW.id;
+        v_action := 'update';
+        IF (to_jsonb(OLD) ->> 'deleted_at') IS NULL AND (to_jsonb(NEW) ->> 'deleted_at') IS NOT NULL THEN
+            v_action := 'delete'; v_sev := 'warning';
+        ELSIF (to_jsonb(OLD) ->> 'deleted_at') IS NOT NULL AND (to_jsonb(NEW) ->> 'deleted_at') IS NULL THEN
+            v_action := 'restore';
+        ELSIF v_new ? 'status' THEN
+            v_action := 'status_change';
+        END IF;
+        IF TG_TABLE_NAME = 'user_account' AND (v_new ? 'role_id' OR v_new ? 'is_active') THEN
+            v_sev := 'security';
+        END IF;
+    END IF;
+    INSERT INTO audit_log (user_id, action, entity_type, entity_id, severity, old_values, new_values, ip_address)
+    VALUES (fn_current_user_id(), v_action, TG_TABLE_NAME, v_id, v_sev, v_old, v_new,
+            NULLIF(current_setting('afisha.ip', true), '')::inet);
+    RETURN NULL;
+END
+$fn$;
+DROP TRIGGER trg_venue_audit ON venue;
+CREATE TRIGGER trg_venue_audit AFTER INSERT OR DELETE OR UPDATE OF city_id, name, address, latitude, longitude,
+    capacity, phone, website_url, description, is_ready, geocoded_at, deleted_at
+    ON venue FOR EACH ROW EXECUTE FUNCTION fn_audit_row();
+CREATE TRIGGER trg_data_template_audit AFTER INSERT OR UPDATE OR DELETE ON data_template
+    FOR EACH ROW EXECUTE FUNCTION fn_audit_row();
+
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V013', 'audit_coverage', '5a5eff837a8308eaacfbef5a528dffb69046854b5d1650c52b0cfadceb49a98f') ON CONFLICT DO NOTHING;
+
+-- >>>>>>>>>> V014 maintenance_lock
+-- Афиша 11 · миграция V014 «maintenance_lock» · up
+-- СУБД: PostgreSQL 15+. Все объекты создаются в схеме afisha (search_path = afisha, public).
+
+SET search_path = afisha, public;
+
+-- Общая блокировка прямого вызова SQL и серверного прохода.
+CREATE OR REPLACE FUNCTION fn_run_maintenance() RETURNS jsonb LANGUAGE plpgsql AS $fn$
+DECLARE
+    v_orders integer; v_events integer; v_cache integer; v_sessions integer; v_rec integer; v_trash integer;
+BEGIN
+    -- Тот же ключ, что у серверного прохода. Блокировка удерживается до конца
+    -- внешней транзакции, в которой вызвана атомарная SQL-обёртка.
+    IF NOT pg_try_advisory_xact_lock(1095121109, 135) THEN
+        RAISE EXCEPTION 'Служебный проход уже выполняется' USING ERRCODE = '55P03';
+    END IF;
+    v_orders := fn_expire_orders();
+    v_events := fn_finish_events();
+    v_cache := fn_purge_api_cache(fn_setting_int('api_cache_keep_days', 7));
+    v_sessions := fn_purge_sessions(30);
+    v_trash := fn_purge_trash();
+    DELETE FROM recommendation WHERE expires_at < now() - interval '1 day' AND NOT is_dismissed;
+    GET DIAGNOSTICS v_rec = ROW_COUNT;
+    RETURN jsonb_build_object('orders_expired', v_orders, 'events_finished', v_events, 'cache_purged', v_cache,
+                              'sessions_purged', v_sessions, 'trash_purged', v_trash, 'recommendations_purged', v_rec, 'at', now());
+END
+$fn$;
+COMMENT ON FUNCTION fn_run_maintenance() IS 'Атомарный SQL-проход с общей блокировкой обслуживания: резервы заказов, завершение мероприятий, очистка кеша, сессий, корзины и рекомендаций';
+
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V014', 'maintenance_lock', '1dad8ad921bd7f858177aba7191e907786d2e692dda2649ebb1d78bafa0a1517') ON CONFLICT DO NOTHING;
 

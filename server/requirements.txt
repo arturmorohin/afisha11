@@ -1,0 +1,20 @@
+# Сервер «Афиша 11»: версии зафиксированы на дату начала этапа 4 (проверено на Python 3.13)
+fastapi==0.162.4
+uvicorn==0.54.0
+pydantic==2.13.5
+SQLAlchemy==2.1.8
+psycopg[binary]==3.3.8
+argon2-cffi==25.1.0
+python-jose[cryptography]==3.5.0
+requests==2.34.2
+openpyxl==3.1.5
+# openpyxl сам включает защиту от XML-бомб, если установлен defusedxml (файлы XLSX приходят от пользователей)
+defusedxml==0.7.1
+reportlab==5.0.1
+APScheduler==3.11.3
+python-multipart==0.0.32
+# часовые пояса городов (zoneinfo) в Windows: в системе нет базы tz
+tzdata==2026.6; sys_platform == "win32"
+
+# Межпроцессная защита жизненного цикла файлов задач и загрузок
+filelock==3.20.3

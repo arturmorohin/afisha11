@@ -1,0 +1,1447 @@
+﻿Файл,Строка,Импорт,Тип,Найденный_путь,Проверка
+db/build_db.py,10,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/build_db.py,11,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/build_db.py,12,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/build_db.py,13,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/build_db.py,14,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/build_db.py,17,spec,Локальный модуль/пакет,db/spec.py,Только AST; не импортировался и не выполнялся
+db/make_seed.py,12,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/make_seed.py,13,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/make_seed.py,14,argon2,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+db/tools/backup.py,25,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/backup.py,26,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/backup.py,27,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/backup.py,28,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/backup.py,29,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/backup.py,30,shutil,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/backup.py,31,subprocess,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/backup.py,32,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,26,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,27,base64,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,28,getpass,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,29,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,30,hmac,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,31,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,32,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,33,secrets,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,34,struct,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,35,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,36,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,37,urllib.parse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,121,psycopg,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+db/tools/create_admin.py,140,argon2,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+db/tools/migrate.py,16,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/migrate.py,17,glob,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/migrate.py,18,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/migrate.py,19,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/migrate.py,20,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/migrate.py,21,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/migrate.py,22,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+db/tools/migrate.py,24,psycopg,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+doctools/docmodel.py,11,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+doctools/docmodel.py,12,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+doctools/docmodel.py,13,math,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+doctools/docmodel.py,14,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+doctools/docmodel.py,16,PIL,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+doctools/make_doc.py,12,glob,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+doctools/make_doc.py,13,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+doctools/make_doc.py,14,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+doctools/make_doc.py,15,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+doctools/make_doc.py,16,shutil,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+doctools/make_doc.py,17,subprocess,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+doctools/make_doc.py,18,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+doctools/make_doc.py,66,pypdf,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+reports/uml_sources/d_act.py,1,viz2,Локальный модуль/пакет,reports/uml_sources/viz2.py,Только AST; не импортировался и не выполнялся
+reports/uml_sources/d_phys_uc.py,1,viz2,Локальный модуль/пакет,reports/uml_sources/viz2.py,Только AST; не импортировался и не выполнялся
+reports/uml_sources/d_phys_uc.py,2,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+reports/uml_sources/viz.py,1,matplotlib,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+reports/uml_sources/viz.py,3,matplotlib.pyplot,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+reports/uml_sources/viz.py,4,matplotlib.patches,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+reports/uml_sources/viz2.py,1,viz,Локальный модуль/пакет,reports/uml_sources/viz.py,Только AST; не импортировался и не выполнялся
+reports/uml_sources/viz2.py,2,matplotlib.patches,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+reports/uml_sources/viz2.py,68,math,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/__init__.py,2,.core.config,Локальный модуль/пакет,server/app/core/config.py,Только AST; не импортировался и не выполнялся
+server/app/api/__init__.py,2,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/__init__.py,4,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/__init__.py,8,.,Локальный модуль/пакет,server/app/api/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,9,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,11,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,13,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,14,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,15,..core.middleware,Локальный модуль/пакет,server/app/core/middleware.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,16,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,17,..core.periods,Локальный модуль/пакет,server/app/core/periods.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,18,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,19,..integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,20,..schemas.admin_sources,Локальный модуль/пакет,server/app/schemas/admin_sources.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,22,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_sources.py,23,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_users.py,11,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/admin_users.py,13,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/admin_users.py,15,..core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_users.py,16,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_users.py,17,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_users.py,18,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_users.py,19,..core.permissions,Локальный модуль/пакет,server/app/core/permissions.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_users.py,20,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_users.py,21,..schemas.admin_users,Локальный модуль/пакет,server/app/schemas/admin_users.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_users.py,23,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/admin_users.py,24,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,2,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,4,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,6,..core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,7,..core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,8,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,9,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,10,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,11,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,12,..schemas.auth,Локальный модуль/пакет,server/app/schemas/auth.py,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,14,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,15,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/auth.py,16,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,2,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,3,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,5,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,7,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,8,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,9,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,10,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,11,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,12,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,13,..integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,14,..integrations.http,Локальный модуль/пакет,server/app/integrations/http.py,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,15,..schemas.catalog,Локальный модуль/пакет,server/app/schemas/catalog.py,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,16,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,17,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/catalog.py,18,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,8,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,9,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,11,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,12,fastapi.responses,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,13,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,15,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,16,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,17,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,18,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,19,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,20,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,21,..schemas,Локальный модуль/пакет,server/app/schemas,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,22,..schemas.dataio,Локальный модуль/пакет,server/app/schemas/dataio.py,Только AST; не импортировался и не выполнялся
+server/app/api/dataio.py,24,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/dictionaries.py,11,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/dictionaries.py,12,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/dictionaries.py,14,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/dictionaries.py,16,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/dictionaries.py,17,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/api/dictionaries.py,18,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/api/dictionaries.py,19,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/dictionaries.py,20,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/dictionaries.py,21,..schemas.dictionaries,Локальный модуль/пакет,server/app/schemas/dictionaries.py,Только AST; не импортировался и не выполнялся
+server/app/api/dictionaries.py,22,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/dictionaries.py,23,..services.dictionaries,Локальный модуль/пакет,server/app/services/dictionaries.py,Только AST; не импортировался и не выполнялся
+server/app/api/orders.py,2,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/orders.py,4,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/orders.py,5,fastapi.responses,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/orders.py,6,pydantic_core,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/orders.py,8,..core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/orders.py,9,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/orders.py,10,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/api/orders.py,11,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/orders.py,12,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/orders.py,13,..schemas.orders,Локальный модуль/пакет,server/app/schemas/orders.py,Только AST; не импортировался и не выполнялся
+server/app/api/orders.py,14,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,11,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,13,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,14,fastapi.responses,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,15,pydantic_core,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,17,..core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,18,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,19,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,20,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,21,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,22,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,23,..schemas.organizer,Локальный модуль/пакет,server/app/schemas/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/api/organizer.py,25,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,2,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,4,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,6,..core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,7,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,8,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,9,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,10,..core.ratelimit,Локальный модуль/пакет,server/app/core/ratelimit.py,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,11,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,12,..schemas.catalog,Локальный модуль/пакет,server/app/schemas/catalog.py,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,13,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,14,..schemas.personal,Локальный модуль/пакет,server/app/schemas/personal.py,Только AST; не импортировался и не выполнялся
+server/app/api/personal.py,17,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,2,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,4,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,6,..core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,7,..core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,8,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,9,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,10,..core.permissions,Локальный модуль/пакет,server/app/core/permissions.py,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,11,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,12,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,13,..schemas.auth,Локальный модуль/пакет,server/app/schemas/auth.py,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,15,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,16,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/profile.py,17,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/reviews.py,2,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/reviews.py,4,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/reviews.py,6,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/reviews.py,7,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/api/reviews.py,8,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/api/reviews.py,9,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/api/reviews.py,10,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/reviews.py,11,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/reviews.py,12,..schemas.reviews,Локальный модуль/пакет,server/app/schemas/reviews.py,Только AST; не импортировался и не выполнялся
+server/app/api/reviews.py,13,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,2,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,3,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,4,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,5,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,6,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,7,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,9,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,11,..core.config,Локальный модуль/пакет,server/app/core/config.py,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,12,..core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,13,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,14,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,15,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/api/service.py,16,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/sync.py,2,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/sync.py,3,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/api/sync.py,5,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/api/sync.py,7,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/api/sync.py,8,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/api/sync.py,9,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/api/sync.py,10,..schemas.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/api/sync.py,11,..schemas.sync,Локальный модуль/пакет,server/app/schemas/sync.py,Только AST; не импортировался и не выполнялся
+server/app/api/sync.py,12,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/core/applog.py,6,contextvars,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/applog.py,7,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/applog.py,8,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/applog.py,9,logging.handlers,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/applog.py,10,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/applog.py,11,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/applog.py,12,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/applog.py,13,tempfile,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/applog.py,14,zipfile,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/applog.py,15,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/applog.py,16,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/config.py,2,ipaddress,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/config.py,3,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/config.py,4,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/config.py,5,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/context.py,2,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/context.py,3,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/context.py,5,.config,Локальный модуль/пакет,server/app/core/config.py,Только AST; не импортировался и не выполнялся
+server/app/core/context.py,6,.ratelimit,Локальный модуль/пакет,server/app/core/ratelimit.py,Только AST; не импортировался и не выполнялся
+server/app/core/cron.py,15,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/cron.py,16,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/cron.py,17,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/cron.py,18,zoneinfo,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/cron.py,20,apscheduler.triggers.cron,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,6,ipaddress,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,7,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,8,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,9,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,10,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,11,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,12,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,14,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,16,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,17,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,18,.,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,19,.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,20,.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,21,.netaddr,Локальный модуль/пакет,server/app/core/netaddr.py,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,22,.permissions,Локальный модуль/пакет,server/app/core/permissions.py,Только AST; не импортировался и не выполнялся
+server/app/core/deps.py,167,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/core/errors.py,2,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/errors.py,3,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/errors.py,4,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/errors.py,6,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/errors.py,7,fastapi.exceptions,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/errors.py,8,fastapi.responses,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/errors.py,9,sqlalchemy.exc,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/errors.py,10,starlette.exceptions,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/etag.py,2,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/etag.py,3,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/etag.py,4,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/etag.py,5,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/etag.py,7,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/etag.py,9,.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/core/idempotency.py,7,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/idempotency.py,8,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/idempotency.py,9,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/idempotency.py,10,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/idempotency.py,11,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/idempotency.py,12,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/idempotency.py,14,.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,2,ipaddress,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,3,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,4,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,5,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,6,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,8,starlette.datastructures,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,9,starlette.responses,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,10,starlette.types,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,12,.,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,13,.applog,Локальный модуль/пакет,server/app/core/applog.py,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,14,.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,15,.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/core/middleware.py,16,.netaddr,Локальный модуль/пакет,server/app/core/netaddr.py,Только AST; не импортировался и не выполнялся
+server/app/core/netaddr.py,2,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/pagination.py,2,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/pagination.py,3,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/pagination.py,5,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/pagination.py,6,fastapi.responses,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/pagination.py,7,pydantic_core,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/pagination.py,9,.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/core/pagination.py,32,..services.settings,Локальный модуль/пакет,server/app/services/settings.py,Только AST; не импортировался и не выполнялся
+server/app/core/periods.py,11,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/periods.py,12,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/periods.py,14,.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/core/permissions.py,12,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/ratelimit.py,6,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/ratelimit.py,7,collections,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/ratelimit.py,8,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,2,base64,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,3,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,4,hmac,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,5,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,6,secrets,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,7,struct,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,8,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,9,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,10,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,11,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,12,urllib.parse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,14,argon2,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,15,argon2.exceptions,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,16,jose,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/core/security.py,17,jose.exceptions,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/db/migrate.py,7,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/migrate.py,8,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/migrate.py,9,subprocess,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/migrate.py,10,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/migrate.py,11,pathlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/migrate.py,13,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/db/migrate.py,15,..core.config,Локальный модуль/пакет,server/app/core/config.py,Только AST; не импортировался и не выполнялся
+server/app/db/schema_check.py,6,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/schema_check.py,8,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/db/schema_check.py,10,..core.config,Локальный модуль/пакет,server/app/core/config.py,Только AST; не импортировался и не выполнялся
+server/app/db/schema_check.py,11,.,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/db/session.py,8,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/session.py,9,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/session.py,10,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/session.py,11,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/session.py,13,sqlalchemy,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/db/session.py,14,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/db/session.py,15,sqlalchemy.exc,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/db/session.py,17,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/db/sql.py,2,ipaddress,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/sql.py,3,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/sql.py,4,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/sql.py,5,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/sql.py,6,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/sql.py,7,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/db/sql.py,9,sqlalchemy,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/db/sql.py,10,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,11,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,12,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,13,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,14,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,15,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,16,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,17,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,18,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,19,urllib.parse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,21,sqlalchemy.exc,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,23,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,24,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,25,..db.sql,Локальный модуль/пакет,server/app/db/sql.py,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,115,requests,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,103,requests,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/integrations/http.py,104,requests.adapters,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/integrations/kudago.py,19,html,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/kudago.py,20,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/kudago.py,21,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/kudago.py,22,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/kudago.py,23,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/kudago.py,25,.http,Локальный модуль/пакет,server/app/integrations/http.py,Только AST; не импортировался и не выполнялся
+server/app/integrations/nominatim.py,7,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/nominatim.py,8,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/nominatim.py,10,.http,Локальный модуль/пакет,server/app/integrations/http.py,Только AST; не импортировался и не выполнялся
+server/app/integrations/open_meteo.py,6,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/open_meteo.py,7,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/integrations/open_meteo.py,9,.http,Локальный модуль/пакет,server/app/integrations/http.py,Только AST; не импортировался и не выполнялся
+server/app/jobs/maintenance.py,5,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/jobs/maintenance.py,7,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/jobs/maintenance.py,8,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/jobs/recovery.py,10,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/jobs/recovery.py,11,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/jobs/recovery.py,13,.,Локальный модуль/пакет,server/app/jobs,Только AST; не импортировался и не выполнялся
+server/app/jobs/recovery.py,19,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/jobs/recovery.py,25,..services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/jobs/runner.py,2,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/jobs/runner.py,3,concurrent.futures,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/jobs/runner.py,4,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/jobs/scheduler.py,3,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/jobs/scheduler.py,4,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/jobs/scheduler.py,6,apscheduler.schedulers.background,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/jobs/scheduler.py,8,..core.config,Локальный модуль/пакет,server/app/core/config.py,Только AST; не импортировался и не выполнялся
+server/app/jobs/scheduler.py,23,.,Локальный модуль/пакет,server/app/jobs,Только AST; не импортировался и не выполнялся
+server/app/jobs/scheduler.py,46,.,Локальный модуль/пакет,server/app/jobs,Только AST; не импортировался и не выполнялся
+server/app/main.py,6,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/main.py,7,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/main.py,8,contextlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/main.py,9,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/main.py,11,fastapi,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/main.py,12,fastapi.middleware.gzip,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/main.py,13,fastapi.responses,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/main.py,15,.core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,16,.core.config,Локальный модуль/пакет,server/app/core/config.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,17,.core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,18,.core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,19,.core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,20,.core.middleware,Локальный модуль/пакет,server/app/core/middleware.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,21,.core.ratelimit,Локальный модуль/пакет,server/app/core/ratelimit.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,22,.db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,23,.db.schema_check,Локальный модуль/пакет,server/app/db/schema_check.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,147,.api,Локальный модуль/пакет,server/app/api/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,168,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/main.py,63,.db.migrate,Локальный модуль/пакет,server/app/db/migrate.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,96,.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,99,.integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/app/main.py,103,.jobs.recovery,Локальный модуль/пакет,server/app/jobs/recovery.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,104,.jobs.scheduler,Локальный модуль/пакет,server/app/jobs/scheduler.py,Только AST; не импортировался и не выполнялся
+server/app/main.py,121,.jobs.runner,Локальный модуль/пакет,server/app/jobs/runner.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_sources.py,11,ipaddress,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_sources.py,12,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_sources.py,13,socket,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_sources.py,14,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_sources.py,15,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_sources.py,16,urllib.parse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_sources.py,18,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_sources.py,20,.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_users.py,7,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_users.py,8,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_users.py,10,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_users.py,12,.auth,Локальный модуль/пакет,server/app/schemas/auth.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/admin_users.py,13,.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/auth.py,2,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/auth.py,3,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/auth.py,4,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/auth.py,6,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/auth.py,8,..core.security,Локальный модуль/пакет,server/app/core/security.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/auth.py,9,.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/catalog.py,2,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/catalog.py,3,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/catalog.py,5,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/catalog.py,7,.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/common.py,2,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/common.py,3,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/common.py,4,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/common.py,5,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/common.py,7,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/datafields.py,18,difflib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/datafields.py,19,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/datafields.py,20,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/datafields.py,21,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/dataio.py,7,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/dataio.py,8,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/dataio.py,10,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/dataio.py,12,..core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/dataio.py,13,.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/dataio.py,14,.organizer,Локальный модуль/пакет,server/app/schemas/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/dataio.py,15,.,Локальный модуль/пакет,server/app/schemas,Только AST; не импортировался и не выполнялся
+server/app/schemas/dictionaries.py,11,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/dictionaries.py,12,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/dictionaries.py,13,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/dictionaries.py,14,zoneinfo,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/dictionaries.py,16,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/dictionaries.py,18,.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/orders.py,2,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/orders.py,3,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/orders.py,5,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/orders.py,7,.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/organizer.py,8,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/organizer.py,9,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/organizer.py,10,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/organizer.py,12,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/organizer.py,14,.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/personal.py,2,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/personal.py,3,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/personal.py,5,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/personal.py,7,.catalog,Локальный модуль/пакет,server/app/schemas/catalog.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/personal.py,8,.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/personal.py,104,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/reviews.py,2,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/reviews.py,3,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/reviews.py,5,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/reviews.py,7,.orders,Локальный модуль/пакет,server/app/schemas/orders.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/sync.py,25,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/sync.py,26,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/sync.py,27,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/sync.py,28,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/sync.py,29,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/schemas/sync.py,31,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/schemas/sync.py,33,.catalog,Локальный модуль/пакет,server/app/schemas/catalog.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/sync.py,34,.common,Локальный модуль/пакет,server/app/schemas/common.py,Только AST; не импортировался и не выполнялся
+server/app/schemas/sync.py,35,.personal,Локальный модуль/пакет,server/app/schemas/personal.py,Только AST; не импортировался и не выполнялся
+server/app/services/admin_users.py,20,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/admin_users.py,22,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/admin_users.py,24,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/admin_users.py,25,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/services/admin_users.py,26,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/admin_users.py,27,..core.permissions,Локальный модуль/пакет,server/app/core/permissions.py,Только AST; не импортировался и не выполнялся
+server/app/services/admin_users.py,28,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/admin_users.py,29,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/admin_users.py,30,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/admin_users.py,31,.organizer,Локальный модуль/пакет,server/app/services/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,31,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,32,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,33,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,34,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,36,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,38,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,39,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,40,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,41,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,42,..integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,43,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,44,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_cache.py,45,.external_sync,Локальный модуль/пакет,server/app/services/external_sync.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,23,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,24,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,26,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,27,sqlalchemy.exc,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,29,..core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,30,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,31,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,32,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,33,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,34,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,35,..integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,36,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,37,.external_sync,Локальный модуль/пакет,server/app/services/external_sync.py,Только AST; не импортировался и не выполнялся
+server/app/services/api_sources.py,38,.organizer,Локальный модуль/пакет,server/app/services/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/services/audit.py,6,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/audit.py,7,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/audit.py,9,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/audit.py,11,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/audit.py,12,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,8,secrets,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,9,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,10,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,11,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,12,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,14,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,16,..core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,17,..core.config,Локальный модуль/пакет,server/app/core/config.py,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,18,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,19,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,20,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,21,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/auth.py,22,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/autoexport.py,19,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/autoexport.py,20,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/autoexport.py,21,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/autoexport.py,23,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/autoexport.py,25,..core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/autoexport.py,26,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/autoexport.py,27,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/autoexport.py,28,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/autoexport.py,29,..jobs,Локальный модуль/пакет,server/app/jobs,Только AST; не импортировался и не выполнялся
+server/app/services/autoexport.py,30,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/catalog.py,6,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/catalog.py,7,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/catalog.py,8,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/catalog.py,9,zoneinfo,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/catalog.py,11,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/catalog.py,13,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/catalog.py,14,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/catalog.py,15,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/catalog.py,284,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,19,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,20,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,21,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,22,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,24,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,25,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,26,sqlalchemy.exc,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,28,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,29,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,30,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,31,..core.permissions,Локальный модуль/пакет,server/app/core/permissions.py,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,32,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,33,..schemas.dictionaries,Локальный модуль/пакет,server/app/schemas/dictionaries.py,Только AST; не импортировался и не выполнялся
+server/app/services/dictionaries.py,35,.organizer,Локальный модуль/пакет,server/app/services/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,26,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,27,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,28,unicodedata,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,29,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,30,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,31,pathlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,32,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,33,urllib.parse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,34,zoneinfo,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,36,sqlalchemy,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,37,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,39,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,40,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,41,..core.permissions,Локальный модуль/пакет,server/app/core/permissions.py,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,42,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,43,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,44,..jobs,Локальный модуль/пакет,server/app/jobs,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,45,..schemas,Локальный модуль/пакет,server/app/schemas,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,46,..schemas.dataio,Локальный модуль/пакет,server/app/schemas/dataio.py,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,47,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,48,.catalog,Локальный модуль/пакет,server/app/services/catalog.py,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,49,.organizer,Локальный модуль/пакет,server/app/services/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,50,.sales,Локальный модуль/пакет,server/app/services/sales.py,Только AST; не импортировался и не выполнялся
+server/app/services/exporter.py,51,.tabular,Локальный модуль/пакет,server/app/services/tabular.py,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,22,itertools,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,23,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,24,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,25,collections,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,26,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,27,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,28,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,30,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,31,sqlalchemy.exc,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,33,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,34,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,35,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,36,..integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,37,..integrations.http,Локальный модуль/пакет,server/app/integrations/http.py,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,38,..jobs,Локальный модуль/пакет,server/app/jobs,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,39,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/external_sync.py,40,.organizer,Локальный модуль/пакет,server/app/services/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,30,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,31,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,32,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,33,shutil,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,34,tempfile,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,35,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,36,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,37,math,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,38,pathlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,39,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,40,zoneinfo,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,42,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,44,..core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,45,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,46,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,47,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,48,..jobs,Локальный модуль/пакет,server/app/jobs,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,49,..schemas,Локальный модуль/пакет,server/app/schemas,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,50,..schemas.dataio,Локальный модуль/пакет,server/app/schemas/dataio.py,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,51,..schemas.organizer,Локальный модуль/пакет,server/app/schemas/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,53,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,54,.catalog,Локальный модуль/пакет,server/app/services/catalog.py,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,55,.organizer,Локальный модуль/пакет,server/app/services/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/services/importer.py,56,.tabular,Локальный модуль/пакет,server/app/services/tabular.py,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,19,csv,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,20,io,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,21,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,22,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,23,shutil,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,24,pathlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,25,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,27,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,29,..core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,30,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,31,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,32,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,33,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,34,..schemas,Локальный модуль/пакет,server/app/schemas,Только AST; не импортировался и не выполнялся
+server/app/services/jobs.py,249,.tabular,Локальный модуль/пакет,server/app/services/tabular.py,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,21,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,22,shutil,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,23,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,24,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,25,pathlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,26,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,28,sqlalchemy.exc,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,30,..core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,31,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,32,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,33,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,34,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,35,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/maintenance.py,36,.exporter,Локальный модуль/пакет,server/app/services/exporter.py,Только AST; не импортировался и не выполнялся
+server/app/services/notifications.py,2,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/notifications.py,4,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/notifications.py,6,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,13,secrets,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,14,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,15,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,16,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,18,sqlalchemy,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,19,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,21,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,22,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,23,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,24,..schemas.orders,Локальный модуль/пакет,server/app/schemas/orders.py,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,25,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,26,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/orders.py,27,.catalog,Локальный модуль/пакет,server/app/services/catalog.py,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,12,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,13,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,14,zoneinfo,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,16,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,17,sqlalchemy.exc,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,19,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,20,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,21,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,22,..schemas.organizer,Локальный модуль/пакет,server/app/schemas/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,23,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,24,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,25,.catalog,Локальный модуль/пакет,server/app/services/catalog.py,Только AST; не импортировался и не выполнялся
+server/app/services/organizer.py,255,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/payment.py,13,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/payment.py,14,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/payment.py,15,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/payment.py,16,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/payment.py,18,..core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/app/services/payment.py,19,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/personal.py,2,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/personal.py,4,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/personal.py,6,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/personal.py,7,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/personal.py,8,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/personal.py,9,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/personal.py,18,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/profile.py,6,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/profile.py,8,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/profile.py,10,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/profile.py,11,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/profile.py,12,..schemas.auth,Локальный модуль/пакет,server/app/schemas/auth.py,Только AST; не импортировался и не выполнялся
+server/app/services/recommendations.py,9,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/recommendations.py,11,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/recommendations.py,13,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/recommendations.py,14,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/recommendations.py,152,.catalog,Локальный модуль/пакет,server/app/services/catalog.py,Только AST; не импортировался и не выполнялся
+server/app/services/reviews.py,8,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/reviews.py,10,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/reviews.py,12,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/reviews.py,13,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/services/reviews.py,14,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/reviews.py,15,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/reviews.py,16,..schemas.reviews,Локальный модуль/пакет,server/app/schemas/reviews.py,Только AST; не импортировался и не выполнялся
+server/app/services/reviews.py,17,.catalog,Локальный модуль/пакет,server/app/services/catalog.py,Только AST; не импортировался и не выполнялся
+server/app/services/reviews.py,18,.orders,Локальный модуль/пакет,server/app/services/orders.py,Только AST; не импортировался и не выполнялся
+server/app/services/sales.py,7,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/sales.py,8,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/sales.py,10,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/sales.py,12,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/sales.py,13,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/sales.py,14,..schemas.organizer,Локальный модуль/пакет,server/app/schemas/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/services/sales.py,15,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/sales.py,16,.catalog,Локальный модуль/пакет,server/app/services/catalog.py,Только AST; не импортировался и не выполнялся
+server/app/services/settings.py,2,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/settings.py,3,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/settings.py,4,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/settings.py,5,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/settings.py,7,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/settings.py,9,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/settings.py,10,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/settings.py,11,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,22,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,23,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,24,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,25,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,27,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,28,pydantic_core,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,29,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,30,sqlalchemy.exc,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,32,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,33,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,34,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,35,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,36,..schemas.auth,Локальный модуль/пакет,server/app/schemas/auth.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,37,..schemas.organizer,Локальный модуль/пакет,server/app/schemas/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,38,..schemas.reviews,Локальный модуль/пакет,server/app/schemas/reviews.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,39,..schemas.sync,Локальный модуль/пакет,server/app/schemas/sync.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_apply.py,40,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_pull.py,14,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_pull.py,15,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_pull.py,17,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_pull.py,19,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_pull.py,20,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_pull.py,21,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_pull.py,22,.sync_apply,Локальный модуль/пакет,server/app/services/sync_apply.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,10,logging,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,11,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,12,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,14,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,16,..core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,17,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,18,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,19,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,20,..db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,21,..schemas.sync,Локальный модуль/пакет,server/app/schemas/sync.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,22,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/sync_queue.py,23,.sync_apply,Локальный модуль/пакет,server/app/services/sync_apply.py,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,20,codecs,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,21,csv,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,22,io,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,23,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,24,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,25,zipfile,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,26,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,27,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,28,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,29,pathlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,30,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,31,zoneinfo,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,241,openpyxl,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,631,openpyxl,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,632,openpyxl.cell,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,633,openpyxl.styles,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,634,openpyxl.utils,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,657,openpyxl.cell.cell,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,716,xml.sax.saxutils,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,718,reportlab.lib,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,719,reportlab.lib.pagesizes,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,720,reportlab.lib.styles,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,721,reportlab.lib.units,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,722,reportlab.pdfbase,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,723,reportlab.pdfbase.ttfonts,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/tabular.py,724,reportlab.platypus,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/templates.py,13,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/templates.py,15,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/templates.py,17,..core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/templates.py,18,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/templates.py,19,..core.etag,Локальный модуль/пакет,server/app/core/etag.py,Только AST; не импортировался и не выполнялся
+server/app/services/templates.py,20,..core.pagination,Локальный модуль/пакет,server/app/core/pagination.py,Только AST; не импортировался и не выполнялся
+server/app/services/templates.py,21,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/templates.py,22,..schemas,Локальный модуль/пакет,server/app/schemas,Только AST; не импортировался и не выполнялся
+server/app/services/templates.py,23,..schemas.dataio,Локальный модуль/пакет,server/app/schemas/dataio.py,Только AST; не импортировался и не выполнялся
+server/app/services/templates.py,24,.organizer,Локальный модуль/пакет,server/app/services/organizer.py,Только AST; не импортировался и не выполнялся
+server/app/services/ticket_types.py,8,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/ticket_types.py,9,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/app/services/ticket_types.py,11,sqlalchemy.engine,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/app/services/ticket_types.py,13,..core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/app/services/ticket_types.py,14,..db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/ticket_types.py,15,.,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/app/services/ticket_types.py,16,.catalog,Локальный модуль/пакет,server/app/services/catalog.py,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,7,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,8,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,9,tempfile,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,10,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,11,pathlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,13,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,37,fastapi.testclient,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,39,app.core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,40,app.core.config,Локальный модуль/пакет,server/app/core/config.py,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,41,app.db,Локальный модуль/пакет,server/app/db/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,42,app.main,Локальный модуль/пакет,server/app/main.py,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,272,app.integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,273,tests.netfake,Локальный модуль/пакет,server/tests/netfake.py,Только AST; не импортировался и не выполнялся
+server/tests/conftest.py,295,app.integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/tests/ext_support.py,2,app.core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/ext_support.py,3,app.core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/tests/ext_support.py,4,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/helpers.py,2,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/helpers.py,3,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/helpers.py,4,contextlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/helpers.py,5,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/helpers.py,7,app.integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/tests/helpers.py,8,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/helpers.py,9,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/netfake.py,6,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/netfake.py,7,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/netfake.py,9,app.integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/tests/netfake.py,10,app.integrations.http,Локальный модуль/пакет,server/app/integrations/http.py,Только AST; не импортировался и не выполнялся
+server/tests/sync_support.py,2,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/sync_support.py,3,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/sync_support.py,4,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/sync_support.py,6,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,11,itertools,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,12,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,14,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,16,app.db.session,Локальный модуль/пакет,server/app/db/session.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,17,app.integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,18,app.integrations.http,Локальный модуль/пакет,server/app/integrations/http.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,19,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,20,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,21,tests.ext_support,Локальный модуль/пакет,server/tests/ext_support.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,22,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,23,tests.netfake,Локальный модуль/пакет,server/tests/netfake.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,593,app.jobs,Локальный модуль/пакет,server/app/jobs,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_cache.py,604,app.jobs.scheduler,Локальный модуль/пакет,server/app/jobs/scheduler.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_sources.py,11,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_sources.py,13,app.core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_sources.py,14,app.integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_sources.py,15,app.integrations.http,Локальный модуль/пакет,server/app/integrations/http.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_sources.py,16,app.schemas.admin_sources,Локальный модуль/пакет,server/app/schemas/admin_sources.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_sources.py,17,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_sources.py,18,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_sources.py,19,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_sources.py,20,tests.ext_support,Локальный модуль/пакет,server/tests/ext_support.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_sources.py,21,tests.netfake,Локальный модуль/пакет,server/tests/netfake.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_sources.py,75,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_users.py,7,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_users.py,8,contextlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_users.py,9,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_users.py,11,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_users.py,13,app.core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_users.py,14,app.core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_users.py,15,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_users.py,16,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_admin_users.py,17,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_catalog.py,2,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_catalog.py,3,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_catalog.py,4,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_catalog.py,6,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_catalog.py,8,app.integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/tests/test_catalog.py,9,app.integrations.http,Локальный модуль/пакет,server/app/integrations/http.py,Только AST; не импортировался и не выполнялся
+server/tests/test_catalog.py,10,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_catalog.py,11,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_dictionaries.py,3,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_dictionaries.py,4,concurrent.futures,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_dictionaries.py,6,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_dictionaries.py,8,app.services.dictionaries,Локальный модуль/пакет,server/app/services/dictionaries.py,Только AST; не импортировался и не выполнялся
+server/tests/test_dictionaries.py,9,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_dictionaries.py,10,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,3,csv,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,4,io,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,5,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,6,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,7,shutil,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,8,subprocess,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,9,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,10,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,12,openpyxl,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,13,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,15,app.schemas,Локальный модуль/пакет,server/app/schemas,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,16,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,17,app.services.sales,Локальный модуль/пакет,server/app/services/sales.py,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,18,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,19,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_export.py,745,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_external_sync.py,7,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_external_sync.py,8,random,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_external_sync.py,9,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_external_sync.py,11,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_external_sync.py,13,app.core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/tests/test_external_sync.py,14,app.integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/tests/test_external_sync.py,15,app.integrations.http,Локальный модуль/пакет,server/app/integrations/http.py,Только AST; не импортировался и не выполнялся
+server/tests/test_external_sync.py,16,app.jobs,Локальный модуль/пакет,server/app/jobs,Только AST; не импортировался и не выполнялся
+server/tests/test_external_sync.py,17,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_external_sync.py,18,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,3,csv,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,4,io,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,5,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,6,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,7,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,8,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,9,pathlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,10,zoneinfo,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,12,openpyxl,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,13,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,15,app.jobs,Локальный модуль/пакет,server/app/jobs,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,16,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,17,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_import.py,18,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_integrations.py,2,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_integrations.py,3,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_integrations.py,4,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_integrations.py,6,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_integrations.py,8,app.integrations,Локальный модуль/пакет,server/app/integrations,Только AST; не импортировался и не выполнялся
+server/tests/test_integrations.py,9,app.integrations.http,Локальный модуль/пакет,server/app/integrations/http.py,Только AST; не импортировался и не выполнялся
+server/tests/test_integrations.py,10,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_netaddr.py,3,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_netaddr.py,5,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_netaddr.py,6,starlette.datastructures,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_netaddr.py,7,starlette.requests,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_netaddr.py,9,app.core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/tests/test_netaddr.py,10,app.core.deps,Локальный модуль/пакет,server/app/core/deps.py,Только AST; не импортировался и не выполнялся
+server/tests/test_netaddr.py,11,app.core.middleware,Локальный модуль/пакет,server/app/core/middleware.py,Только AST; не импортировался и не выполнялся
+server/tests/test_netaddr.py,12,app.core.netaddr,Локальный модуль/пакет,server/app/core/netaddr.py,Только AST; не импортировался и не выполнялся
+server/tests/test_orders.py,3,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_orders.py,4,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_orders.py,5,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_orders.py,6,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_orders.py,7,concurrent.futures,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_orders.py,8,contextlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_orders.py,10,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_orders.py,12,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_orders.py,13,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_events.py,3,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_events.py,4,concurrent.futures,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_events.py,5,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_events.py,6,zoneinfo,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_events.py,8,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_events.py,10,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_events.py,11,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_lifecycle.py,3,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_lifecycle.py,4,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_lifecycle.py,5,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_lifecycle.py,7,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_lifecycle.py,9,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_lifecycle.py,10,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_lifecycle.py,11,tests.test_organizer_events,Локальный модуль/пакет,server/tests/test_organizer_events.py,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_lifecycle.py,204,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_lifecycle.py,278,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_tickets.py,3,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_tickets.py,4,concurrent.futures,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_tickets.py,6,app.services.sales,Локальный модуль/пакет,server/app/services/sales.py,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_tickets.py,7,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_tickets.py,8,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_organizer_tickets.py,9,tests.test_organizer_events,Локальный модуль/пакет,server/tests/test_organizer_events.py,Только AST; не импортировался и не выполнялся
+server/tests/test_personal.py,2,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_personal.py,4,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_personal.py,6,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_personal.py,7,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_profile.py,3,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_profile.py,4,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_reviews.py,3,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_reviews.py,4,concurrent.futures,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_reviews.py,6,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_reviews.py,8,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,6,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,7,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,8,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,9,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,10,pathlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,12,app.core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,13,app.core.context,Локальный модуль/пакет,server/app/core/context.py,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,14,app.jobs,Локальный модуль/пакет,server/app/jobs,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,15,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,16,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,17,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_scheduler.py,18,tests.test_export,Локальный модуль/пакет,server/tests/test_export.py,Только AST; не импортировался и не выполнялся
+server/tests/test_sync_personal.py,6,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_sync_personal.py,8,app.services.sync_apply,Локальный модуль/пакет,server/app/services/sync_apply.py,Только AST; не импортировался и не выполнялся
+server/tests/test_sync_personal.py,9,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_sync_personal.py,10,tests.sync_support,Локальный модуль/пакет,server/tests/sync_support.py,Только AST; не импортировался и не выполнялся
+server/tests/test_sync_push.py,5,uuid,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_sync_push.py,7,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_sync_push.py,9,app.core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/tests/test_sync_push.py,10,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_sync_push.py,11,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_sync_push.py,12,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_sync_push.py,13,tests.sync_support,Локальный модуль/пакет,server/tests/sync_support.py,Только AST; не импортировался и не выполнялся
+server/tests/test_tabular.py,4,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_tabular.py,5,shutil,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_tabular.py,6,subprocess,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_tabular.py,7,zipfile,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_tabular.py,8,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_tabular.py,9,decimal,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_tabular.py,10,zoneinfo,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_tabular.py,12,openpyxl,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_tabular.py,13,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_tabular.py,15,app.services,Локальный модуль/пакет,server/app/services/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_tabular.py,16,app.services.tabular,Локальный модуль/пакет,server/app/services/tabular.py,Только AST; не импортировался и не выполнялся
+server/tests/test_templates.py,3,threading,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_templates.py,4,concurrent.futures,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_templates.py,5,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_templates.py,6,zoneinfo,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tests/test_templates.py,8,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_templates.py,10,app.core,Локальный модуль/пакет,server/app/core/__init__.py,Только AST; не импортировался и не выполнялся
+server/tests/test_templates.py,11,app.schemas,Локальный модуль/пакет,server/app/schemas,Только AST; не импортировался и не выполнялся
+server/tests/test_templates.py,12,tests.conftest,Локальный модуль/пакет,server/tests/conftest.py,Только AST; не импортировался и не выполнялся
+server/tests/test_templates.py,13,tests.helpers,Локальный модуль/пакет,server/tests/helpers.py,Только AST; не импортировался и не выполнялся
+server/tests/test_validation_errors.py,3,pytest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_validation_errors.py,4,fastapi.exceptions,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_validation_errors.py,5,pydantic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tests/test_validation_errors.py,7,app.core.errors,Локальный модуль/пакет,server/app/core/errors.py,Только AST; не импортировался и не выполнялся
+server/tools/perf_export.py,17,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_export.py,18,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_export.py,19,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_export.py,20,tempfile,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_export.py,21,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_export.py,23,requests,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tools/perf_export.py,25,perf_import,Локальный модуль/пакет,server/tools/perf_import.py,Только AST; не импортировался и не выполнялся
+server/tools/perf_import.py,13,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_import.py,14,csv,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_import.py,15,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_import.py,16,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_import.py,17,tempfile,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_import.py,18,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_import.py,19,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+server/tools/perf_import.py,21,requests,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tools/perf_import.py,27,psutil,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tools/perf_import.py,42,psutil,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+server/tools/perf_import.py,50,psutil,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,9,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,10,subprocess,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,11,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,19,tz_api,Локальный модуль/пакет,tz/doc/tz_api.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,20,tz_data,Локальный модуль/пакет,tz/doc/tz_data.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,21,tz_srs,Локальный модуль/пакет,tz/doc/tz_srs.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,22,tz_tests,Локальный модуль/пакет,tz/doc/tz_tests.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,23,docmodel,Локальный модуль/пакет,doctools/docmodel.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,57,tz_app_a,Локальный модуль/пакет,tz/doc/tz_app_a.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,58,tz_app_b,Локальный модуль/пакет,tz/doc/tz_app_b.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,59,tz_app_c,Локальный модуль/пакет,tz/doc/tz_app_c.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,60,tz_app_d,Локальный модуль/пакет,tz/doc/tz_app_d.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,61,tz_ch_a,Локальный модуль/пакет,tz/doc/tz_ch_a.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,62,tz_ch_b,Локальный модуль/пакет,tz/doc/tz_ch_b.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,63,tz_ch_c,Локальный модуль/пакет,tz/doc/tz_ch_c.py,Только AST; не импортировался и не выполнялся
+tz/doc/build_tz_doc.py,64,tz_ch_d,Локальный модуль/пакет,tz/doc/tz_ch_d.py,Только AST; не импортировался и не выполнялся
+tz/doc/tz_api.py,7,collections,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_app_b.py,3,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_app_b.py,5,tz_figs,Локальный модуль/пакет,tz/doc/tz_figs.py,Только AST; не импортировался и не выполнялся
+tz/doc/tz_app_c.py,3,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_app_d.py,3,glob,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_app_d.py,4,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_app_d.py,5,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_app_d.py,6,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_ch_b.py,3,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_ch_b.py,4,collections,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_ch_b.py,6,tz_figs,Локальный модуль/пакет,tz/doc/tz_figs.py,Только AST; не импортировался и не выполнялся
+tz/doc/tz_ch_b.py,7,tz_tests,Локальный модуль/пакет,tz/doc/tz_tests.py,Только AST; не импортировался и не выполнялся
+tz/doc/tz_ch_d.py,3,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_ch_d.py,5,tz_ch_b,Локальный модуль/пакет,tz/doc/tz_ch_b.py,Только AST; не импортировался и не выполнялся
+tz/doc/tz_ch_d.py,6,tz_ch_c,Локальный модуль/пакет,tz/doc/tz_ch_c.py,Только AST; не импортировался и не выполнялся
+tz/doc/tz_ch_d.py,7,tz_figs,Локальный модуль/пакет,tz/doc/tz_figs.py,Только AST; не импортировался и не выполнялся
+tz/doc/tz_data.py,7,ast,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_data.py,8,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_data.py,9,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_data.py,10,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_data.py,11,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_data.py,12,collections,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_data.py,87,app,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_data.py,88,screen_docs,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_figs.py,3,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_figs.py,4,html,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_figs.py,5,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_figs.py,6,subprocess,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_figs.py,8,tz_data,Локальный модуль/пакет,tz/doc/tz_data.py,Только AST; не импортировался и не выполнялся
+tz/doc/tz_figs.py,40,PIL,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_figs.py,255,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_figs.py,51,playwright.sync_api,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+tz/doc/tz_srs.py,7,tz_data,Локальный модуль/пакет,tz/doc/tz_data.py,Только AST; не импортировался и не выполнялся
+tz/doc/tz_tests.py,231,tz_data,Локальный модуль/пакет,tz/doc/tz_data.py,Только AST; не импортировался и не выполнялся
+ux/doc/build_ux_doc.py,9,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/build_ux_doc.py,10,subprocess,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/build_ux_doc.py,11,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/build_ux_doc.py,19,ux_data,Локальный модуль/пакет,ux/doc/ux_data.py,Только AST; не импортировался и не выполнялся
+ux/doc/build_ux_doc.py,20,docmodel,Локальный модуль/пакет,doctools/docmodel.py,Только AST; не импортировался и не выполнялся
+ux/doc/build_ux_doc.py,70,ux_ch_a,Локальный модуль/пакет,ux/doc/ux_ch_a.py,Только AST; не импортировался и не выполнялся
+ux/doc/build_ux_doc.py,71,ux_ch_b,Локальный модуль/пакет,ux/doc/ux_ch_b.py,Только AST; не импортировался и не выполнялся
+ux/doc/build_ux_doc.py,72,ux_ch_c,Локальный модуль/пакет,ux/doc/ux_ch_c.py,Только AST; не импортировался и не выполнялся
+ux/doc/build_ux_doc.py,73,ux_ch_d,Локальный модуль/пакет,ux/doc/ux_ch_d.py,Только AST; не импортировался и не выполнялся
+ux/doc/build_ux_doc.py,74,ux_ch_e,Локальный модуль/пакет,ux/doc/ux_ch_e.py,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_a.py,3,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_a.py,5,ux_data,Локальный модуль/пакет,ux/doc/ux_data.py,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_a.py,6,app.theme,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_a.py,7,app.widgets.basic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_b.py,3,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_b.py,5,ux_data,Локальный модуль/пакет,ux/doc/ux_data.py,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_c.py,4,ux_data,Локальный модуль/пакет,ux/doc/ux_data.py,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_d.py,3,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_d.py,5,ux_data,Локальный модуль/пакет,ux/doc/ux_data.py,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_d.py,6,app.widgets.basic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_e.py,6,glob,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_e.py,7,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_ch_e.py,9,ux_data,Локальный модуль/пакет,ux/doc/ux_data.py,Только AST; не импортировался и не выполнялся
+ux/doc/ux_data.py,8,glob,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_data.py,9,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_data.py,10,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_data.py,11,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_data.py,12,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_data.py,13,collections,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_data.py,23,app,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_data.py,24,app.theme,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_data.py,25,app.widgets.basic,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_data.py,26,make_diagrams,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/doc/ux_data.py,27,screen_docs,Локальный модуль/пакет,ux/doc/screen_docs.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/context.py,3,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/context.py,5,.,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/fmt.py,3,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/mock.py,14,random,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/mock.py,15,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/router.py,9,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/router.py,11,.,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screen.py,4,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screen.py,5,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screen.py,7,.,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screen.py,8,.widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/__init__.py,1,.,Локальный модуль/пакет,ux/prototype/app/screens/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,3,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,5,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,7,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,8,..i18n,Локальный модуль/пакет,ux/prototype/app/i18n.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,9,..registry,Локальный модуль/пакет,ux/prototype/app/registry.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,10,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,11,..widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,13,..widgets.charts,Локальный модуль/пакет,ux/prototype/app/widgets/charts.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,14,..widgets.dialogs,Локальный модуль/пакет,ux/prototype/app/widgets/dialogs.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,15,..widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,16,.common,Локальный модуль/пакет,ux/prototype/app/screens/common.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin.py,17,.social,Локальный модуль/пакет,ux/prototype/app/screens/social.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,3,csv,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,4,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,5,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,7,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,8,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,10,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,11,..registry,Локальный модуль/пакет,ux/prototype/app/registry.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,12,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,13,..widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,15,..widgets.dialogs,Локальный модуль/пакет,ux/prototype/app/widgets/dialogs.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,16,..widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,17,.admin,Локальный модуль/пакет,ux/prototype/app/screens/admin.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,18,.common,Локальный модуль/пакет,ux/prototype/app/screens/common.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,19,.social,Локальный модуль/пакет,ux/prototype/app/screens/social.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/admin_ops.py,20,.wizards,Локальный модуль/пакет,ux/prototype/app/screens/wizards.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/auth.py,3,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/auth.py,4,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/auth.py,6,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/auth.py,7,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/auth.py,9,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/auth.py,10,..registry,Локальный модуль/пакет,ux/prototype/app/registry.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/auth.py,11,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/auth.py,12,..widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,3,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,4,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,6,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,7,..registry,Локальный модуль/пакет,ux/prototype/app/registry.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,8,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,9,..widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,11,..widgets.charts,Локальный модуль/пакет,ux/prototype/app/widgets/charts.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,12,..widgets.dialogs,Локальный модуль/пакет,ux/prototype/app/widgets/dialogs.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,13,..widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,14,.common,Локальный модуль/пакет,ux/prototype/app/screens/common.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,190,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,277,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,420,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,42,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/catalog.py,86,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/common.py,3,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/common.py,5,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/common.py,6,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/common.py,7,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/common.py,9,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/common.py,10,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/common.py,11,..widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/common.py,41,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/common.py,42,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/errors.py,3,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/errors.py,5,..registry,Локальный модуль/пакет,ux/prototype/app/registry.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/errors.py,6,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/errors.py,7,..widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/moderation.py,3,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/moderation.py,4,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/moderation.py,6,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/moderation.py,8,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/moderation.py,9,..registry,Локальный модуль/пакет,ux/prototype/app/registry.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/moderation.py,10,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/moderation.py,11,..widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/moderation.py,13,..widgets.dialogs,Локальный модуль/пакет,ux/prototype/app/widgets/dialogs.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/moderation.py,14,..widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/moderation.py,15,.social,Локальный модуль/пакет,ux/prototype/app/screens/social.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,3,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,5,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,6,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,9,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,10,..registry,Локальный модуль/пакет,ux/prototype/app/registry.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,11,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,12,..widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,14,..widgets.charts,Локальный модуль/пакет,ux/prototype/app/widgets/charts.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,15,..widgets.dialogs,Локальный модуль/пакет,ux/prototype/app/widgets/dialogs.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,16,..widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,17,.common,Локальный модуль/пакет,ux/prototype/app/screens/common.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,18,.social,Локальный модуль/пакет,ux/prototype/app/screens/social.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/organizer.py,692,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,3,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,4,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,6,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,7,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,9,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,10,..registry,Локальный модуль/пакет,ux/prototype/app/registry.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,11,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,12,..widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,14,..widgets.dialogs,Локальный модуль/пакет,ux/prototype/app/widgets/dialogs.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,15,..widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,16,.common,Локальный модуль/пакет,ux/prototype/app/screens/common.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/purchase.py,17,.social,Локальный модуль/пакет,ux/prototype/app/screens/social.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,4,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,5,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,6,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,9,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,10,..i18n,Локальный модуль/пакет,ux/prototype/app/i18n.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,11,..registry,Локальный модуль/пакет,ux/prototype/app/registry.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,12,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,13,..widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,16,..widgets.dialogs,Локальный модуль/пакет,ux/prototype/app/widgets/dialogs.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,17,..widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,18,.common,Локальный модуль/пакет,ux/prototype/app/screens/common.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,779,..shell,Локальный модуль/пакет,ux/prototype/app/shell.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,806,..shell,Локальный модуль/пакет,ux/prototype/app/shell.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,819,..shell,Локальный модуль/пакет,ux/prototype/app/shell.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/social.py,600,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,3,csv,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,4,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,5,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,6,tempfile,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,7,datetime,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,9,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,10,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,11,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,13,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,14,..registry,Локальный модуль/пакет,ux/prototype/app/registry.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,15,..screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,16,..widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,18,..widgets.dialogs,Локальный модуль/пакет,ux/prototype/app/widgets/dialogs.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,19,..widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/screens/wizards.py,20,.common,Локальный модуль/пакет,ux/prototype/app/screens/common.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,7,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,8,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,9,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,12,.,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,13,.i18n,Локальный модуль/пакет,ux/prototype/app/i18n.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,14,.screen,Локальный модуль/пакет,ux/prototype/app/screen.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,15,.widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,16,.widgets.dialogs,Локальный модуль/пакет,ux/prototype/app/widgets/dialogs.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,17,.widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,18,.widgets.toast,Локальный модуль/пакет,ux/prototype/app/widgets/toast.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,346,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,405,.,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/shell.py,456,.,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/state.py,7,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/state.py,9,.,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/theme.py,13,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/theme.py,14,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/theme.py,15,tempfile,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/theme.py,17,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/theme.py,18,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/theme.py,19,PySide6.QtSvg,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/basic.py,7,hashlib,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/basic.py,9,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/basic.py,10,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/basic.py,12,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/basic.py,15,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/basic.py,16,..i18n,Локальный модуль/пакет,ux/prototype/app/i18n.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/charts.py,3,math,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/charts.py,5,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/charts.py,6,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/charts.py,7,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/charts.py,9,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/dialogs.py,3,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/dialogs.py,4,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/dialogs.py,6,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/dialogs.py,7,.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/table.py,10,csv,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/table.py,11,dataclasses,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/table.py,12,typing,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/table.py,14,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/table.py,15,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/table.py,16,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/table.py,19,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/table.py,20,.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/toast.py,8,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/toast.py,9,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/toast.py,10,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/app/widgets/toast.py,12,..,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/main.py,6,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/main.py,7,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/main.py,8,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/main.py,12,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/main.py,14,app,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/main.py,15,app.context,Локальный модуль/пакет,ux/prototype/app/context.py,Только AST; не импортировался и не выполнялся
+ux/prototype/main.py,16,app.router,Локальный модуль/пакет,ux/prototype/app/router.py,Только AST; не импортировался и не выполнялся
+ux/prototype/main.py,17,app.shell,Локальный модуль/пакет,ux/prototype/app/shell.py,Только AST; не импортировался и не выполнялся
+ux/prototype/main.py,18,app.state,Локальный модуль/пакет,ux/prototype/app/state.py,Только AST; не импортировался и не выполнялся
+ux/prototype/main.py,19,app,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/main.py,20,app.screens,Локальный модуль/пакет,ux/prototype/app/screens/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_layout.py,15,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_layout.py,16,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_layout.py,17,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_layout.py,18,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_layout.py,25,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_layout.py,27,make_screens,Локальный модуль/пакет,ux/prototype/tools/make_screens.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_layout.py,28,check_navigation,Локальный модуль/пакет,ux/prototype/tools/check_navigation.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_layout.py,29,app.widgets,Локальный модуль/пакет,ux/prototype/app/widgets/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_layout.py,35,app.widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,17,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,18,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,19,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,20,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,21,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,22,tempfile,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,23,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,24,traceback,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,32,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,33,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,35,shoot,Локальный модуль/пакет,ux/prototype/tools/shoot.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,36,app,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,37,app.screens.wizards,Локальный модуль/пакет,ux/prototype/app/screens/wizards.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,38,app.widgets,Локальный модуль/пакет,ux/prototype/app/widgets/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,39,app.widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,40,app.widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,702,app.screens.auth,Локальный модуль/пакет,ux/prototype/app/screens/auth.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,883,app.shell,Локальный модуль/пакет,ux/prototype/app/shell.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,936,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/check_navigation.py,937,PySide6.QtTest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,11,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,12,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,13,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,14,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,21,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,22,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,25,make_screens,Локальный модуль/пакет,ux/prototype/tools/make_screens.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,26,check_navigation,Локальный модуль/пакет,ux/prototype/tools/check_navigation.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,27,app,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,28,app.widgets,Локальный модуль/пакет,ux/prototype/app/widgets/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,29,app.widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/export_ui_inventory.py,30,app.widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_anatomy.py,10,glob,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_anatomy.py,11,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_anatomy.py,12,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_anatomy.py,19,PIL,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_anatomy.py,64,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_anatomy.py,65,PySide6.QtSvg,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_components.py,11,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_components.py,12,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_components.py,13,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_components.py,19,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_components.py,20,PySide6.QtWidgets,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_components.py,22,main,Локальный модуль/пакет,ux/prototype/main.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_components.py,23,app,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_components.py,24,app.widgets.basic,Локальный модуль/пакет,ux/prototype/app/widgets/basic.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_components.py,26,app.widgets.table,Локальный модуль/пакет,ux/prototype/app/widgets/table.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_components.py,27,app.widgets.toast,Локальный модуль/пакет,ux/prototype/app/widgets/toast.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_diagrams.py,13,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_diagrams.py,14,html,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_diagrams.py,15,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_diagrams.py,16,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_diagrams.py,17,re,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_diagrams.py,18,subprocess,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_diagrams.py,19,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_diagrams.py,25,app,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_diagrams.py,537,PIL,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_icons.py,5,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,11,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,12,json,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,13,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,14,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,15,time,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,22,PySide6.QtCore,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,23,PySide6.QtGui,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,24,PySide6.QtTest,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,26,app,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,27,app.screens,Локальный модуль/пакет,ux/prototype/app/screens/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,28,app.screens.moderation,Локальный модуль/пакет,ux/prototype/app/screens/moderation.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,29,app.widgets,Локальный модуль/пакет,ux/prototype/app/widgets/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,30,app.widgets.dialogs,Локальный модуль/пакет,ux/prototype/app/widgets/dialogs.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,31,check_navigation,Локальный модуль/пакет,ux/prototype/tools/check_navigation.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/make_screens.py,407,PIL,Внешняя библиотека или неразрешённый импорт,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/shoot.py,3,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/shoot.py,4,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/shoot.py,5,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/shoot.py,9,main,Локальный модуль/пакет,ux/prototype/main.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/shoot.py,10,app,Локальный модуль/пакет,ux/prototype/app/__init__.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/shoot_many.py,5,argparse,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/shoot_many.py,6,os,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/shoot_many.py,7,sys,Стандартная библиотека,,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/shoot_many.py,11,shoot,Локальный модуль/пакет,ux/prototype/tools/shoot.py,Только AST; не импортировался и не выполнялся
+ux/prototype/tools/shoot_many.py,12,app.widgets,Локальный модуль/пакет,ux/prototype/app/widgets/__init__.py,Только AST; не импортировался и не выполнялся
