@@ -185,3 +185,29 @@ def test_download_error_releases_file_lock(client, tmp_path):
         asyncio.run(response({'type': 'http', 'method': 'GET', 'headers': [], 'asgi': {'spec_version': '2.4'}}, receive, send))
     with fslocks.job_lock(987654).acquire(timeout=0):
         assert path.read_text() == 'content'
+
+
+def test_soft_lock_fallback_fails_closed(client, monkeypatch, shop):
+    from filelock import SoftFileLock
+    folder = old_folder(done_job(shop['org']['id']))
+    monkeypatch.setattr(fslocks, 'FileLock', SoftFileLock)
+    with pytest.raises(RuntimeError, match='Не поддерживается'):
+        fslocks.job_lock(123)
+    with pytest.raises(RuntimeError, match='Не поддерживается'):
+        maintenance.purge_files()
+    assert folder.exists()
+
+
+def test_unsupported_flock_is_reported_and_does_not_delete(client, monkeypatch, shop):
+    import errno
+    import sys
+    if sys.platform == 'win32':
+        pytest.skip('проверка ошибки Unix flock; Windows проверяется отдельно')
+    import fcntl
+    folder = old_folder(done_job(shop['org']['id']))
+    def unsupported(*_args):
+        raise OSError(errno.ENOSYS, 'filesystem does not support flock')
+    monkeypatch.setattr(fcntl, 'flock', unsupported)
+    with pytest.raises(NotImplementedError, match='does not appear to support flock'):
+        maintenance.purge_files()
+    assert folder.exists()
