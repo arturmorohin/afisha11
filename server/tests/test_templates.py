@@ -275,7 +275,7 @@ def test_organizer_cannot_create_shared(client, org):
 
 # ---------------------------------------------------------------- список
 
-def test_list_filters_sorting_and_paging(client, org):
+def test_list_filters_sorting_and_paging(client, org, org2):
     tag = uniq("Л")
     names = ["%s Б" % tag, "%s А" % tag, "%s В" % tag]
     ids = [create(client, org, name=names[0], template_type="import", entity_type="event")["id"],
@@ -297,7 +297,8 @@ def test_list_filters_sorting_and_paging(client, org):
     assert (page["total"], page["pages"], len(page["items"])) == (3, 2, 1)
     assert call(client, "GET", "/templates", org, params={"sort": "color"}).status_code == 422
     assert call(client, "GET", "/templates", org, params={"template_type": "both"}).status_code == 422
-    assert call(client, "GET", "/templates", org, params={"owner_id": 1}).status_code == 403
+    assert org2["id"] != org["id"]
+    assert call(client, "GET", "/templates", org, params={"owner_id": org2["id"]}).status_code == 403
     mine = call(client, "GET", "/templates", org, params={"q": tag, "owner_id": org["id"]}).json()
     assert mine["total"] == 3
 
