@@ -5,7 +5,6 @@ import hmac
 import re
 import secrets
 import struct
-import threading
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
@@ -151,10 +150,6 @@ def same_hash(a: str, b: str) -> bool:
 
 # ---------------------------------------------------------------- TOTP (RFC 6238)
 
-_totp_lock = threading.Lock()
-_totp_last_counter: Dict[int, int] = {}
-
-
 def new_totp_secret() -> str:
     return base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
 
@@ -172,31 +167,19 @@ def totp_at(secret_b32: str, moment: Optional[float] = None, step: int = 30, dig
     return _hotp(secret_b32, int((time.time() if moment is None else moment) // step), digits)
 
 
-def verify_totp(secret_b32: str, code: str, user_id: Optional[int] = None, window: int = 1, step: int = 30,
-                moment: Optional[float] = None) -> bool:
-    """Проверка кода с допуском ±window шагов. Повторное использование того же кода отклоняется."""
+def totp_counter(secret_b32: str, code: str, window: int = 1, step: int = 30,
+                 moment: Optional[float] = None) -> Optional[int]:
+    """Возвращает совпавший шаг TOTP в окне ±window; состояние повторов хранится в БД."""
     code = (code or "").strip().replace(" ", "")
     if not re.fullmatch(r"[0-9]{6}", code):
-        return False
+        return None
     counter_now = int((time.time() if moment is None else moment) // step)
     matched = None
     for delta in range(-window, window + 1):
         counter = counter_now + delta
-        if hmac.compare_digest(_hotp(secret_b32, counter), code):
+        if counter >= 0 and hmac.compare_digest(_hotp(secret_b32, counter), code):
             matched = counter
-    if matched is None:
-        return False
-    if user_id is not None:
-        with _totp_lock:
-            if _totp_last_counter.get(user_id, -1) >= matched:
-                return False
-            _totp_last_counter[user_id] = matched
-    return True
-
-
-def forget_totp_counter(user_id: int) -> None:
-    with _totp_lock:
-        _totp_last_counter.pop(user_id, None)
+    return matched
 
 
 def otpauth_uri(secret_b32: str, account: str, issuer: str = ISSUER_NAME) -> str:

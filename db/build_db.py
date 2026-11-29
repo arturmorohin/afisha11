@@ -208,6 +208,7 @@ def build():
         ("V012", "last_publication", "V012_last_publication.up.sql", "V012_last_publication.down.sql"),
         ("V013", "audit_coverage", "V013_audit_coverage.up.sql", "V013_audit_coverage.down.sql"),
         ("V014", "maintenance_lock", "V014_maintenance_lock.up.sql", "V014_maintenance_lock.down.sql"),
+        ("V015", "two_factor_replay", "V015_two_factor_replay.up.sql", "V015_two_factor_replay.down.sql"),
     ]:
         up = read_src(upf)
         down = read_src(downf)
@@ -220,7 +221,7 @@ def build():
     for f in os.listdir(MIG) if os.path.isdir(MIG) else []:
         os.remove(os.path.join(MIG, f))
     full = ("-- ====================================================================================\n"
-            "-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V014\n"
+            "-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V015\n"
             "-- Выполнять от имени владельца (afisha_owner) в базе afisha11 после 00_init_database.sql.\n"
             "-- Скрипт создан автоматически из миграций; редактировать миграции, а не этот файл.\n"
             "-- ====================================================================================\n\n")

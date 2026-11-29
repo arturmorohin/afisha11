@@ -1,5 +1,5 @@
 -- ====================================================================================
--- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V014
+-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V015
 -- Выполнять от имени владельца (afisha_owner) в базе afisha11 после 00_init_database.sql.
 -- Скрипт создан автоматически из миграций; редактировать миграции, а не этот файл.
 -- ====================================================================================
@@ -2460,4 +2460,28 @@ $fn$;
 COMMENT ON FUNCTION fn_run_maintenance() IS 'Атомарный SQL-проход с общей блокировкой обслуживания: резервы заказов, завершение мероприятий, очистка кеша, сессий, корзины и рекомендаций';
 
 INSERT INTO schema_migration (version, name, checksum) VALUES ('V014', 'maintenance_lock', '1dad8ad921bd7f858177aba7191e907786d2e692dda2649ebb1d78bafa0a1517') ON CONFLICT DO NOTHING;
+
+-- >>>>>>>>>> V015 two_factor_replay
+-- Афиша 11 · миграция V015 «two_factor_replay» · up
+-- СУБД: PostgreSQL 15+. Все объекты создаются в схеме afisha (search_path = afisha, public).
+
+SET search_path = afisha, public;
+
+-- Состояние против повторов не содержит ни TOTP, ни секретов, ни challenge-токенов.
+CREATE TABLE two_factor_state (
+    user_id bigint PRIMARY KEY REFERENCES user_account(id) ON DELETE CASCADE,
+    last_counter bigint NOT NULL CHECK (last_counter >= 0)
+);
+CREATE TABLE two_factor_challenge_used (
+    user_id bigint NOT NULL REFERENCES user_account(id) ON DELETE CASCADE,
+    jti char(64) NOT NULL,
+    expires_at timestamptz NOT NULL,
+    PRIMARY KEY (user_id, jti)
+);
+CREATE INDEX idx_two_factor_challenge_used_expiry ON two_factor_challenge_used (user_id, expires_at);
+-- V009 разрешает чтение всех новых таблиц аналитику по умолчанию; исключаем служебное состояние.
+REVOKE ALL ON two_factor_state, two_factor_challenge_used FROM afisha_readonly, PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON two_factor_state, two_factor_challenge_used TO afisha_app;
+
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V015', 'two_factor_replay', '875bbf177158e879087c94910631b21c43b8d934e07dfa0641bce09538fd859f') ON CONFLICT DO NOTHING;
 

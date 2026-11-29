@@ -34,6 +34,8 @@ REQUIRED_COLUMNS: Dict[str, str] = {
     "status_transition": "id entity_type from_status to_status required_role description",
     "subscription": "id user_id category_id interest_id venue_id organizer_id is_active notify_in_app created_at",
     "sync_operation": "id user_id client_uuid device_id entity_type entity_id operation payload client_updated_at status conflict_resolution error_message received_at processed_at",
+    "two_factor_state": "user_id last_counter",
+    "two_factor_challenge_used": "user_id jti expires_at",
     "ticket": "id order_item_id ticket_code holder_name seat_label status issued_at used_at",
     "ticket_type": "id event_id name description price quantity_total quantity_available sales_start_at sales_end_at max_per_order is_active created_at updated_at",
     "user_account": "id role_id city_id login email password_hash full_name phone birth_date locale notification_prefs two_factor_enabled two_factor_secret_enc is_active must_change_password failed_login_count locked_until last_login_at password_changed_at created_at updated_at deleted_at",

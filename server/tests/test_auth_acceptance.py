@@ -52,8 +52,8 @@ def test_admin_login_totp_wrong_then_correct_and_network(client, make_user, monk
     at = 1760000010.0
     code = security.totp_at(secret, moment=at)
     wrong = '000000' if code != '000000' else '111111'
-    original = security.verify_totp
-    monkeypatch.setattr(security, 'verify_totp', lambda sec, value, **kw: original(sec, value, moment=at, **kw))
+    original = security.totp_counter
+    monkeypatch.setattr(security, 'totp_counter', lambda sec, value, **kw: original(sec, value, moment=at, **kw))
     assert call(client, 'POST', '/auth/2fa/verify', json={'challenge_token': challenge, 'code': wrong}).status_code == 401
     valid = call(client, 'POST', '/auth/2fa/verify', json={'challenge_token': challenge, 'code': code})
     assert valid.status_code == 200, valid.text
@@ -116,16 +116,16 @@ def test_two_factor_challenge_cannot_be_reused_in_another_process(client, make_u
     challenge = call(client, 'POST', '/auth/login', json={'login': admin['login'], 'password': admin['password']}).json()['challenge_token']
     at = 1760000010.0
     code = security.totp_at(secret, moment=at)
-    original = security.verify_totp
-    monkeypatch.setattr(security, 'verify_totp', lambda sec, value, **kw: original(sec, value, moment=at, **kw))
+    original = security.totp_counter
+    monkeypatch.setattr(security, 'totp_counter', lambda sec, value, **kw: original(sec, value, moment=at, **kw))
     assert call(client, 'POST', '/auth/2fa/verify', json={'challenge_token': challenge, 'code': code}).status_code == 200
     script = '''
 import json, sys
 from fastapi.testclient import TestClient
 from app.core import security
 from app.main import create_app
-original = security.verify_totp
-security.verify_totp = lambda sec, value, **kw: original(sec, value, moment=1760000010.0, **kw)
+original = security.totp_counter
+security.totp_counter = lambda sec, value, **kw: original(sec, value, moment=1760000010.0, **kw)
 with TestClient(create_app(), base_url='http://testserver') as client:
     r = client.post('/api/v1/auth/2fa/verify', json=json.load(sys.stdin))
     print(json.dumps({'status':r.status_code,'code':r.json().get('code')}))
