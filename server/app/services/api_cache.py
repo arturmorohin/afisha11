@@ -6,7 +6,7 @@
   это одно и то же состояние `ok` до и после конца срока. Поэтому «fresh» и «stale» не хранятся, а вычисляются по `expires_at` в момент
   запроса: так их не нужно «переключать» заданием по расписанию, и они не могут разойтись с реальным временем.
 * Устаревшая запись не бесполезна: если источник недоступен, клиент внешних API отдаёт её с пометкой (ПТ-27). Поэтому обычная очистка
-  служебным проходом удаляет только записи, срок которых вышел более `api_cache_keep_days` суток назад. Администратор же может
+  служебным проходом удаляет инвалидированные записи и записи, срок которых вышел более `api_cache_keep_days` суток назад. Администратор может
   инвалидировать (запись остаётся в таблице, но больше не используется — её загрузят заново при следующем обращении) или удалить
   запись сразу.
 * Инвалидируются только записи со статусом `ok`: у записей-ошибок нет тела ответа, а ограничение БД требует тело у любой записи, кроме
@@ -115,7 +115,7 @@ def stats(conn: Connection) -> Dict[str, Any]:
                  ON k.api_source_id = s.id
          ORDER BY s.id""" % _COUNTS)
     days = keep_days(conn)
-    purgeable = q.scalar(conn, "SELECT count(*) FROM api_cache WHERE expires_at < now() - make_interval(days => CAST(:d AS int))", {"d": days})
+    purgeable = q.scalar(conn, "SELECT count(*) FROM api_cache WHERE expires_at < now() - make_interval(days => CAST(:d AS int)) OR status = 'invalidated'", {"d": days})
     return {"totals": totals, "by_source": by_source, "keep_days": days, "purgeable": purgeable}
 
 

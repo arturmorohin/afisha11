@@ -23,7 +23,9 @@ def flush_views() -> int:
 def tick_maintenance() -> None:
     """Служебный проход раз в минуту (АДМ-10)."""
     try:
-        maintenance.run_all()
+        maintenance.run_guarded()
+    except maintenance.MaintenanceBusy:
+        log.info("Служебный проход пропущен: предыдущий ещё выполняется")
     except Exception:  # noqa: BLE001
         log.exception("Служебный проход завершился ошибкой")
 

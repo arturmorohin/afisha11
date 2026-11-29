@@ -251,13 +251,25 @@ def exists(table: str, row_id: int) -> bool:
 def test_pt28_api_cache_older_than_keep_days_is_purged():
     with setting("api_cache_keep_days", 7):
         old, borderline, fresh_stale = insert_cache(10), insert_cache(8, "invalidated"), insert_cache(3)
+        from types import SimpleNamespace
+        from app.integrations import http
+        from app.services import api_cache
+        before_purgeable = db(lambda c: api_cache.stats(c)["purgeable"])
+        fresh_invalidated = insert_cache(0.1, "invalidated")
+        db(lambda c: c.exec_driver_sql("UPDATE api_cache SET expires_at = now() + interval '1 hour' WHERE id = %s", (fresh_invalidated,)))
+        source_id, source, key = db(lambda c: c.exec_driver_sql("SELECT s.id, s.code, c.cache_key FROM api_cache c JOIN api_source s ON s.id = c.api_source_id WHERE c.id = %s", (fresh_invalidated,)).fetchone())
+        assert db(lambda c: c.exec_driver_sql("SELECT * FROM fn_api_cache_get(%s, %s)", (source, key)).fetchall()) == []
+        assert http._cache_hit(SimpleNamespace(id=source_id), key, None, "https://example.test") is None
+        assert http._cache_stale(SimpleNamespace(id=source_id), key) is None
+        assert db(lambda c: api_cache.stats(c)["purgeable"]) == before_purgeable + 1
         valid = db(lambda c: c.exec_driver_sql("""
             INSERT INTO api_cache (api_source_id, cache_key, request_url, response_body, http_status, expires_at)
             VALUES (1, %s, 'https://example.test/y', CAST('{}' AS jsonb), 200, now() + interval '1 hour') RETURNING id""", (uuid.uuid4().hex * 2,)).fetchone()[0])
         before = scalar("SELECT count(*) FROM audit_log WHERE action = 'purge' AND entity_type = 'api_cache'")
         result = step("api_cache")
         assert result["ok"] and result["count"] >= 2 and result["keep_days"] == 7
-        assert not exists("api_cache", old) and not exists("api_cache", borderline)                  # старше 7 суток — удалены (и «инвалидирована»)
+        assert not exists("api_cache", old) and not exists("api_cache", borderline)
+        assert not exists("api_cache", fresh_invalidated)  # инвалидированная удаляется независимо от возраста
         assert exists("api_cache", fresh_stale) and exists("api_cache", valid)                       # недавно устаревшая нужна для показа «устарело»
         assert scalar("SELECT count(*) FROM audit_log WHERE action = 'purge' AND entity_type = 'api_cache'") == before + 1
     with setting("api_cache_keep_days", 2):                                                          # граница берётся из настроек

@@ -5,7 +5,7 @@
 
 * orders           — просроченные заказы «Новый» отменяются, билеты возвращаются в продажу (БП-01);
 * events           — мероприятия, которые закончились, становятся «Завершено», а их оплаченные заказы — «Завершён» (МЕР-07);
-* api_cache        — записи кеша внешних API, срок которых истёк более api_cache_keep_days суток назад, удаляются (ПТ-28);
+* api_cache        — инвалидированные записи и записи, истёкшие более api_cache_keep_days суток назад, удаляются (ПТ-28);
 * sessions         — сессии, истёкшие или отозванные более SESSION_KEEP_DAYS суток назад, удаляются;
 * recommendations  — просроченные и не скрытые пользователем рекомендации старше суток удаляются (при открытии они пересчитаются);
 * trash            — мероприятия из корзины старше trash_keep_days суток удаляются окончательно, если по ним нет заказов и отзывов (БП-16);
@@ -19,86 +19,77 @@
 число обработанных записей и длительность.
 """
 import logging
+from contextvars import ContextVar
 import shutil
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.engine import Connection
 
 from ..core.context import get_settings
-from ..core.errors import sqlstate_of
 from ..db import sql as q
-from ..db.session import run_tx
-from . import audit, orders, recommendations
-from . import settings as sysset
+from ..db.session import get_engine, run_tx
+from . import audit, recommendations
 from .exporter import EXPORT_KEEP_DAYS
 
 log = logging.getLogger("afisha.maintenance")
 
 SESSION_KEEP_DAYS = 30        # сколько суток хранить истёкшие и отозванные сессии (для разбора инцидентов)
 TEMP_KEEP_HOURS = 24          # временные файлы загрузки в data/tmp
-TRASH_BATCH = 200             # мероприятий за один проход при окончательном удалении (остальные — в следующую минуту)
 
 
-# ---------------------------------------------------------------- шаги, работающие с БД
+# Во время защищённого прохода все транзакции используют соединение, удерживающее
+# session lock: потеря соединения останавливает последующие шаги, а не запускает их
+# без блокировки. При самостоятельном вызове шага используется обычный run_tx.
+_pass_connection: ContextVar[Optional[Connection]] = ContextVar("maintenance_connection", default=None)
+
+
+def _step_tx(fn, *, readonly=False):
+    conn = _pass_connection.get()
+    if conn is None:
+        return run_tx(fn, readonly=readonly)
+    with conn.begin():
+        if readonly:
+            q.execute(conn, "SET TRANSACTION READ ONLY")
+        return fn(conn)
+
 
 def expire_orders() -> Dict[str, Any]:
-    return {"count": run_tx(lambda c: orders.expire_orders(c))}
+    return {"count": _step_tx(lambda c: q.scalar(c, "SELECT fn_expire_orders()"))}
 
 
 def finish_events() -> Dict[str, Any]:
-    done = run_tx(lambda c: orders.finish_events(c))
-    return {"count": done["events"] + done["orders"], "events": done["events"], "orders": done["orders"]}
+    # SQL-функция возвращает только число мероприятий (заказы завершаются внутри неё).
+    return {"count": _step_tx(lambda c: q.scalar(c, "SELECT fn_finish_events()"))}
 
 
 def purge_api_cache() -> Dict[str, Any]:
-    """ПТ-28: удаляются записи, срок которых истёк раньше, чем api_cache_keep_days суток назад; свежие и недавно устаревшие остаются
-    (они нужны для показа «устаревших» данных, если источник недоступен)."""
+    """Применяет правило основной БД: старые и все инвалидированные записи."""
     def work(conn) -> Dict[str, Any]:
-        days = int(sysset.get("api_cache_keep_days", conn))
-        deleted = q.execute(conn, "DELETE FROM api_cache WHERE expires_at < CURRENT_TIMESTAMP - make_interval(days => CAST(:d AS int))", {"d": days})
+        days = q.scalar(conn, "SELECT fn_setting_int('api_cache_keep_days', 7)")
+        deleted = q.scalar(conn, "SELECT fn_purge_api_cache(:days)", {"days": days})
         if deleted:
-            audit.write(conn, None, "purge", "api_cache", None, "info", None, {"deleted": deleted, "older_than_days": days})
+            audit.write(conn, None, "purge", "api_cache", None, "info", None, {"deleted": deleted, "older_than_days": days, "invalidated_included": True})
         return {"count": deleted, "keep_days": days}
-    return run_tx(work)
+    return _step_tx(work)
 
 
 def purge_sessions() -> Dict[str, Any]:
-    deleted = run_tx(lambda c: q.execute(c, """
-        DELETE FROM user_session
-         WHERE LEAST(expires_at, COALESCE(revoked_at, expires_at)) < CURRENT_TIMESTAMP - make_interval(days => CAST(:d AS int))""",
-                                         {"d": SESSION_KEEP_DAYS}))
-    return {"count": deleted}
+    return {"count": _step_tx(lambda c: q.scalar(c, "SELECT fn_purge_sessions(:days)", {"days": SESSION_KEEP_DAYS}))}
 
 
 def purge_recommendations() -> Dict[str, Any]:
-    return {"count": run_tx(lambda c: recommendations.purge_stale(c))}
+    # В fn_run_maintenance это DELETE, а не самостоятельная SQL-функция.
+    return {"count": _step_tx(lambda c: recommendations.purge_stale(c))}
 
 
 def purge_trash() -> Dict[str, Any]:
-    """БП-16: окончательно удаляются мероприятия из корзины старше trash_keep_days суток без заказов и отзывов. Каждое — в своей точке
-    сохранения: если за время прохода появилась ссылка (внешний ключ не даст удалить), пропускается только это мероприятие."""
     def work(conn) -> Dict[str, Any]:
-        days = int(sysset.get("trash_keep_days", conn))
-        ids = [r["id"] for r in q.rows(conn, """
-            SELECT e.id FROM event e
-             WHERE e.deleted_at IS NOT NULL AND e.deleted_at < CURRENT_TIMESTAMP - make_interval(days => CAST(:d AS int))
-               AND NOT EXISTS (SELECT 1 FROM order_item oi JOIN ticket_type tt ON tt.id = oi.ticket_type_id WHERE tt.event_id = e.id)
-               AND NOT EXISTS (SELECT 1 FROM review r WHERE r.event_id = e.id)
-             ORDER BY e.id LIMIT :n FOR UPDATE OF e SKIP LOCKED""", {"d": days, "n": TRASH_BATCH})]
-        deleted = 0
-        for event_id in ids:
-            try:
-                with conn.begin_nested():
-                    deleted += q.execute(conn, "DELETE FROM event WHERE id = :id", {"id": event_id})
-            except DBAPIError as exc:
-                if sqlstate_of(exc) != "23503":          # foreign_key_violation: ссылка появилась только что
-                    raise
-                log.info("Мероприятие %s осталось в корзине: появились связанные записи", event_id)
-        return {"count": deleted, "keep_days": days}
-    return run_tx(work)
+        days = q.scalar(conn, "SELECT fn_setting_int('trash_keep_days', 30)")
+        return {"count": q.scalar(conn, "SELECT fn_purge_trash(:days)", {"days": days}), "keep_days": days}
+    return _step_tx(work)
 
 
 # ---------------------------------------------------------------- шаг, работающий с файлами
@@ -123,7 +114,7 @@ def purge_files() -> Dict[str, Any]:
         old = [p for p in job_root.iterdir() if p.is_dir() and p.name.isdigit() and _older_than(p, cutoff)]
         if old:
             ids = [int(p.name) for p in old]
-            busy = {r["id"] for r in run_tx(lambda c: q.rows(
+            busy = {r["id"] for r in _step_tx(lambda c: q.rows(
                 c, "SELECT id FROM import_job WHERE id = ANY(:ids) AND status IN ('queued', 'running')", {"ids": ids}), readonly=True)}
             for path in old:
                 if int(path.name) not in busy:
@@ -165,6 +156,7 @@ def run_all(steps: Optional[List[str]] = None) -> Dict[str, Any]:
     for key, title, fn in STEPS:
         if steps is not None and key not in steps:
             continue
+        _check_lock()
         t0 = time.monotonic()
         try:
             item = {"ok": True, **fn()}
@@ -172,6 +164,7 @@ def run_all(steps: Optional[List[str]] = None) -> Dict[str, Any]:
             failed += 1
             log.exception("Служебный проход: шаг «%s» завершился ошибкой", title)
             item = {"ok": False, "count": 0, "error": str(exc).strip().splitlines()[0][:300] if str(exc).strip() else type(exc).__name__}
+        _check_lock()
         item["title"] = title
         item["ms"] = int((time.monotonic() - t0) * 1000)
         result[key] = item
@@ -182,3 +175,57 @@ def run_all(steps: Optional[List[str]] = None) -> Dict[str, Any]:
         log.info("Служебный проход: обработано записей %d, ошибок %d (%s)", total, failed,
                  ", ".join("%s=%s" % (k, v["count"] if v["ok"] else "ошибка") for k, v in result.items() if v["count"] or not v["ok"]))
     return summary
+
+
+class MaintenanceBusy(Exception):
+    """Проход уже выполняется в одном из процессов приложения."""
+
+
+def _check_lock() -> None:
+    conn = _pass_connection.get()
+    if conn is None:
+        return
+    # Сессионная блокировка принадлежит именно этому backend, не просто существует.
+    try:
+        held = q.scalar(conn, """SELECT EXISTS (SELECT 1 FROM pg_locks
+            WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted
+              AND classid = 1095121109 AND objid = 135 AND objsubid = 2)""")
+        conn.commit()
+        if not held:
+            raise RuntimeError("Блокировка служебного прохода потеряна")
+    except BaseException:
+        conn.invalidate()
+        raise
+
+
+def run_guarded() -> Dict[str, Any]:
+    """Блокировка на соединении прохода переживает отдельные транзакции шагов.
+
+    При разрыве соединения проход прерывается. Прямой вызов fn_run_maintenance
+    не участвует в этой блокировке и должен исключаться эксплуатационно.
+    """
+    with get_engine().connect() as conn:
+        try:
+            acquired = bool(q.scalar(conn, "SELECT pg_try_advisory_lock(1095121109, 135)"))
+            conn.commit()
+        except BaseException:
+            # Ответ сервера мог потеряться после захвата блокировки.
+            conn.invalidate()
+            raise
+        if not acquired:
+            raise MaintenanceBusy()
+        try:
+            token = _pass_connection.set(conn)
+            try:
+                return run_all()
+            finally:
+                _pass_connection.reset(token)
+        finally:
+            try:
+                unlocked = q.scalar(conn, "SELECT pg_advisory_unlock(1095121109, 135)")
+                conn.commit()
+                if not unlocked:
+                    raise RuntimeError("Блокировка служебного прохода потеряна")
+            except BaseException:
+                conn.invalidate()
+                raise
