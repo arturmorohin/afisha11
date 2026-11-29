@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import ValidationError
 
 from ..core.deps import CurrentUser, guard
+from ..core import fslocks
 from ..core.errors import invalid_fields, unprocessable, validation_errors
 from ..core.etag import apply_etag, check_if_match
 from ..core.pagination import PageParams, page_params, respond
@@ -139,11 +140,8 @@ def import_preview(file: UploadFile = File(..., description=_FILE_DOC), options:
     первые 200 ошибок (номер строки, колонка, поле, значение, причина), полный список — с параметром `report=true`.
     В БД ничего не записывается."""
     opts = _options_of(options)
-    staged = importer.stage_upload(file.file)
-    try:
+    with importer.staged_upload(file.file) as staged:
         body, errors = importer.preview(user, opts, file.filename, staged, full_report=report)
-    finally:
-        importer.discard(staged)
     if report:
         return Response(jobs.report_bytes(errors, body["errors_total"]), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="import-errors.csv"'})
@@ -163,11 +161,8 @@ def import_start(response: Response, file: UploadFile = File(..., description=_F
     получает статус `rolled_back`. Созданные мероприятия — черновики. Повторная загрузка того же файла дубликатов не создаёт.
     Одновременно у пользователя не больше трёх незавершённых задач."""
     opts = _options_of(options)
-    staged = importer.stage_upload(file.file)
-    try:
+    with importer.staged_upload(file.file) as staged:
         started = importer.start(user, opts, file.filename, staged)
-    finally:
-        importer.discard(staged)
     response.headers["Location"] = "/api/v1/jobs/%d" % started["id"]
     return started
 
@@ -266,14 +261,34 @@ def export_start(body: ExportRequest, response: Response, user: CurrentUser = De
 _FILE_TYPES = {media: {} for media in tabular.CONTENT_TYPES.values()}
 
 
+class _LockedFileResponse(FileResponse):
+    def __init__(self, *args, file_lock, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._file_lock = file_lock
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._file_lock.release()
+
+
 @router.get("/jobs/{job_id}/file", summary="Скачать файл результата экспорта",
             responses={**errs(401, 403, 404, 409), 200: {"description": "Файл выгрузки", "content": _FILE_TYPES}})
 def job_file(job_id: int, user: CurrentUser = Depends(guard("O", "job", "read"))):
     """Файл отдаётся владельцу задачи (администратору — любой) после того, как задача получила статус `done`. Имя файла — в
     заголовке `Content-Disposition` (кириллица по RFC 5987); CSV и JSON — в кодировке, указанной при запуске. Чужая задача — 404;
     выполняющаяся — 409; ошибочная или отменённая — 404 (файла нет); при истёкшем сроке хранения (7 суток) — 404 с кодом `file_expired`."""
-    path, row = run_tx(lambda c: exporter.download(c, user, job_id), readonly=True)
-    media_type = tabular.content_type(row["file_format"], (row["options"] or {}).get("encoding", "utf-8"))
-    name = row["file_name"] or "export.%s" % row["file_format"]
-    return FileResponse(path, media_type=media_type, headers={"Content-Disposition": exporter.content_disposition(name),
-                                                              "Cache-Control": "no-store"})
+    # Сначала проверяем права/статус без ожидания выполняющейся задачи.
+    run_tx(lambda c: exporter.download(c, user, job_id), readonly=True)
+    file_lock = fslocks.job_lock(job_id)
+    file_lock.acquire()
+    try:
+        path, row = run_tx(lambda c: exporter.download(c, user, job_id), readonly=True)
+        media_type = tabular.content_type(row["file_format"], (row["options"] or {}).get("encoding", "utf-8"))
+        name = row["file_name"] or "export.%s" % row["file_format"]
+        return _LockedFileResponse(path, file_lock=file_lock, media_type=media_type,
+                                   headers={"Content-Disposition": exporter.content_disposition(name), "Cache-Control": "no-store"})
+    except BaseException:
+        file_lock.release()
+        raise

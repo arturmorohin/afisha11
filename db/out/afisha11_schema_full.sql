@@ -1,5 +1,5 @@
 -- ====================================================================================
--- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V013
+-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V014
 -- Выполнять от имени владельца (afisha_owner) в базе afisha11 после 00_init_database.sql.
 -- Скрипт создан автоматически из миграций; редактировать миграции, а не этот файл.
 -- ====================================================================================
@@ -2429,4 +2429,35 @@ CREATE TRIGGER trg_data_template_audit AFTER INSERT OR UPDATE OR DELETE ON data_
     FOR EACH ROW EXECUTE FUNCTION fn_audit_row();
 
 INSERT INTO schema_migration (version, name, checksum) VALUES ('V013', 'audit_coverage', '5a5eff837a8308eaacfbef5a528dffb69046854b5d1650c52b0cfadceb49a98f') ON CONFLICT DO NOTHING;
+
+-- >>>>>>>>>> V014 maintenance_lock
+-- Афиша 11 · миграция V014 «maintenance_lock» · up
+-- СУБД: PostgreSQL 15+. Все объекты создаются в схеме afisha (search_path = afisha, public).
+
+SET search_path = afisha, public;
+
+-- Общая блокировка прямого вызова SQL и серверного прохода.
+CREATE OR REPLACE FUNCTION fn_run_maintenance() RETURNS jsonb LANGUAGE plpgsql AS $fn$
+DECLARE
+    v_orders integer; v_events integer; v_cache integer; v_sessions integer; v_rec integer; v_trash integer;
+BEGIN
+    -- Тот же ключ, что у серверного прохода. Блокировка удерживается до конца
+    -- внешней транзакции, в которой вызвана атомарная SQL-обёртка.
+    IF NOT pg_try_advisory_xact_lock(1095121109, 135) THEN
+        RAISE EXCEPTION 'Служебный проход уже выполняется' USING ERRCODE = '55P03';
+    END IF;
+    v_orders := fn_expire_orders();
+    v_events := fn_finish_events();
+    v_cache := fn_purge_api_cache(fn_setting_int('api_cache_keep_days', 7));
+    v_sessions := fn_purge_sessions(30);
+    v_trash := fn_purge_trash();
+    DELETE FROM recommendation WHERE expires_at < now() - interval '1 day' AND NOT is_dismissed;
+    GET DIAGNOSTICS v_rec = ROW_COUNT;
+    RETURN jsonb_build_object('orders_expired', v_orders, 'events_finished', v_events, 'cache_purged', v_cache,
+                              'sessions_purged', v_sessions, 'trash_purged', v_trash, 'recommendations_purged', v_rec, 'at', now());
+END
+$fn$;
+COMMENT ON FUNCTION fn_run_maintenance() IS 'Атомарный SQL-проход с общей блокировкой обслуживания: резервы заказов, завершение мероприятий, очистка кеша, сессий, корзины и рекомендаций';
+
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V014', 'maintenance_lock', '1dad8ad921bd7f858177aba7191e907786d2e692dda2649ebb1d78bafa0a1517') ON CONFLICT DO NOTHING;
 

@@ -36,6 +36,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from ..core import fslocks
 from ..core.errors import ApiError, HTTP_TITLES, conflict, forbidden, not_found
 from ..core.pagination import parse_choices
 from ..core.permissions import ROLE_ADMIN
@@ -789,7 +790,12 @@ class _Run:
 
 
 def run_export_job(job_id: int) -> None:
-    """Точка входа фонового потока. Задача берётся (queued → running) атомарно: если её уже отменили или взяли, ничего не делается."""
+    """Файл защищён на всё время работы, независимо от статуса строки БД."""
+    with fslocks.job_lock(job_id):
+        _run_export_job(job_id)
+
+
+def _run_export_job(job_id: int) -> None:
     job = jobs.claim(job_id)
     if job is None:
         return

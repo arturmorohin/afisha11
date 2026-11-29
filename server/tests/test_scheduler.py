@@ -348,6 +348,8 @@ def test_old_job_files_are_removed_but_active_jobs_keep_theirs(client, shop):
     assert wait(client, org, done)["status"] == "done"
     old_done = jobs.job_dir(done)
     age(old_done, exporter.EXPORT_KEEP_DAYS + 1)
+    # Срок хранения считается также от завершения, не от старого каталога активной задачи.
+    db(lambda c: c.exec_driver_sql("UPDATE import_job SET created_at = now() - interval '10 days', started_at = now() - interval '9 days', finished_at = now() - interval '8 days' WHERE id = %s", (done,)))
     recent = call(client, "POST", "/export/jobs", org, json={"entity_type": "event", "columns": ["id"]}).json()["id"]
     wait(client, org, recent)
     waiting = int(db(lambda c: c.exec_driver_sql("""INSERT INTO import_job (user_id, job_type, entity_type, file_format) VALUES (%s, 'export', 'event', 'csv')

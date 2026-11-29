@@ -31,7 +31,8 @@ import logging
 import os
 import re
 import shutil
-import tempfile
+import uuid
+from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from math import isfinite
@@ -42,6 +43,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.engine import Connection
 
 from ..core.context import get_settings
+from ..core import fslocks
 from ..core.errors import ApiError, HTTP_TITLES, unprocessable
 from ..db import sql as q
 from ..db.session import run_tx
@@ -603,27 +605,30 @@ def open_for(conn: Connection, user: Any, opts: ImportOptions, file_name: Option
 
 # ---------------------------------------------------------------- загрузка файла
 
-def stage_upload(stream: BinaryIO) -> Path:
-    """Сохраняет загруженный файл на диск по частям (не читая в память целиком) и следит за пределом 50 МБ. Временный файл
-    лежит в каталоге данных, чтобы потом его можно было скопировать в каталог задачи."""
+@contextmanager
+def staged_upload(stream: BinaryIO):
+    """Защищает временный файл до конца обработки, даже после завершения записи."""
     folder = Path(get_settings().data_dir) / "tmp"
     folder.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=str(folder), prefix="upload-", suffix=".part")
-    size = 0
-    try:
-        with os.fdopen(fd, "wb") as out:
-            while True:
-                chunk = stream.read(UPLOAD_CHUNK)
-                if not chunk:
-                    break
-                size += len(chunk)
-                if size > MAX_FILE_BYTES:
-                    raise ApiError(413, "payload_too_large", HTTP_TITLES[413], "Файл больше %d МБ" % (MAX_FILE_BYTES // 1024 // 1024))
-                out.write(chunk)
-    except BaseException:
-        discard(Path(name))
-        raise
-    return Path(name)
+    path = folder / ("upload-%s.part" % uuid.uuid4().hex)
+    with fslocks.upload_lock(path.name):
+        created = False
+        try:
+            size = 0
+            with path.open("xb") as out:
+                created = True
+                while True:
+                    chunk = stream.read(UPLOAD_CHUNK)
+                    if not chunk:
+                        break
+                    size += len(chunk)
+                    if size > MAX_FILE_BYTES:
+                        raise ApiError(413, "payload_too_large", HTTP_TITLES[413], "Файл больше %d МБ" % (MAX_FILE_BYTES // 1024 // 1024))
+                    out.write(chunk)
+            yield path
+        finally:
+            if created:
+                discard(path)
 
 
 def discard(path: Optional[Path]) -> None:
@@ -677,6 +682,9 @@ def start(user: Any, opts: ImportOptions, file_name: Optional[str], staged: Path
     значения по умолчанию), проверяется здесь — клиент получает 422 в ответе, а не «ошибочную» задачу. Строки проверяет сама задача."""
     name = clean_name(file_name)
 
+    locks = ExitStack()
+    held_stripes = set()
+
     def work(conn: Connection) -> int:
         table, prep = open_for(conn, user, opts, file_name, staged)
         with table:
@@ -688,11 +696,16 @@ def start(user: Any, opts: ImportOptions, file_name: Optional[str], staged: Path
             raise file_error(FileProblem("В файле нет строк с данными", "empty_file"))
         prep.check_complete()
         job_id = jobs.create(conn, user.id, "import", "event", name, prep.fmt, prep.template_id, prep.stored_options(name, user.ip))
+        stripe = fslocks.job_stripe(job_id)
+        if stripe not in held_stripes:
+            locks.enter_context(fslocks.job_lock(job_id))
+            held_stripes.add(stripe)
         jobs.job_dir(job_id, create=True)
         shutil.copyfile(staged, jobs.source_path(job_id, prep.fmt))
         return job_id
 
-    job_id = run_tx(work, user_id=user.id, ip=user.ip)
+    with locks:
+        job_id = run_tx(work, user_id=user.id, ip=user.ip)
     runner.submit(run_import_job, job_id)
     return {"id": job_id, "status": "queued", "progress_percent": 0, "rows_total": 0}
 
@@ -848,7 +861,12 @@ class _Run:
 
 
 def run_import_job(job_id: int) -> None:
-    """Точка входа фонового потока. Задача берётся (queued → running) атомарно: если её уже отменили или взяли, ничего не делается."""
+    """Файл защищён на всё время работы, независимо от статуса строки БД."""
+    with fslocks.job_lock(job_id):
+        _run_import_job(job_id)
+
+
+def _run_import_job(job_id: int) -> None:
     job = jobs.claim(job_id)
     if job is None:
         return

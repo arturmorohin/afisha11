@@ -27,8 +27,10 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from sqlalchemy.engine import Connection
+from filelock import Timeout
 
 from ..core.context import get_settings
+from ..core import fslocks
 from ..db import sql as q
 from ..db.session import get_engine, run_tx
 from . import audit, recommendations
@@ -102,35 +104,54 @@ def _older_than(path: Path, moment: datetime) -> bool:
 
 
 def purge_files() -> Dict[str, Any]:
-    """Файлы выгрузок хранятся EXPORT_KEEP_DAYS суток (потом скачивание отвечает 404 file_expired), каталоги задач в очереди и в
-    работе не трогаются. Временные файлы загрузки (data/tmp) остаются только на случай обрыва загрузки — их уборка через сутки."""
+    """Очистка только после повторной проверки состояния и срока под файловой блокировкой.
+
+    Писатель задачи/загрузки и скачивание используют те же файловые блокировки.
+    Каталоги без строки БД считаются сиротами только после повторной проверки;
+    строки активных задач и недавно завершённых задач никогда не удаляются.
+    """
     root = Path(get_settings().data_dir)
     now = datetime.now(timezone.utc)
     removed_jobs, removed_tmp = 0, 0
-
     job_root = root / "jobs"
+    cutoff = now - timedelta(days=EXPORT_KEEP_DAYS)
     if job_root.is_dir():
-        cutoff = now - timedelta(days=EXPORT_KEEP_DAYS)
-        old = [p for p in job_root.iterdir() if p.is_dir() and p.name.isdigit() and _older_than(p, cutoff)]
-        if old:
-            ids = [int(p.name) for p in old]
-            busy = {r["id"] for r in _step_tx(lambda c: q.rows(
-                c, "SELECT id FROM import_job WHERE id = ANY(:ids) AND status IN ('queued', 'running')", {"ids": ids}), readonly=True)}
-            for path in old:
-                if int(path.name) not in busy:
-                    shutil.rmtree(path, ignore_errors=True)
-                    removed_jobs += 1
+        for path in job_root.iterdir():
+            if not path.name.isdigit() or path.is_symlink() or not path.is_dir() or not _older_than(path, cutoff):
+                continue
+            try:
+                with fslocks.job_lock(int(path.name)).acquire(timeout=0):
+                    if path.is_symlink() or not path.is_dir() or not _older_than(path, cutoff):
+                        continue
+                    row = _step_tx(lambda c: q.one(c, """SELECT status::text AS status,
+                        finished_at < CURRENT_TIMESTAMP - make_interval(days => CAST(:days AS int)) AS expired
+                        FROM import_job WHERE id = :id""", {"id": int(path.name), "days": EXPORT_KEEP_DAYS}), readonly=True)
+                    if row is not None and (row["status"] in ("queued", "running") or not row["expired"]):
+                        continue
+                    try:
+                        shutil.rmtree(path)
+                        removed_jobs += 1
+                    except FileNotFoundError:
+                        pass  # другой уборщик уже удалил каталог
+            except Timeout:
+                continue  # файл создаётся, обрабатывается или скачивается
 
     tmp_root = root / "tmp"
     if tmp_root.is_dir():
         cutoff = now - timedelta(hours=TEMP_KEEP_HOURS)
         for path in tmp_root.iterdir():
-            if path.is_file() and _older_than(path, cutoff):
-                try:
-                    path.unlink()
-                    removed_tmp += 1
-                except OSError:
-                    pass
+            if not path.name.startswith("upload-") or not path.name.endswith(".part") or not path.is_file() or not _older_than(path, cutoff):
+                continue
+            try:
+                with fslocks.upload_lock(path.name).acquire(timeout=0):
+                    if path.is_file() and _older_than(path, cutoff):
+                        try:
+                            path.unlink()
+                            removed_tmp += 1
+                        except FileNotFoundError:
+                            pass
+            except Timeout:
+                continue
     return {"count": removed_jobs + removed_tmp, "job_dirs": removed_jobs, "temp_files": removed_tmp}
 
 
@@ -201,8 +222,8 @@ def _check_lock() -> None:
 def run_guarded() -> Dict[str, Any]:
     """Блокировка на соединении прохода переживает отдельные транзакции шагов.
 
-    При разрыве соединения проход прерывается. Прямой вызов fn_run_maintenance
-    не участвует в этой блокировке и должен исключаться эксплуатационно.
+    При разрыве соединения проход прерывается. SQL-обёртка с V014
+    использует тот же ключ блокировки в транзакции.
     """
     with get_engine().connect() as conn:
         try:
