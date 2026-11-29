@@ -306,7 +306,8 @@ def test_list_items_have_everything_the_screen_needs(client, admin, make_source)
     assert item["has_key"] is True and item["auto_sync_enabled"] is True
     assert item["next_sync_at"] is not None                                            # включена автосинхронизация, но не запускалась: ждёт прохода
     seeded = [i for i in call(client, "GET", "/admin/api-sources", admin, params={"q": "kudago", "page_size": 50}).json()["items"] if i["code"] == "kudago"]
-    assert len(seeded) == 1 and seeded[0]["supports_sync"] is True and seeded[0]["name"] == "KudaGo"
+    assert len(seeded) == 1 and seeded[0]["supports_sync"] is True
+    assert seeded[0]["name"] == scalar("SELECT name FROM api_source WHERE code = %s", "kudago")
 
 
 def test_next_sync_follows_the_interval(client, admin, make_source):
@@ -409,18 +410,21 @@ def test_key_lifecycle(client, admin, make_source):
     patch = lambda **body: call(client, "PATCH", url, admin, json=body)                      # noqa: E731
     decrypt = lambda: row("SELECT pgp_sym_decrypt(api_key_encrypted, %s) FROM api_source WHERE id = %s",         # noqa: E731
                           get_settings().secret_key, src["id"])[0] if scalar("SELECT api_key_encrypted IS NOT NULL FROM api_source WHERE id = %s", src["id"]) else None
-    key_events = lambda: [r[4]["api_key_action"] for r in audit_rows(src["id"], "update") if r[2] == "security"]  # noqa: E731
+    key_events = lambda: [r[4]["api_key_action"] for r in audit_rows(src["id"], "update")  # noqa: E731
+                          if r[2] == "security" and r[4] and "api_key_action" in r[4]]
 
     assert "api_key" in errors_of(patch(auth_type="api_key"))                               # способ с ключом, а ключа нет
     assert decrypt() is None and get_source(client, admin, src["id"]).json()["auth_type"] == "none"
     first = patch(auth_type="api_key", api_key="first-" + KEY)
     assert first.status_code == 200 and first.json()["has_key"] is True and decrypt() == "first-" + KEY
     digest = scalar("SELECT md5(api_key_encrypted) FROM api_source WHERE id = %s", src["id"])
+    first_cipher = scalar("SELECT encode(api_key_encrypted, 'hex') FROM api_source WHERE id = %s", src["id"])
     renamed = patch(name="Переименован")                                                    # другие поля ключ не трогают
     assert renamed.status_code == 200 and scalar("SELECT md5(api_key_encrypted) FROM api_source WHERE id = %s", src["id"]) == digest
     assert renamed.json()["etag"] != first.json()["etag"] and decrypt() == "first-" + KEY
     replaced = patch(api_key="second-" + KEY)
     assert replaced.status_code == 200 and decrypt() == "second-" + KEY and replaced.json()["etag"] != renamed.json()["etag"]
+    second_cipher = scalar("SELECT encode(api_key_encrypted, 'hex') FROM api_source WHERE id = %s", src["id"])
     assert "api_key" in errors_of(patch(api_key=None))                                      # удалить ключ при способе «api_key» нельзя
     assert "ключ не нужен" in errors_of(patch(auth_type="none", api_key="third-" + KEY))["api_key"]
     assert decrypt() == "second-" + KEY
@@ -428,6 +432,14 @@ def test_key_lifecycle(client, admin, make_source):
     assert dropped.status_code == 200 and dropped.json()["has_key"] is False and decrypt() is None
     assert patch(api_key=None).status_code == 200                                           # удалять нечего — не ошибка
     assert key_events() == ["задан", "заменён", "удалён"]
+    # Основная БД дополнительно пишет в аудит сам факт изменения шифротекста, но не его значение.
+    masked = [r for r in audit_rows(src["id"], "update") if r[4] and "api_key_encrypted" in r[4]]
+    assert len(masked) == 3 and all(r[0] == admin["id"] and r[2] == "security" and r[4]["api_key_encrypted"] == "***изменено***" for r in masked)
+    service_rows = [r for r in audit_rows(src["id"], "update") if r[4] and "api_key_action" in r[4]]
+    assert len(service_rows) == 3 and all(r[0] == admin["id"] and r[2] == "security" for r in service_rows)
+    for record in masked + service_rows:
+        for secret in ("first-" + KEY, "second-" + KEY, first_cipher, second_cipher):
+            assert secret not in str(record[3]) and secret not in str(record[4])
     # ключ нигде не виден: ни в аудите, ни в журнале приложения
     everything = " ".join(str(v) for r in audit_rows(src["id"]) for v in r) + logs_text()
     assert KEY not in everything

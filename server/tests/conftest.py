@@ -184,7 +184,10 @@ def add_review(user_id: int, event_id: int, rating: int = 5, status: str = "appr
 
 
 def buy_ticket(user_id: int, ticket_type_id: int, quantity: int = 1, status: str = "paid") -> int:
-    """Оплаченный заказ напрямую в БД (для проверок, которые зависят от факта покупки, например отзывов)."""
+    """Тестовый заказ напрямую в БД; у оплаченных и возвращённых заказов есть соответствующие билеты.
+
+    Это фабрика данных, а не проверка API покупки: она не изменяет остатки билетов.
+    """
     def work(c):
         price = c.exec_driver_sql("SELECT price FROM ticket_type WHERE id = %s", (ticket_type_id,)).fetchone()[0]
         order_id = c.exec_driver_sql("""
@@ -193,8 +196,17 @@ def buy_ticket(user_id: int, ticket_type_id: int, quantity: int = 1, status: str
                     CASE WHEN %s = 'new' THEN now() + interval '15 minutes' END,
                     CASE WHEN %s IN ('cancelled', 'refunded') THEN now() END) RETURNING id
         """, (user_id, status, price * quantity, status, status, status)).fetchone()[0]
-        c.exec_driver_sql("INSERT INTO order_item (order_id, ticket_type_id, quantity, unit_price) VALUES (%s, %s, %s, %s)",
-                          (order_id, ticket_type_id, quantity, price))
+        item_id = c.exec_driver_sql(
+            "INSERT INTO order_item (order_id, ticket_type_id, quantity, unit_price) VALUES (%s, %s, %s, %s) RETURNING id",
+            (order_id, ticket_type_id, quantity, price),
+        ).fetchone()[0]
+        if status in ("paid", "completed", "refunded"):
+            ticket_status = "cancelled" if status == "refunded" else "valid"
+            for _ in range(quantity):
+                c.exec_driver_sql(
+                    "INSERT INTO ticket (order_item_id, ticket_code, status) VALUES (%s, %s, CAST(%s AS ticket_status))",
+                    (item_id, uuid.uuid4().hex[:16].upper(), ticket_status),
+                )
         return order_id
     return db(work)
 

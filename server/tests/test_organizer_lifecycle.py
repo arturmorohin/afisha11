@@ -98,11 +98,18 @@ def test_publish_of_trashed_event_is_refused(client, org, venue):
 
 def test_unpublish_returns_to_draft_and_is_idempotent(client, org, venue, make_ticket_type):
     event, _ = make_published(client, org, venue, make_ticket_type)
+    # Известное старое время позволяет проверить повторную публикацию без ожидания часов.
+    db(lambda c: c.exec_driver_sql("UPDATE event SET published_at = now() - interval '1 day' WHERE id = %s", (event["id"],)))
+    previous = call(client, "GET", "/organizer/events/%d" % event["id"], org).json()["published_at"]
     r = call(client, "POST", "/organizer/events/%d/unpublish" % event["id"], org)
-    assert r.status_code == 200 and r.json()["status"] == "draft" and r.json()["published_at"] is None
+    assert r.status_code == 200 and r.json()["status"] == "draft" and r.json()["published_at"] == previous
     assert r.json()["actions"]["can_publish"] is True
-    assert call(client, "POST", "/organizer/events/%d/unpublish" % event["id"], org).json()["status"] == "draft"
-    assert call(client, "POST", "/organizer/events/%d/publish" % event["id"], org).json()["status"] == "published"
+    again = call(client, "POST", "/organizer/events/%d/unpublish" % event["id"], org)
+    assert again.status_code == 200 and again.json()["status"] == "draft" and again.json()["published_at"] == previous
+    republished = call(client, "POST", "/organizer/events/%d/publish" % event["id"], org)
+    assert republished.status_code == 200 and republished.json()["status"] == "published"
+    assert republished.json()["published_at"] != previous
+    assert scalar("SELECT published_at > now() - interval '1 minute' FROM event WHERE id = %s", event["id"])
 
 
 def test_unpublish_is_blocked_by_active_orders_until_they_are_gone(client, org, venue, make_user, make_ticket_type):

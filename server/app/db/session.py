@@ -84,7 +84,8 @@ def run_tx(fn: Callable[[Connection], T], *, user_id: Optional[int] = None, read
                     if user_id is not None:
                         conn.execute(text("SELECT set_config('afisha.user_id', :u, true)"), {"u": str(int(user_id))})
                     if ip:
-                        conn.execute(text("SELECT set_config('afisha.ip_address', :ip, true)"), {"ip": ip})
+                        # Основной триггер V007/V013 читает именно afisha.ip.
+                        conn.execute(text("SELECT set_config('afisha.ip', :ip, true)"), {"ip": ip})
                     return fn(conn)
         except DBAPIError as exc:
             if sqlstate_of(exc) in RETRY_STATES and attempt < retries:

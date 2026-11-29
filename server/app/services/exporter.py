@@ -390,8 +390,11 @@ def build_query(entity: str, keys: Sequence[str], actor: Any, flt: Dict[str, Any
         if join and join not in needed:
             needed.append(join)
     where = _where(entity, actor, flt, ids)
-    data_sql = "SELECT %s, %s AS tz FROM %s %s%s ORDER BY %s" % (
-        ", ".join(expressions), source.tz or "NULL::text", source.base, " ".join(source.joins[j] for j in needed), where.sql(), source.order)
+    audit_context = (", a.entity_type AS audit_entity, (SELECT setting_key FROM app_setting s WHERE s.id = a.entity_id) AS audit_setting_key"
+                     if entity == "audit_log" else "")
+    data_sql = "SELECT %s, %s AS tz%s FROM %s %s%s ORDER BY %s" % (
+        ", ".join(expressions), source.tz or "NULL::text", audit_context, source.base,
+        " ".join(source.joins[j] for j in needed), where.sql(), source.order)
     count_sql = "SELECT count(*) FROM %s%s" % (source.base, where.sql())
     return data_sql, count_sql, where.params
 
@@ -427,8 +430,14 @@ def _converters(entity: str, keys: Sequence[str], admin: bool, as_text: bool) ->
     return result
 
 
-def _row_values(row: Any, count: int, converters: Sequence[Optional[Callable[[Any], Any]]]) -> List[Any]:
-    return [value if conv is None else conv(value) for value, conv in zip(row[:count], converters)]
+def _row_values(row: Any, count: int, converters: Sequence[Optional[Callable[[Any], Any]]],
+                entity: str, keys: Sequence[str]) -> List[Any]:
+    values = [value if conv is None else conv(value) for value, conv in zip(row[:count], converters)]
+    if entity == "audit_log":
+        for i, key in enumerate(keys):
+            if key in ("old_values", "new_values"):
+                values[i] = audit.scrub_snapshot(values[i], row[count + 1], row[count + 2])
+    return values
 
 
 class _Zones:
@@ -642,7 +651,7 @@ def preview(user: Any, body: ExportRequest) -> Dict[str, Any]:
     decimal = "." if plan.fmt == "csv" and plan.delimiter == "," else ","
     cells = []
     for row in rows:
-        values = _row_values(row, len(columns), converters)
+        values = _row_values(row, len(columns), converters, plan.entity, plan.columns)
         tz = zones.get(row[len(columns)])
         cells.append([None if v is None else to_text(v, c.kind, tz, decimal) for c, v in zip(columns, values)])
     return {"entity_type": plan.entity, "title": df.ENTITY_TITLES[plan.entity], "format": plan.fmt, "encoding": plan.encoding,
@@ -755,7 +764,7 @@ class _Run:
                 result = conn.execute(text(data_sql).execution_options(yield_per=BATCH_SIZE), params)
                 for chunk in result.partitions(BATCH_SIZE):         # размер указан явно: без него драйвер отдаёт всё одним пакетом
                     for row in chunk:
-                        writer.write(_row_values(row, width, converters), zones.get(row[width]))
+                        writer.write(_row_values(row, width, converters, plan.entity, plan.columns), zones.get(row[width]))
                     self.rows += len(chunk)
                     percent = self.rows * 100 // max(self.total, 1)
                     if jobs.progress(self.id, self.rows, 0, percent, self.total):

@@ -113,7 +113,9 @@ def last_fire(trigger: CronTrigger, after: datetime, until: datetime, max_days: 
     разу за каждый пропущенный. Глубже max_days суток назад не заглядываем: так проход по «каждые 5 минут» после долгого
     простоя остаётся быстрым, а еженедельные и ежемесячные расписания (до 31 суток) всё равно находят свой слот."""
     after, until = after.astimezone(trigger.timezone), until.astimezone(trigger.timezone)
-    start = max(after + timedelta(seconds=1), until - timedelta(days=max_days))
+    # Интервал открыт слева: не пропускаем слот, если изменение произошло
+    # менее чем за секунду до него (точность datetime — микросекунда).
+    start = max(after + timedelta(microseconds=1), until - timedelta(days=max_days))
     found: Optional[datetime] = None
     previous: Optional[datetime] = None
     moment = start

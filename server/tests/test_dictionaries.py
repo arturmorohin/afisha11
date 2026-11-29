@@ -138,8 +138,13 @@ def test_list_items_carry_flags_references_and_version(client, admin, org):
     ven = venue(client, org)
     assert record(client, org, "venues", ven["name"])["can_delete"] is True
     assert record(client, admin, "cities", "Москва")["references_total"] > 0
-    page = listing(client, admin, "categories", page_size=3)
-    assert (page["page_size"], len(page["items"])) == (3, 3) and page["total"] >= 12 and page["pages"] >= 4
+    prefix = uniq("Страница ")
+    created = [category(client, admin, name="%s %02d" % (prefix, i)) for i in range(10)]
+    page = listing(client, admin, "categories", q=prefix, page_size=3)
+    assert (page["page_size"], len(page["items"]), page["total"], page["pages"]) == (3, 3, 10, 4)
+    pages = [page] + [listing(client, admin, "categories", q=prefix, page_size=3, page=i) for i in range(2, 5)]
+    assert [len(p["items"]) for p in pages] == [3, 3, 3, 1]
+    assert {item["id"] for p in pages for item in p["items"]} == {item["id"] for item in created}
 
 
 def test_category_references_are_counted(client, admin, org, make_user, make_venue, make_event):

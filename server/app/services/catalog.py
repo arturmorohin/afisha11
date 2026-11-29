@@ -63,7 +63,7 @@ def parse_moment(value: Optional[str], name: str, tz: ZoneInfo, end_of_day: bool
     text_value = value.strip()
     try:
         if len(text_value) == 10:
-            return datetime.combine(date.fromisoformat(text_value), day_time(23, 59, 59) if end_of_day else day_time.min, tzinfo=tz)
+            return datetime.combine(date.fromisoformat(text_value), day_time.max if end_of_day else day_time.min, tzinfo=tz)
         moment = datetime.fromisoformat(text_value.replace("Z", "+00:00"))
     except ValueError:
         raise unprocessable("Ожидается дата ГГГГ-ММ-ДД или момент в формате ISO 8601", name)

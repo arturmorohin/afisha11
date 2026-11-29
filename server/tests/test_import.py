@@ -312,8 +312,10 @@ def test_imported_fields_are_stored_as_in_the_file(client, org, make_venue):
     other = make_venue(name=uniq("Невский "))
     start_local = when(20, 19, ZoneInfo("Asia/Yekaterinburg"))
     title = uniq("Фестиваль ")
+    jazz_id = scalar("SELECT id FROM interest WHERE slug = 'jazz'")
+    rock_id = scalar("SELECT id FROM interest WHERE slug = 'rock'")
     rows = [
-        [title, start_local, yekat["name"], "", "Театр", "Подробное описание мероприятия для афиши", "16+", "https://example.org/a.jpg", "Джаз; 2"],
+        [title, start_local, yekat["name"], "", "Театр", "Подробное описание мероприятия для афиши", "16+", "https://example.org/a.jpg", "Джаз; %d" % rock_id],
         [uniq("Вечеринка "), "20.12.2031 21:30", other["id"], "21.12.2031 02:00", "7", "", 12, "", ""],
         [uniq("Лекция "), "2031-12-20T10:00:00+03:00", other["id"], "2031-12-20T12:30:00+03:00", "", "", "", "", ""],
     ]
@@ -326,12 +328,12 @@ def test_imported_fields_are_stored_as_in_the_file(client, org, make_venue):
     assert first[5].astimezone(ZoneInfo("Asia/Yekaterinburg")).strftime("%Y-%m-%d %H:%M") == start_local    # местное время города площадки
     assert first[6] - first[5] == timedelta(hours=2)                                                       # окончание не указано — два часа
     interests = [r[0] for r in db(lambda c: c.exec_driver_sql("SELECT interest_id FROM event_interest WHERE event_id = %s ORDER BY 1", (first[9],)).fetchall())]
-    assert interests == [1, 2]
+    assert interests == sorted([jazz_id, rock_id])
     second = next(e for e in by_title.values() if e[0].startswith("Вечеринка"))
     assert second[3] == 7 and second[4] == 12 and second[5].astimezone(MOSCOW).strftime("%Y-%m-%d %H:%M") == "2031-12-20 21:30"
     assert second[6] - second[5] == timedelta(hours=4, minutes=30)
     third = next(e for e in by_title.values() if e[0].startswith("Лекция"))
-    assert third[3] == 12 and third[4] == 0 and third[7] is None                                           # категория «Другое», возраст 0
+    assert third[3] == scalar("SELECT id FROM category WHERE slug = 'other'") and third[4] == 0 and third[7] is None  # «Другое», возраст 0
     assert third[5].astimezone(MOSCOW).strftime("%H:%M") == "10:00"
 
 

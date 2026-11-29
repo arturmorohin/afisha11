@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 import openpyxl
 import pytest
+from pypdf import PdfReader
 
 from app.schemas import datafields as df
 from app.services import exporter, jobs, tabular
@@ -67,9 +68,10 @@ def label(entity, key):
 
 
 def pdf_text(content: bytes) -> str:
-    if not shutil.which("pdftotext"):
-        pytest.skip("нет pdftotext")
-    return subprocess.run(["pdftotext", "-layout", "-", "-"], input=content, capture_output=True, check=True).stdout.decode("utf-8")
+    if shutil.which("pdftotext"):
+        return subprocess.run(["pdftotext", "-layout", "-", "-"], input=content, capture_output=True, check=True).stdout.decode("utf-8")
+    # Проверяем текст и без системной утилиты, а не пропускаем приёмочный сценарий.
+    return "\n".join(page.extract_text(extraction_mode="layout") for page in PdfReader(io.BytesIO(content)).pages)
 
 
 # ---------------------------------------------------------------- метод 91: каталог столбцов
@@ -406,16 +408,28 @@ def test_orders_are_unmasked_for_admin_and_isolated_between_organizers(client, s
 
 
 def test_order_filters(client, shop):
-    org, today = shop["org"], datetime.now(timezone.utc).astimezone().date()
+    org = shop["org"]
     numbers = lambda flt: {r["Номер заказа"] for r in table(client, org, {"entity_type": "order", "columns": ["order_number"], "filters": flt})[1]}   # noqa: E731
     paid, new, cancelled = shop["paid"]["number"], shop["new"]["number"], shop["cancelled"]["number"]
+    # Фиксированные моменты по обе стороны полуночи Москвы; последний момент дня
+    # содержит микросекунды и должен включаться в date_to.
+    db(lambda c: c.exec_driver_sql("""
+        UPDATE order_header SET created_at = '2026-11-28 20:59:59.999999+00',
+               paid_at = CASE WHEN id = %s THEN '2026-11-28 20:59:59.999999+00'::timestamptz ELSE paid_at END
+        WHERE id = ANY(%s)
+    """, (shop["paid"]["id"], [shop["paid"]["id"], shop["new"]["id"]])))
+    db(lambda c: c.exec_driver_sql("UPDATE order_header SET created_at = '2026-11-28 21:00:00+00' WHERE id = %s", (shop["cancelled"]["id"],)))
+    first, last = datetime(2026, 11, 28).date(), datetime(2026, 11, 29).date()
     assert numbers({"status": "paid"}) == {paid}
     assert numbers({"status": ["new", "cancelled"]}) == {new, cancelled}
     assert numbers({"number": paid[-7:]}) == {paid}
     assert numbers({"event_id": shop["e1"], "status": "new"}) == {new}
-    assert numbers({"date_from": (today - timedelta(days=1)).isoformat()}) == {paid, new, cancelled}
-    assert numbers({"date_from": (today + timedelta(days=1)).isoformat()}) == set()
-    assert numbers({"date_to": (today - timedelta(days=1)).isoformat()}) == set()
+    assert numbers({"date_from": first.isoformat()}) == {paid, new, cancelled}
+    assert numbers({"date_to": last.isoformat()}) == {paid, new, cancelled}
+    assert numbers({"date_to": first.isoformat()}) == {paid, new}
+    assert numbers({"date_from": last.isoformat()}) == {cancelled}
+    assert numbers({"date_from": (last + timedelta(days=1)).isoformat()}) == set()
+    assert numbers({"date_to": (first - timedelta(days=1)).isoformat()}) == set()
     assert numbers({"status": "refunded"}) == set()
 
 

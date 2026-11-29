@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 import openpyxl
 import pytest
+from pypdf import PdfReader
 
 from app.services import tabular
 from app.services.tabular import FileProblem, OutColumn, clean_headers, guard_formula, open_table, open_writer, to_text
@@ -412,9 +413,9 @@ def test_xlsx_without_rows(tmp_path):
 # ---------------------------------------------------------------- запись: PDF
 
 def pdf_text(path):
-    if not shutil.which("pdftotext"):
-        return None
-    return subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True, check=True).stdout
+    if shutil.which("pdftotext"):
+        return subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True, check=True).stdout
+    return "\n".join(page.extract_text(extraction_mode="layout") for page in PdfReader(path).pages)
 
 
 def test_pdf_writer_contains_cyrillic_text(tmp_path):
@@ -428,9 +429,8 @@ def test_pdf_writer_contains_cyrillic_text(tmp_path):
     assert data.startswith(b"%PDF") and info.rows == 61 and info.size == len(data)
     assert data.count(b"/Type /Page\n") + data.count(b"/Type /Page ") >= 2                 # не поместилось на одну страницу
     text = pdf_text(path)
-    if text is not None:
-        assert "Мероприятия" in text and "Вечер джаза №5" in text and "1 234 567,50" in text.replace(" ", " ")
-        assert "Страница 1" in text and "Сформировано 17.11.2026" in text
+    assert "Мероприятия" in text and "Вечер джаза №5" in text and "1 234 567,50" in text.replace(" ", " ")
+    assert "Страница 1" in text and "Сформировано 17.11.2026" in text
 
 
 def test_pdf_limits(tmp_path, monkeypatch):

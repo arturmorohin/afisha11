@@ -1,16 +1,15 @@
 """Заказы и билеты (методы 50–57): резерв остатков, оплата через шлюз-заглушку, отмена и возврат, истечение резерва,
 идемпотентность, параллельные покупки и проход по билету."""
-import json
 import re
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 
 import pytest
 
-from app.services import orders, settings as sysset
+from app.services import orders
 from tests.conftest import API, buy_ticket, call, db, notifications_of, scalar
+from tests.helpers import setting
 
 CODE_RE = re.compile(r"^[0-9A-F]{16}$")
 
@@ -33,18 +32,6 @@ def stock(ticket_type_id):
 
 def order_status(order_id):
     return scalar("SELECT status::text FROM order_header WHERE id = %s", order_id)
-
-
-@contextmanager
-def setting(key, value):
-    db(lambda c: c.exec_driver_sql("""INSERT INTO app_setting (setting_key, setting_value) VALUES (%s, CAST(%s AS jsonb))
-                                      ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value""", (key, json.dumps(value))))
-    sysset.cache.invalidate()
-    try:
-        yield
-    finally:
-        db(lambda c: c.exec_driver_sql("DELETE FROM app_setting WHERE setting_key = %s", (key,)))
-        sysset.cache.invalidate()
 
 
 @pytest.fixture()
@@ -199,6 +186,33 @@ def test_age_limit(client, make_user, shop, make_event, make_ticket_type):
 
 
 # ---------------------------------------------------------------- оплата
+
+def test_pt11_two_ticket_types_one_plus_two(client, make_user, shop):
+    """ПТ-11: два типа, количества 1 + 2, всего три билета; см. tz/УТОЧНЕНИЯ.md."""
+    buyer = make_user()
+    response = place(client, buyer, (shop["standard"], 1), (shop["vip"], 2))
+    assert response.status_code == 201, response.text
+    order = response.json()
+    assert order["status"] == "new" and order["total_amount"] == "7500.00"
+    assert {item["ticket_type_id"]: item["quantity"] for item in order["items"]} == {
+        shop["standard"]: 1, shop["vip"]: 2,
+    }
+    assert 0 < order["seconds_left"] <= 15 * 60
+    assert (stock(shop["standard"]), stock(shop["vip"])) == (9, 2)
+
+    response = pay(client, buyer, order["id"])
+    assert response.status_code == 200, response.text
+    paid = response.json()
+    assert paid["status"] == "paid"
+    codes = [ticket["ticket_code"] for ticket in paid["tickets"]]
+    assert len(codes) == len(set(codes)) == 3 and all(CODE_RE.fullmatch(code) for code in codes)
+    assert sorted(ticket["ticket_type_name"] for ticket in paid["tickets"]) == ["VIP", "VIP", "Стандарт"]
+    response = call(client, "GET", "/tickets", buyer)
+    assert response.status_code == 200, response.text
+    assert sorted(ticket["ticket_code"] for ticket in response.json()["items"]) == sorted(codes)
+    notices = notifications_of(buyer["id"], "order_paid")
+    assert len(notices) == 1 and notices[0][2:] == (shop["event"], order["id"])
+
 
 def test_payment_issues_tickets_and_notifies(client, make_user, shop):
     buyer = make_user()

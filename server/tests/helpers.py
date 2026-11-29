@@ -59,14 +59,28 @@ def event_row(event_id: int) -> dict:
 
 @contextmanager
 def setting(key, value):
+    """Временно меняет значение в расходной БД; восстанавливает его даже при исключении.
+
+    Контексты с одинаковым ключом не предназначены для параллельных тестов. Триггер БД
+    при восстановлении меняет updated_at и пишет аудит — полная изоляция здесь не обеспечена.
+    """
+    original = db(lambda c: c.exec_driver_sql(
+        "SELECT setting_value FROM app_setting WHERE setting_key = %s", (key,),
+    ).fetchone())
     db(lambda c: c.exec_driver_sql("""INSERT INTO app_setting (setting_key, setting_value) VALUES (%s, CAST(%s AS jsonb))
                                       ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value""", (key, json.dumps(value))))
     sysset.cache.invalidate()
     try:
         yield
     finally:
-        db(lambda c: c.exec_driver_sql("DELETE FROM app_setting WHERE setting_key = %s", (key,)))
-        sysset.cache.invalidate()
+        try:
+            if original is None:
+                db(lambda c: c.exec_driver_sql("DELETE FROM app_setting WHERE setting_key = %s", (key,)))
+            else:
+                db(lambda c: c.exec_driver_sql("UPDATE app_setting SET setting_value = CAST(%s AS jsonb) WHERE setting_key = %s",
+                                              (json.dumps(original[0]), key)))
+        finally:
+            sysset.cache.invalidate()
 
 
 def errors_of(response) -> dict:

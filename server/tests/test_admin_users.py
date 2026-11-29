@@ -385,6 +385,8 @@ def test_reset_password_gives_a_temporary_password_once(client, make_user, admin
     assert r.status_code == 200, r.text
     out = r.json()
     temporary = out["temporary_password"]
+    reset_hash = scalar("SELECT password_hash FROM user_account WHERE id = %s", target["id"])
+    assert reset_hash.startswith("$argon2")
     assert out["must_change_password"] is True and out["sessions_closed"] == 1
     assert "no-store" in r.headers["Cache-Control"]
     assert security.password_problems(temporary) == []                         # проходит политику паролей
@@ -406,10 +408,14 @@ def test_reset_password_gives_a_temporary_password_once(client, make_user, admin
     assert scalar("SELECT count(*) FROM audit_log WHERE new_values::text LIKE %s OR old_values::text LIKE %s", "%" + temporary + "%",
                   "%" + temporary + "%") == 0
     assert temporary not in logs_text()
-    assert scalar("SELECT password_hash FROM user_account WHERE id = %s", target["id"]).startswith("$argon2")
+    password_hash = scalar("SELECT password_hash FROM user_account WHERE id = %s", target["id"])
+    assert password_hash.startswith("$argon2")
     user_id, action, severity, old, new = row("SELECT user_id, action, severity, old_values, new_values FROM audit_log WHERE entity_type = 'user_account' "
                                               "AND entity_id = %s AND new_values ? 'password_hash' ORDER BY id LIMIT 1", target["id"])
-    assert (user_id, severity) == (admin["id"], "security") and new["password_hash"] == "изменён"
+    assert (user_id, severity) == (admin["id"], "security") and new["password_hash"] == "***изменено***"
+    assert password_hash not in str(old) and password_hash not in str(new)
+    assert reset_hash not in str(old) and reset_hash not in str(new)
+    assert temporary not in str(old) and temporary not in str(new)
 
 
 def test_every_reset_gives_a_new_password_and_edge_cases(client, make_user, admin):
@@ -541,7 +547,9 @@ def test_roles_list(client, make_user, admin):
     roles = {x["code"]: x for x in r.json()}
     assert {"guest", "user", "organizer", "moderator", "admin"} <= set(roles)
     assert roles["guest"]["is_assignable"] is False and roles["organizer"]["is_assignable"] is True
-    assert roles["admin"]["users_count"] >= 1 and roles["admin"]["effective_permissions"]["all"] == ["*"]
+    assert roles["admin"]["users_count"] >= 1 and "*" in roles["admin"]["effective_permissions"]["all"]
+    # Результат объединяет встроенный wildcard и явно записанные в БД права роли.
+    assert set(roles["admin"]["permissions"]["all"]) <= set(roles["admin"]["effective_permissions"]["all"])
     assert "template" in roles["organizer"]["effective_permissions"] and isinstance(roles["moderator"]["permissions"], dict)
     assert roles["user"]["name"] == "Пользователь"
     before = roles["moderator"]["users_count"]

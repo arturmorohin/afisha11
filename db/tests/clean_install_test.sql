@@ -5,7 +5,7 @@
 --        -v no_seed=1 -f install.sql
 --   psql -U postgres -d afisha11 -v ON_ERROR_STOP=1 -f tests/clean_install_test.sql
 --
--- Что проверяется: миграции V000–V010 применены, справочные данные загружены, демо-учётных записей нет, а вся цепочка
+-- Что проверяется: миграции V000–V013 применены, справочные данные загружены, демо-учётных записей нет, а вся цепочка
 -- «пользователи → площадка → мероприятие → публикация → заказ → оплата → возврат» работает на пустой базе.
 -- Тест выполняется в транзакции и откатывается; запускать его нужно ДО создания администратора (tools/create_admin.py).
 -- ============================================================================================
@@ -34,8 +34,8 @@ END $f$;
 -- ---------------------------------------------------------------- 1. Миграции и состояние чистой базы
 DO $t$
 BEGIN
-    PERFORM pg_temp.assert((SELECT count(*) FROM schema_migration) = 11 AND (SELECT max(version) FROM schema_migration) = 'V010',
-        'применены миграции V000–V010 (11 записей в schema_migration)');
+    PERFORM pg_temp.assert((SELECT count(*) FROM schema_migration) = 14 AND (SELECT max(version) FROM schema_migration) = 'V013',
+        'применены миграции V000–V013 (14 записей в schema_migration)');
     PERFORM pg_temp.assert((SELECT count(*) FROM pg_tables WHERE schemaname = 'afisha') = 30, 'создано 30 таблиц схемы afisha');
     PERFORM pg_temp.assert((SELECT count(*) FROM user_account) = 0 AND (SELECT count(*) FROM event) = 0
                            AND (SELECT count(*) FROM order_header) = 0 AND (SELECT count(*) FROM audit_log) = 0,
@@ -50,8 +50,10 @@ BEGIN
     PERFORM pg_temp.assert((SELECT count(*) FROM app_setting) = 14, 'настройки приложения: 14');
     PERFORM pg_temp.assert((SELECT count(*) FROM api_source) = 3 AND NOT EXISTS (SELECT 1 FROM api_source WHERE code = 'ticketmaster'),
         'внешние источники: kudago, nominatim, open_meteo (демонстрационный ticketmaster не загружается)');
-    PERFORM pg_temp.assert((SELECT count(*) FROM city) = 5 AND (SELECT count(*) FROM category) = 8 AND (SELECT count(*) FROM interest) = 16,
-        'справочники: 5 городов, 8 категорий, 16 интересов');
+    PERFORM pg_temp.assert((SELECT count(*) FROM city) = 5 AND (SELECT count(*) FROM category) = 9 AND (SELECT count(*) FROM interest) = 16,
+        'справочники: 5 городов, 9 категорий, 16 интересов');
+    PERFORM pg_temp.assert((SELECT count(*) FROM category WHERE slug = 'other' AND name = 'Другое') = 1,
+        'V011 добавляет категорию по умолчанию с кодом other');
     PERFORM pg_temp.assert((SELECT bool_and(api_key_encrypted IS NULL) FROM api_source), 'в справочных данных нет ключей и секретов');
     PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM user_account WHERE login IN ('artur', 'sofia', 'elena', 'maxim', 'admin', 'igor')),
         'демонстрационных учётных записей нет');

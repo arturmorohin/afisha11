@@ -54,6 +54,8 @@ def test_last_fire_picks_last_slot_in_window_only():
     assert to_utc(cron.last_fire(trigger, t(10, 0), t(10, 12))) == t(10, 10)                          # пропущено два слота — берётся последний
     assert cron.last_fire(trigger, t(10, 10), t(10, 12)) is None                                      # слот 10:10 уже отработан, следующий 10:15
     assert to_utc(cron.last_fire(trigger, t(10, 9, 59), t(10, 10))) == t(10, 10)                      # граница включается
+    assert to_utc(cron.last_fire(trigger, t(10, 10) - timedelta(microseconds=1), t(10, 10))) == t(10, 10)
+    assert cron.last_fire(trigger, t(10, 10), t(10, 10)) is None                                     # левая граница открыта
     weekly = cron.parse("0 3 * * 1")                                                                  # по понедельникам, 03:00 по Москве
     slot = cron.last_fire(weekly, t(0, 0) - timedelta(days=20), t(0, 0))
     assert slot.weekday() == 0 and slot.hour == 3 and slot.tzinfo is not None
