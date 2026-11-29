@@ -2,6 +2,7 @@
 import logging
 import threading
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
@@ -115,14 +116,21 @@ def test_payment_does_not_retry_after_deadlock_and_rolls_back(client, org, venue
         return actual_notify(conn, user_id, ntype, *args, **kwargs)
     monkeypatch.setattr(payment, 'charge', charge)
     monkeypatch.setattr(notifications, 'notify', fail)
-    response = pay(client, buyer, order['id'])
+    headers = {**buyer['h'], 'Idempotency-Key': 'pay-deadlock-' + uuid.uuid4().hex}
+    response = pay(client, buyer, order['id'], headers=headers)
     assert response.status_code == 503 and response.json()['code'] == '40P01'
     assert len(charges) == 1
     assert scalar('SELECT status::text FROM order_header WHERE id = %s', order['id']) == 'new'
     assert stock(types['Стандарт']) == 8 and tickets(order['id']) == []
     assert notifications_of(buyer['id'], 'order_paid') == []
     monkeypatch.setattr(notifications, 'notify', actual_notify)
-    assert pay(client, buyer, order['id']).status_code == 200
+    successful = pay(client, buyer, order['id'], headers=headers)
+    assert successful.status_code == 200 and 'idempotent-replayed' not in successful.headers
+    assert len(charges) == 2 and len(tickets(order['id'])) == 2
+    assert len(notifications_of(buyer['id'], 'order_paid')) == 1 and stock(types['Стандарт']) == 8
+    replay = pay(client, buyer, order['id'], headers=headers)
+    assert replay.status_code == 200 and replay.json() == successful.json()
+    assert replay.headers['idempotent-replayed'] == 'true'
     assert len(charges) == 2 and len(tickets(order['id'])) == 2
     assert len(notifications_of(buyer['id'], 'order_paid')) == 1 and stock(types['Стандарт']) == 8
 
