@@ -1,10 +1,10 @@
 """Чтение состояния и очереди синхронизации (F38)."""
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Path, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..core.deps import CurrentUser, check_admin_network, guard
 from ..core.pagination import PageParams, page_params, parse_choices, respond
@@ -77,3 +77,39 @@ def queue(response: Response, status: Optional[str] = Query(None, description='�
     else:
         response.headers['Cache-Control'] = 'no-store'
     return returned
+
+
+class ResolveInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    resolution: Literal['server_wins', 'client_wins']
+
+
+class OperationResult(BaseModel):
+    id: int
+    status: str
+    conflict_resolution: Optional[str] = None
+    duplicate: bool
+
+
+@router.post('/operations/{operation_id}/resolve', response_model=OperationResult, summary='Разрешить конфликт',
+             responses=errs(401, 403, 404, 409, 422))
+def resolve(operation_id: Annotated[int, Path(ge=1)], body: ResolveInput, user: CurrentUser = Depends(guard('A'))):
+    """Только conflict → discarded (server_wins) или → applied (client_wins). Применение идёт от автора с актуальными правами.
+
+    Если применять нельзя, конфликт сохраняется и возвращается 409. Повтор того же решения возвращает duplicate=true.
+    """
+    return run_tx(lambda c: admin_sync.change(c, user, operation_id, 'resolve', body.resolution), user_id=user.id, ip=user.ip)
+
+
+@router.post('/operations/{operation_id}/retry', response_model=OperationResult, summary='Поставить ошибочную операцию на повтор',
+             responses=errs(401, 403, 404, 409))
+def retry(operation_id: Annotated[int, Path(ge=1)], user: CurrentUser = Depends(guard('A'))):
+    """Только failed → pending; повтор пока pending безопасен. Планировщик повторяет операцию от имени автора."""
+    return run_tx(lambda c: admin_sync.change(c, user, operation_id, 'retry'), user_id=user.id, ip=user.ip)
+
+
+@router.post('/operations/{operation_id}/discard', response_model=OperationResult, summary='Отбросить ошибочную операцию',
+             responses=errs(401, 403, 404, 409))
+def discard(operation_id: Annotated[int, Path(ge=1)], user: CurrentUser = Depends(guard('A'))):
+    """Только failed → discarded; повтор возвращает duplicate=true."""
+    return run_tx(lambda c: admin_sync.change(c, user, operation_id, 'discard'), user_id=user.id, ip=user.ip)

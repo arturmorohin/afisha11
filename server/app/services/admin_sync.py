@@ -44,3 +44,65 @@ def queue(conn, params: PageParams, statuses, entity_types, user_id: Optional[in
         if item['error_message']:
             item['error_message'] = applog.mask_secrets(item['error_message'])
     return page_of(items, total, params)
+
+
+def _locked_operation(conn, operation_id):
+    from ..core.errors import not_found
+    row = q.one(conn, '''SELECT id, user_id, entity_type, entity_id, operation, payload, client_updated_at,
+                                status::text AS status, conflict_resolution
+                           FROM sync_operation WHERE id = :id FOR UPDATE''', {'id': operation_id})
+    if row is None:
+        raise not_found('Операция синхронизации')
+    return row
+
+
+def change(conn, admin, operation_id, action, resolution=None):
+    """Блокировка строки сериализует запросы, применение, смену статуса, уведомление и аудит — одна транзакция."""
+    from ..core.errors import conflict
+    from . import notifications, sync_apply
+    from .sync_apply import Op, Outcome
+
+    row = _locked_operation(conn, operation_id)
+    status = row['status']
+    # Повтор успешно завершённого решения не применяет содержимое и не пишет аудит второй раз.
+    if action == 'resolve' and status in ('applied', 'discarded') and row['conflict_resolution'] == resolution:
+        return {'id': operation_id, 'status': status, 'conflict_resolution': resolution, 'duplicate': True}
+    if action == 'retry' and status == 'pending':
+        return {'id': operation_id, 'status': status, 'conflict_resolution': None, 'duplicate': True}
+    if action == 'discard' and status == 'discarded' and row['conflict_resolution'] is None:
+        return {'id': operation_id, 'status': status, 'conflict_resolution': None, 'duplicate': True}
+    required = 'conflict' if action == 'resolve' else 'failed'
+    if status != required:
+        raise conflict('Действие недоступно для текущего статуса операции', 'sync_invalid_status')
+
+    if action == 'resolve' and resolution == 'client_wins':
+        actor = sync_queue.load_actor(conn, row['user_id'], lock=True)
+        if actor is None:
+            raise conflict(sync_queue.ACTOR_GONE, 'sync_author_unavailable')
+        q.execute(conn, "SELECT set_config('afisha.user_id', :u, true)", {'u': str(actor.id)})
+        result = sync_apply.apply(conn, actor, Op(row['entity_type'], row['operation'], row['entity_id'],
+                                                 row['payload'] or {}, row['client_updated_at'], actor.id, operation_id), force=True)
+        if result.status != 'applied':
+            # В основной схеме нет перехода conflict -> failed. Не меняем конфликт и не раскрываем payload/ошибку.
+            raise conflict('Версию клиента нельзя применить с текущими правами и ограничениями объекта', 'sync_apply_refused')
+        q.execute(conn, "SELECT set_config('afisha.user_id', :u, true)", {'u': str(admin.id)})
+        sync_queue.record(conn, operation_id, result, resolution)
+        new_status = 'applied'
+    elif action == 'resolve':
+        sync_queue.record(conn, operation_id, Outcome('discarded', row['entity_id']), resolution)
+        new_status = 'discarded'
+    elif action == 'retry':
+        q.execute(conn, """UPDATE sync_operation SET status = 'pending', error_message = NULL,
+                            processed_at = NULL, conflict_resolution = NULL WHERE id = :id""", {'id': operation_id})
+        new_status = 'pending'
+    else:
+        sync_queue.record(conn, operation_id, Outcome('discarded', row['entity_id']))
+        new_status = 'discarded'
+
+    audit.write(conn, admin.id, 'sync', 'sync_operation', operation_id, 'info',
+                {'status': status}, {'status': new_status, 'action': action, 'resolution': resolution}, admin.ip)
+    if action == 'resolve':
+        notifications.notify(conn, row['user_id'], 'system', 'Конфликт синхронизации разрешён',
+                             'Операция №%d: %s' % (operation_id, 'применена версия клиента' if resolution == 'client_wins'
+                                                   else 'оставлена версия сервера'))
+    return {'id': operation_id, 'status': new_status, 'conflict_resolution': resolution, 'duplicate': False}

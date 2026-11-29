@@ -4,7 +4,7 @@
 """
 import logging
 
-from ..services import api_cache, autoexport, catalog, external_sync, maintenance
+from ..services import api_cache, autoexport, catalog, external_sync, maintenance, sync_queue
 from ..db.session import run_tx
 
 log = logging.getLogger("afisha.maintenance")
@@ -45,6 +45,10 @@ def tick_sync() -> None:
         external_sync.auto_tick()
     except Exception:  # noqa: BLE001
         log.exception("Проход автозагрузки завершился ошибкой")
+    try:
+        sync_queue.process_pending()
+    except Exception:  # noqa: BLE001 - очередь не должна зависеть от внешней загрузки
+        log.exception("Повтор операций синхронизации завершился ошибкой")
 
 
 def tick_cache_refresh() -> None:

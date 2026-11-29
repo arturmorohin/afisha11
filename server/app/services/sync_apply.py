@@ -497,16 +497,14 @@ def _clock_problem(conn: Connection, op: Op) -> Optional[str]:
 
 
 def apply(conn: Connection, actor: CurrentUser, op: Op, *, force: bool = False) -> Outcome:
-    """Применяет одну операцию от имени автора. force=True — администратор выбрал «применить мою версию»: проверка конфликта и
-    часов пропускается, а права и поля проверяются как обычно (если у автора больше нет права, операция не применится)."""
+    """Применяет одну операцию от имени автора. force=True отключает только проверку конфликта, но не права, поля и часы."""
     handler = HANDLERS.get((op.entity_type, op.operation))
     if handler is None:
         return Outcome("failed", op.entity_id, "Операция «%s» для «%s» не поддерживается" % (OPERATION_RU.get(op.operation, op.operation),
                                                                                               ENTITY_RU.get(op.entity_type, op.entity_type)))
-    if not force:
-        problem = _clock_problem(conn, op)
-        if problem:
-            return Outcome("failed", op.entity_id, problem)
+    problem = _clock_problem(conn, op)
+    if problem:
+        return Outcome("failed", op.entity_id, problem)
     try:
         with conn.begin_nested():
             return handler(conn, actor, op, force)

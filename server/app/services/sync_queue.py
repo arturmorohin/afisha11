@@ -24,7 +24,7 @@ from .sync_apply import Op, Outcome
 
 log = logging.getLogger("afisha.sync")
 
-ACTOR_GONE = "Учётная запись автора операции заблокирована или удалена: операцию применить нельзя"
+ACTOR_GONE = "Учётная запись автора недоступна для выполнения операции"
 UUID_OF_OTHER = "Идентификатор операции уже использован: создайте для этой операции новый client_uuid"
 UUID_REUSED = "Идентификатор операции уже использован для другой операции: создайте для этой операции новый client_uuid"
 
@@ -35,15 +35,16 @@ SORTS = {"received_at": "s.received_at", "client_updated_at": "s.client_updated_
 
 # ---------------------------------------------------------------- общее для всех путей обработки
 
-def load_actor(conn: Connection, user_id: int) -> Optional[CurrentUser]:
+def load_actor(conn: Connection, user_id: int, *, lock: bool = False) -> Optional[CurrentUser]:
     """Автор операции как «текущий пользователь» без HTTP-запроса и сеанса: роль и права берутся из БД в момент применения.
     Заблокированный или удалённый автор — None: его операции не применяются."""
     row = q.one(conn, """
         SELECT u.id, u.login, u.email, u.full_name, u.role_id, r.code AS role, r.permissions, u.city_id, u.is_active, u.deleted_at,
                u.must_change_password, u.two_factor_enabled
           FROM user_account u JOIN user_role r ON r.id = u.role_id WHERE u.id = :id
-    """, {"id": user_id})
-    if row is None or not row["is_active"] or row["deleted_at"] is not None:
+    """ + (" FOR SHARE OF u, r" if lock else ""), {"id": user_id})
+    if (row is None or not row["is_active"] or row["deleted_at"] is not None or row["must_change_password"]
+            or (row["role"] == "admin" and not row["two_factor_enabled"])):
         return None
     return CurrentUser(id=row["id"], login=row["login"], email=row["email"], full_name=row["full_name"], role=row["role"],
                        role_id=row["role_id"], permissions=row["permissions"] or {}, city_id=row["city_id"],
@@ -164,7 +165,7 @@ def _process_one(conn: Connection) -> bool:
     if row is None:
         return False
     q.execute(conn, "SELECT set_config('afisha.user_id', :u, true)", {"u": str(row["user_id"])})   # изменения в аудите — на автора
-    actor = load_actor(conn, row["user_id"])
+    actor = load_actor(conn, row["user_id"], lock=True)
     if actor is None:
         outcome = Outcome("failed", row["entity_id"], ACTOR_GONE)
     else:
