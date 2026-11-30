@@ -63,7 +63,7 @@ END $t$;
 DO $t$
 DECLARE
     h text := '$argon2id$v=19$m=65536,t=3,p=4$c2FsdA$aGFzaA';
-    u_org bigint; u_buy bigint; u_adm bigint; v bigint; e bigint; tt bigint; o bigint; n int; r jsonb; st order_status;
+    u_org bigint; u_buy bigint; u_adm bigint; v bigint; e bigint; tt bigint; o bigint; n int; r jsonb; st order_status; before_event jsonb;
 BEGIN
     INSERT INTO user_account (role_id, login, email, password_hash, full_name)
     VALUES ((SELECT id FROM user_role WHERE code = 'admin'), 'clean_admin', 'clean_admin@example.com', h, 'Проверочный администратор') RETURNING id INTO u_adm;
@@ -82,7 +82,9 @@ BEGIN
 
     PERFORM pg_temp.expect_error(format('SELECT fn_create_order(%s, ''[{"ticket_type_id": %s, "quantity": 1}]'')', u_buy, tt),
         'UA002', 'черновик недоступен для покупки');
+    SELECT to_jsonb(ev) INTO before_event FROM event ev WHERE id = e;
     PERFORM pg_temp.expect_error(format('UPDATE event SET status = ''finished'' WHERE id = %s', e), 'UA010', 'draft → finished запрещён таблицей переходов');
+    PERFORM pg_temp.assert((SELECT to_jsonb(ev) = before_event FROM event ev WHERE id = e), 'draft → finished: строка не изменилась');
     UPDATE event SET status = 'published' WHERE id = e;
     PERFORM pg_temp.assert((SELECT status = 'published' AND published_at IS NOT NULL FROM event WHERE id = e), 'публикация: draft → published, время публикации проставлено');
     PERFORM pg_temp.assert((SELECT count(*) FROM v_event_catalog WHERE id = e) = 1, 'опубликованное мероприятие видно в каталоге (v_event_catalog)');
