@@ -25,6 +25,11 @@ HEAD_SHA=$(git rev-parse HEAD)
 echo "HEAD: $HEAD_SHA"
 read -r -p 'Введите полный SHA актуального HEAD PR №3, сверенный отдельно: ' expected
 [[ $expected =~ ^[0-9a-f]{40}$ && $expected == "$HEAD_SHA" ]] || { echo 'СТОП: HEAD не совпадает.'; exit 1; }
+VENV="$REPO/.venv"
+[[ -x $VENV/bin/python && -f $VENV/afisha-head && $(cat "$VENV/afisha-head") == "$HEAD_SHA" ]] || { echo 'СТОП: подготовьте отдельное venv для этого HEAD.'; exit 1; }
+"$VENV/bin/python" -c 'import sys; assert sys.version_info[:2] == (3, 13) and sys.prefix != sys.base_prefix'
+"$VENV/bin/python" -m pip --isolated check
+[[ ${HOME:-} =~ ^/[a-zA-Z0-9_./-]+$ && -d $HOME && -w $HOME ]] || { echo 'СТОП: неподходящий HOME для расходного стенда.'; exit 1; }
 python3.13 - <<'PYPORT'
 import socket
 with socket.socket() as s:
@@ -34,15 +39,20 @@ with socket.socket() as s:
         raise SystemExit('СТОП: HTTPS-порт 18443 недоступен для bind')
 print('HTTPS-порт 18443 свободен на момент проверки; позднее он может быть занят.')
 PYPORT
-read -r -p 'Создать тестовый venv, установить зависимости и отдельный кластер PG17 на порту 55432? Введите ДА: ' answer
+read -r -p 'Создать под HOME отдельный расходный кластер PG17 на порту 55432 и запустить локальный smoke? Введите ДА: ' answer
 [[ $answer == ДА ]] || { echo 'Остановлено без изменений.'; exit 1; }
+unset PYTHONHOME PYTHONPATH
+export PYTHONNOUSERSITE=1
 # Не наследовать пользовательские PG-настройки, включая PGOPTIONS, SSL и пароли.
 while IFS='=' read -r var _; do
   if [[ $var == PG* || $var == AFISHA_* ]]; then unset "$var"; fi
 done < <(env)
-R=$(mktemp -d /tmp/afisha11-vm-XXXXXXXX)
+R=$(mktemp -d "${HOME%/}/afisha11-vm-XXXXXXXX")
+# Путь Unix-сокета PostgreSQL ограничен размером sockaddr_un.
+[[ ${#R} -le 80 ]] || { echo "СТОП: путь сокета слишком длинный; каталог оставлен: $R"; exit 1; }
 mkdir "$R/socket"
 chmod 700 "$R" "$R/socket"
+export TMPDIR="$R"
 export PGHOST="$R/socket" PGPORT=55432 PGUSER="$(id -un)" PGDATABASE=postgres
 APP_PID=''
 cleanup() {
@@ -58,9 +68,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 printf 'Рабочий каталог: %s\n' "$R"
-echo 'Создание venv и установка зависимостей (без sudo)...'
-python3.13 -m venv "$R/venv"
-"$R/venv/bin/python" -m pip --isolated install -r "$REPO/server/requirements.txt"
+echo 'Используется ранее подготовленное venv; установка пакетов не выполняется.'
 echo 'Создание изолированного кластера: только закрытый Unix-сокет, без TCP.'
 "$BINDIR/initdb" -D "$R/pg" --auth-local=trust --auth-host=reject --encoding=UTF8 --locale=C.UTF-8 > "$R/initdb.log"
 "$BINDIR/pg_ctl" -D "$R/pg" -l "$R/postgres.log" -o "-k $R/socket -h '' -p 55432" -w start >/dev/null
@@ -86,15 +94,15 @@ SQL
 { echo 'SET ROLE afisha_owner;'; cat "$REPO/db/out/afisha11_schema_full.sql"; } | "${PSQL[@]}" -d afisha11 > "$R/schema.log"
 echo 'Изолированная чистая схема установлена; demo-данные не загружались.'
 AFISHA_DB_DSN="postgresql://afisha_owner@/afisha11?host=$R/socket&port=$PGPORT" \
-  "$R/venv/bin/python" "$REPO/db/tools/migrate.py" verify > "$R/migration-verify.log" 2>&1
+  "$VENV/bin/python" "$REPO/db/tools/migrate.py" verify > "$R/migration-verify.log" 2>&1
 echo 'Контрольные суммы миграций: OK.'
 "${PSQL[@]}" -d afisha11 -f "$REPO/db/tests/clean_install_test.sql" > "$R/sql-clean.log" 2>&1
 "${PSQL[@]}" -d afisha11 -f "$REPO/db/tests/privileges_test.sql" > "$R/sql-privileges.log" 2>&1
 echo 'SQL clean и проверка прав: OK.'
 # Ключи создаются в памяти процесса shell: не в аргументах и не в файлах.
 export AFISHA_DB_DSN="postgresql+psycopg://afisha_app@/afisha11?host=$R/socket&port=$PGPORT"
-export AFISHA_SECRET_KEY="$("$R/venv/bin/python" -c 'import secrets;print(secrets.token_urlsafe(48))')"
-export AFISHA_JWT_SECRET="$("$R/venv/bin/python" -c 'import secrets;print(secrets.token_urlsafe(48))')"
+export AFISHA_SECRET_KEY="$("$VENV/bin/python" -c 'import secrets;print(secrets.token_urlsafe(48))')"
+export AFISHA_JWT_SECRET="$("$VENV/bin/python" -c 'import secrets;print(secrets.token_urlsafe(48))')"
 export AFISHA_SCHEDULER=0 AFISHA_AUTO_MIGRATE=0 AFISHA_PAYMENT_MODE=stub
 export AFISHA_LOG_DIR="$R/logs" AFISHA_DATA_DIR="$R/data"
 mkdir "$R/logs" "$R/data"
@@ -102,11 +110,11 @@ mkdir "$R/logs" "$R/data"
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$R/tls.key" -out "$R/tls.crt" \
   -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost' >/dev/null 2>&1
 chmod 600 "$R/tls.key"
-(cd "$REPO/server" && exec "$R/venv/bin/python" -m uvicorn app.main:app --host 127.0.0.1 --port 18443 \
+(cd "$REPO/server" && exec "$VENV/bin/python" -m uvicorn app.main:app --host 127.0.0.1 --port 18443 \
   --ssl-keyfile "$R/tls.key" --ssl-certfile "$R/tls.crt") > "$R/server.log" 2>&1 &
 APP_PID=$!
 export A11_TEST_CERT="$R/tls.crt" A11_TEST_PID="$APP_PID"
-"$R/venv/bin/python" - <<'PY'
+"$VENV/bin/python" - <<'PY'
 import json, os, ssl, time, urllib.request
 ctx = ssl.create_default_context(cafile=os.environ['A11_TEST_CERT'])
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ctx))
