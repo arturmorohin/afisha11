@@ -41,7 +41,7 @@ if [[ ${1:-} == --isolated ]]; then
       printf 'SQL clean: %s\n' "$(cat "$WORK/sql-clean.status" 2>/dev/null || printf 'не завершён')"
       printf 'SQL demo: %s\n' "$(cat "$WORK/sql-demo.status" 2>/dev/null || printf 'не завершён')"
       printf 'pytest: %s\n' "$(cat "$WORK/pytest.status" 2>/dev/null || printf 'не завершён')"
-      printf 'Миграция: не добавлена; проверка миграции не применима.\n'
+      printf 'Upgrade V017→V018: %s\n' "$(cat "$WORK/upgrade.status" 2>/dev/null || printf 'не завершён')"
       printf 'Журналы: %s/logs\n' "$WORK"
     } > "$WORK/ОТЧЁТ.txt"
     cat "$WORK/ОТЧЁТ.txt"
@@ -117,6 +117,10 @@ SQL
   "${PSQL[@]}" -d afisha_demo -f "$REPO/db/out/seed_demo.sql" >"$WORK/logs/demo-seed.log" 2>&1
   "${PSQL[@]}" -d afisha_demo -f "$REPO/db/tests/smoke_test.sql" >"$WORK/logs/sql-demo.log" 2>&1
   printf 'код 0\n' >"$WORK/sql-demo.status"
+  STAGE='V017→V018: upgrade и атомарный отказ'
+  export PATH="$B:/usr/bin:/bin"
+  "$VENV/bin/python" "$REPO/db/tests/v017_to_v018_acceptance.py" --admin-user "$PGUSER" >"$WORK/logs/upgrade.log" 2>&1
+  printf 'код 0, совместимая и несовместимая база, инъекция rollback, down/up, FTS и метаданные\n' >"$WORK/upgrade.status"
   STAGE='адресный pytest и соседняя регрессия'
   export AFISHA_TEST_DSN="postgresql+psycopg://afisha_app@/afisha_clean?host=$PGHOST&port=$PGPORT"
   cd "$REPO/server"
@@ -130,7 +134,9 @@ SQL
     tests/test_auth_acceptance.py::test_registration_duplicate_password_hash_and_login \
     tests/test_import.py::test_batches_progress_and_visibility_before_commit \
     tests/test_organizer_events.py::test_title_and_description_are_trimmed_and_limits_are_exact \
-    tests/test_admin_sync_actions.py::test_failed_retry_discard_and_reprocessing >"$WORK/logs/pytest.log" 2>&1
+    tests/test_admin_sync_actions.py::test_failed_retry_discard_and_reprocessing \
+    tests/test_external_sync.py::test_external_source_can_publish_short_title_and_missing_description \
+    tests/test_external_sync.py::test_external_title_raw_limit_is_checked_without_truncation >"$WORK/logs/pytest.log" 2>&1
   # Итог pytest содержит числа passed/skipped/warnings; полный вывод остаётся в журнале.
   "$VENV/bin/python" - "$WORK/logs/pytest.log" >"$WORK/pytest.status" <<'PY'
 import pathlib, re, sys
@@ -153,6 +159,7 @@ REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 [[ $(id -un) == serv && $(id -u) != 0 && $HOME == /home/serv ]] || { echo 'Нужен обычный пользователь serv' >&2; exit 1; }
 [[ $EXPECTED =~ ^[0-9a-f]{40}$ && $WORK == /home/serv/afisha11-pr5-* && $REPO == "$WORK/repo" ]] || { echo 'Неверная ревизия или каталог' >&2; exit 1; }
 [[ $(git -C "$REPO" rev-parse HEAD) == "$EXPECTED" && -z $(git -C "$REPO" status --porcelain) ]] || { echo 'HEAD или чистота копии не совпали' >&2; exit 1; }
+git -C "$REPO" cat-file -e '5d2b4f99ce5fef18ded05118781eb70719e7a789:db/out/afisha11_schema_full.sql' || { echo 'В Git нет V017 для теста upgrade' >&2; exit 1; }
 [[ -x "$VENV/bin/python" ]] || { echo 'Существующий venv не найден' >&2; exit 1; }
 [[ ! -e "$WORK/pgdata" && ! -e "$WORK/socket" && ! -e "$WORK/tmp" && ! -e "$WORK/logs" && ! -e "$WORK/ОТЧЁТ.txt" ]] || { echo 'Каталог уже содержит артефакты' >&2; exit 1; }
 mkdir -m 700 "$WORK/socket" "$WORK/tmp" "$WORK/logs"

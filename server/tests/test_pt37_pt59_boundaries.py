@@ -1,7 +1,7 @@
 """ПТ-37 и серверная часть ПТ-59: реальные INSERT и их диагностика на полной схеме.
 
-Два теста несовпадений намеренно фиксируют текущее поведение, а не объявляют
-ПТ-59 пройденным: см. состояние/ПТ59_СЕРВЕРНЫЙ_НАБОР.md.
+Для локальных мероприятий ранее воспроизводившиеся расхождения проверяются
+как устранённые. UI-часть ПТ-59 остаётся отдельно.
 """
 from datetime import datetime, timedelta, timezone
 
@@ -100,7 +100,8 @@ def test_pt59_registration_login(client):
 
 
 @pytest.mark.parametrize('field,value,constraint', [
-    ('title', 'Да', None), ('description', 'коротко', None),
+    ('title', 'Да', 'chk_event_local_title_length'),
+    ('description', 'коротко', 'chk_event_local_description_length'),
     ('age_limit', 7, 'chk_event_age_limit'), ('end_at', 'before_start', 'chk_event_dates_correct'),
 ])
 def test_pt59_event_fields(client, context, field, value, constraint):
@@ -114,9 +115,7 @@ def test_pt59_event_fields(client, context, field, value, constraint):
     def row(data):
         return (x['org']['id'], data['venue_id'], data['category_id'], data['title'], data['description'],
                 data['start_at'], data['end_at'], data['age_limit'])
-    # Для title и description успешный INSERT — воспроизведение расхождения, не приёмка.
-    exercise(EVENT_SQL, row(body), row(bad), '23514', constraint,
-             accepted_field=field if constraint is None else None, accepted_value=value)
+    exercise(EVENT_SQL, row(body), row(bad), '23514', constraint)
 
 
 @pytest.mark.parametrize('field,value,constraint', [

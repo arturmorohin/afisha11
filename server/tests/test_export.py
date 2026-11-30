@@ -646,7 +646,7 @@ def test_plain_user_and_anonymous_cannot_export(client, shop, make_user):
 def bulk_events(org_id, venue_id, count, prefix="Массовое "):
     db(lambda c: c.exec_driver_sql("""
         INSERT INTO event (organizer_id, venue_id, category_id, title, description, start_at, end_at, status, published_at)
-        SELECT %s, %s, 1, CAST(%s AS text) || g, 'Описание ' || g, now() + make_interval(hours => g), now() + make_interval(hours => g + 2),
+        SELECT %s, %s, 1, CAST(%s AS text) || g, 'Подробное описание мероприятия ' || g, now() + make_interval(hours => g), now() + make_interval(hours => g + 2),
                'published', now()
           FROM generate_series(1, %s) g""", (org_id, venue_id, prefix, count)))
 

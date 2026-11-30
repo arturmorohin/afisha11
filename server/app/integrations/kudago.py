@@ -258,9 +258,17 @@ def event_from(raw: Any, now: Optional[datetime] = None) -> Tuple[Optional[ExtEv
     ext = external_id(raw.get("id"))
     if ext is None:
         return None, "у события нет номера"
-    title = clean_text(raw.get("title"), 200)
+    source_title = raw.get("title")
+    # Исходное название источника не усекать до поля БД. Слишком длинная запись
+    # пропускается с причиной, даже если после удаления краевых пробелов подошла бы.
+    if isinstance(source_title, str) and len(source_title) > 200:
+        return None, "название события длиннее 200 символов"
+    title = clean_text(source_title, 200)
     if not title:
         return None, "у события нет названия"
+    title = title_case(title)
+    if len(title) > 200:  # верхний регистр Unicode может увеличить число кодовых точек
+        return None, "название события длиннее 200 символов"
     start, end, reason = pick_dates(raw.get("dates"), now)
     if reason:
         return None, reason
@@ -272,6 +280,6 @@ def event_from(raw: Any, now: Optional[datetime] = None) -> Tuple[Optional[ExtEv
     image = images[0].get("image") if isinstance(images, list) and images and isinstance(images[0], dict) else None
     slugs = [s for s in raw.get("categories", []) if isinstance(s, str)] if isinstance(raw.get("categories"), list) else []
     return ExtEvent(
-        external_id=ext, title=title_case(title), description=clean_text(raw.get("description")), start_at=start, end_at=end,
+        external_id=ext, title=title, description=clean_text(raw.get("description")), start_at=start, end_at=end,
         age_limit=age_limit(raw.get("age_restriction")), image_url=http_url(image), source_url=http_url(raw.get("site_url")),
         category_slugs=slugs, place=place, place_external_id=external_id(place_raw.get("id"))), None

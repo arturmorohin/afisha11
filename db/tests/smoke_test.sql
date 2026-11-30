@@ -74,8 +74,8 @@ BEGIN
     INSERT INTO user_account (role_id, login, email, password_hash, full_name, birth_date)
     VALUES (2, 'minor_test', 'minor@example.com', '$argon2id$v=19$m=65536,t=3,p=4$test$test', 'Тест Несовершеннолетний', current_date - interval '15 years')
     RETURNING id INTO u;
-    INSERT INTO event (organizer_id, venue_id, category_id, title, start_at, end_at, age_limit, status)
-    VALUES (3, 5, 4, 'Тест: 18+', now() + interval '5 days', now() + interval '5 days 3 hours', 18, 'published') RETURNING id INTO e;
+    INSERT INTO event (organizer_id, venue_id, category_id, title, description, start_at, end_at, age_limit, status)
+    VALUES (3, 5, 4, 'Тест: 18+', 'Подробное описание мероприятия для проверки', now() + interval '5 days', now() + interval '5 days 3 hours', 18, 'published') RETURNING id INTO e;
     INSERT INTO ticket_type (event_id, name, price, quantity_total, quantity_available) VALUES (e, 'Тест', 100, 10, 10) RETURNING id INTO tt;
     PERFORM pg_temp.expect_error(format($$SELECT fn_create_order(%s, '[{"ticket_type_id": %s, "quantity": 1}]')$$, u, tt), 'UA011', 'возрастное ограничение 18+ для пользователя 15 лет');
 END $t$;
@@ -84,8 +84,8 @@ END $t$;
 DO $t$
 DECLARE e bigint; tt bigint; o bigint;
 BEGIN
-    INSERT INTO event (organizer_id, venue_id, category_id, title, start_at, end_at, status)
-    VALUES (3, 2, 6, 'Тест: скоро начнётся', now() + interval '2 hours', now() + interval '5 hours', 'published') RETURNING id INTO e;
+    INSERT INTO event (organizer_id, venue_id, category_id, title, description, start_at, end_at, status)
+    VALUES (3, 2, 6, 'Тест: скоро начнётся', 'Подробное описание мероприятия для проверки', now() + interval '2 hours', now() + interval '5 hours', 'published') RETURNING id INTO e;
     INSERT INTO ticket_type (event_id, name, price, quantity_total, quantity_available) VALUES (e, 'Тест', 100, 10, 10) RETURNING id INTO tt;
     o := fn_create_order(1, jsonb_build_array(jsonb_build_object('ticket_type_id', tt, 'quantity', 1)));
     PERFORM fn_pay_order(o, 'sbp');
