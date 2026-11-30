@@ -17,7 +17,7 @@ import ssl
 import sys
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -41,7 +41,29 @@ def valid_contact(contact):
     return bool(re.fullmatch(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', contact)) and not contact.lower().endswith(('@example.com', '@example.org', '@example.net'))
 
 
-def bridge(contact):
+def diagnostic_403(exc, request, contact):
+    """Вывод только фиксированных или строго проверенных значений; тело не читаем."""
+    url = urlsplit(request.full_url)
+    parsed = parse_qsl(url.query, keep_blank_values=True)
+    if ((url.scheme, url.netloc, url.path) == ('https', 'kudago.com', '/public-api/v1.4/event-categories/')
+            and all(k == 'lang' and v == 'ru' for k, v in parsed) and len(parsed) <= 1):
+        shown = 'https://kudago.com' + url.path + ('?' + urlencode(parsed) if parsed else '')
+    else:
+        shown = '[URL скрыт: параметры не входят в разрешённый набор]'
+    print('KudaGo 403 — локальная диагностика:')
+    print('URL: ' + shown)
+    print('Запрос: Accept=application/json; User-Agent=Afisha11Smoke/1.0 (контакт скрыт)')
+    headers = exc.headers
+    content_type = (headers.get('Content-Type', '') if headers else '').lower().split(';', 1)[0].strip()
+    if content_type in {'application/json', 'application/problem+json', 'text/plain', 'text/html'}:
+        print('Content-Type: ' + content_type)
+    retry = headers.get('Retry-After', '') if headers else ''
+    if re.fullmatch(r'[0-9]{1,6}', retry):
+        print('Retry-After: ' + retry)
+    print('Другие заголовки и тело ответа не выводятся.')
+
+
+def bridge(contact, diagnose_403=False):
     # create_default_context всегда требует корректный доверенный сертификат и совпадение имени.
     opener = build_opener(HTTPSHandler(context=ssl.create_default_context()), NoRedirect())
     calls = set()
@@ -51,7 +73,13 @@ def bridge(contact):
         calls.add(source)
         request = Request(BASES[source] + path + '?' + urlencode(params),
                           headers={'User-Agent': 'Afisha11Smoke/1.0 (contact: ' + contact + ')', 'Accept': 'application/json'})
-        with opener.open(request, timeout=15) as response:
+        try:
+            response = opener.open(request, timeout=15)
+        except HTTPError as exc:
+            if diagnose_403 and source == 'kudago' and exc.code == 403:
+                diagnostic_403(exc, request, contact)
+            raise
+        with response:
             if response.status != 200:
                 raise RuntimeError('Источник вернул не 200')
             body = response.read(MAX_RESPONSE + 1)
@@ -66,10 +94,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--contact', required=True, help='реальный контактный email для User-Agent')
     parser.add_argument('--source', choices=['all', *BASES], default='all')
+    parser.add_argument('--diagnose-kudago-403', action='store_true', help='локально показать ограниченную диагностику HTTP 403 KudaGo; проверьте перед передачей')
     args = parser.parse_args()
     if not valid_contact(args.contact):
         parser.error('нужен реальный контактный email без управляющих символов и example-домена')
-    fetch = bridge(args.contact)
+    fetch = bridge(args.contact, diagnose_403=args.diagnose_kudago_403)
     # Адаптеры обрабатывают реальные ответы; здесь не используется DB-кеш или транспорт приложения.
     kudago.fetch_json = nominatim.fetch_json = open_meteo.fetch_json = fetch
     tasks = {

@@ -402,7 +402,8 @@ def fetch_json(code: str, path: str, params: Optional[Mapping[str, Any]] = None,
         _sleep(_retry_pause(src, attempt, resp))
 
     _set_status(src, False)
-    if allow_stale:
+    # Отказ в доступе KudaGo нельзя скрывать устаревшим кешем.
+    if allow_stale and not (code == "kudago" and failure_status == 403):
         old = _cache_stale(src, key)
         if old is not None:
             log.warning("Источник %s недоступен (%s), отдан устаревший ответ от %s", code, failure, old["fetched_at"])
