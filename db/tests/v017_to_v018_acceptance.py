@@ -62,6 +62,10 @@ def assert_unchanged(a, b):
     assert a == b, 'после отказа изменились данные/метаданные/журнал'
 
 
+def checkpoint(name):
+    print('UPGRADE_STEP=' + name, flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--admin-user', default='postgres')
@@ -83,6 +87,39 @@ def main():
         run('psql','-X','-U',args.admin_user,'-d',database,'-v','ON_ERROR_STOP=1','-f',str(ROOT/'db/out/seed_demo.sql'))
         env=os.environ.copy(); env['AFISHA_DB_DSN']=f'postgresql://afisha_owner@/{database}?host={env["PGHOST"]}'
         tool=str(ROOT/'db/tools/migrate.py')
+
+        def inject_statistics_mismatch(target):
+            # Синтетически меняем уже восстановленное свойство перед проверкой IF.
+            # Оригинальная защита должна остановить миграцию и откатить всю транзакцию.
+            before_mismatch = snapshot(args.admin_user, database)
+            with tempfile.TemporaryDirectory(prefix='a11-v018-stats-inject-') as d:
+                tmp = Path(d); (tmp/'tools').mkdir(); shutil.copy(ROOT/'db/tools/migrate.py', tmp/'tools/migrate.py')
+                shutil.copytree(ROOT/'db/out/migrations', tmp/'out/migrations')
+                mig = tmp/'out/migrations/V018__event_text_contract.up.sql'
+                text = mig.read_text(encoding='utf8')
+                needle = '    -- Отказ вместо приблизительного восстановления, даже если PostgreSQL принял DDL.'
+                assert text.count(needle) == 1
+                mig.write_text(text.replace(needle, f'    ALTER TABLE afisha.event ALTER COLUMN search_vector SET STATISTICS {target};\n' + needle), encoding='utf8')
+                result = run(sys.executable, str(tmp/'tools/migrate.py'), 'up', env=env, check=False)
+                assert result.returncode != 0 and 'свойства объектов не восстановлены точно' in result.stdout + result.stderr
+            assert_unchanged(before_mismatch, snapshot(args.admin_user, database))
+
+        # По умолчанию PG15/16 возвращает -1, а PG17+ — NULL. Оба значения
+        # должны сохраняться без переназначения и без ложного отказа.
+        checkpoint('default_statistics_mismatch_rollback_and_up_down')
+        default_before = snapshot(args.admin_user, database)
+        with psycopg.connect(user='afisha_owner', dbname=database) as c:
+            target, version = c.execute("SELECT attstattarget, current_setting('server_version_num')::int FROM pg_attribute WHERE attrelid='afisha.event'::regclass AND attname='search_vector'").fetchone()
+            assert target == (None if version >= 170000 else -1), (target, version)
+        inject_statistics_mismatch(37)
+        run(sys.executable,tool,'up',env=env); run(sys.executable,tool,'verify',env=env)
+        default_after = snapshot(args.admin_user, database)
+        for key in ('views', 'meta', 'cols', 'indexes', 'triggers', 'fts'):
+            assert default_before[key] == default_after[key], ('default', key)
+        for key in default_before['data']:
+            if key != 'schema_migration': assert default_before['data'][key] == default_after['data'][key], ('default', key)
+        run(sys.executable,tool,'down','--steps','1',env=env)
+        assert_unchanged(default_before, snapshot(args.admin_user, database))
         # Проверяем нестандартные, но поддерживаемые ACL/комментарии/options, а не только defaults.
         with psycopg.connect(user='afisha_owner',dbname=database) as c:
             c.execute("COMMENT ON COLUMN afisha.v_event_catalog.title IS 'synthetic column comment'")
@@ -95,6 +132,7 @@ def main():
             c.execute('ALTER TABLE afisha.event ALTER COLUMN search_vector SET STATISTICS 37')
         baseline=snapshot(args.admin_user,database)
         assert baseline['dtype']=='character varying(200)' and baseline['vector_ok'] is True
+        checkpoint('incompatible_data_rollback')
         # Несовместимые данные: короткое название, короткое и NULL-описание опубликованного события.
         # Маркер не должен попадать в диагностику; V018 данные не исправляет.
         marker='secret_marker_'+uuid.uuid4().hex
@@ -111,6 +149,7 @@ def main():
         with psycopg.connect(user='afisha_owner',dbname=database) as c:
             for eid,title,description in originals:
                 c.execute("UPDATE afisha.event SET title=%s,description=%s WHERE id=%s",(title,description,eid))
+        checkpoint('unknown_dependencies_rollback')
         # Неизвестный зависимый объект должен вызвать предварительный отказ.
         with psycopg.connect(user='afisha_owner',dbname=database) as c:
             c.execute('CREATE VIEW afisha.extra_v018_probe AS SELECT title FROM afisha.event')
@@ -130,7 +169,10 @@ def main():
         with psycopg.connect(user='afisha_owner',dbname=database) as c:
             assert c.execute("SELECT to_regclass('afisha.extra_v018_probe') IS NOT NULL").fetchone()[0]
             c.execute('DROP VIEW afisha.extra_v018_probe RESTRICT')
+        checkpoint('explicit_statistics_mismatch_rollback_and_injected_failure')
         before=snapshot(args.admin_user,database)
+        # Проверка сравнения и rollback для явного значения (37 → default).
+        inject_statistics_mismatch(-1)
         # Инъекция ошибки ПОСЛЕ удаления view/триггеров/search_vector в копии runner и миграции.
         with tempfile.TemporaryDirectory(prefix='a11-v018-inject-') as d:
             tmp=Path(d); (tmp/'tools').mkdir(); shutil.copy(ROOT/'db/tools/migrate.py',tmp/'tools/migrate.py')
@@ -142,6 +184,7 @@ def main():
             p=run(sys.executable,str(tmp/'tools/migrate.py'),'up',env=env,check=False)
             assert p.returncode != 0 and 'synthetic rollback probe' in p.stdout+p.stderr
         assert_unchanged(before,snapshot(args.admin_user,database))
+        checkpoint('explicit_statistics_up_verify_fts_down_up')
         run(sys.executable,tool,'up',env=env); run(sys.executable,tool,'verify',env=env)
         after=snapshot(args.admin_user,database)
         assert after['dtype']=='text' and after['vector_ok'] is True
@@ -159,6 +202,7 @@ def main():
         down=snapshot(args.admin_user,database)
         assert_unchanged(before,down)
         run(sys.executable,tool,'up',env=env);run(sys.executable,tool,'verify',env=env)
+        checkpoint('complete')
         print('V017→V018: совместимые данные, строки, результаты view, FTS, индексы, ACL, комментарии, опции, триггеры; отказ данных и неизвестной зависимости; инъекция ошибки с полным rollback; down/up и verify — OK')
     finally:
         if created:

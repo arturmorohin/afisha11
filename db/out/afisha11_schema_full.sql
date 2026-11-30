@@ -2867,7 +2867,8 @@ SELECT t.id AS ticket_id, t.ticket_code, t.status AS ticket_status, t.seat_label
            WHERE t.tgenabled IS DISTINCT FROM old.tgenabled OR pg_get_triggerdef(t.oid,false) IS DISTINCT FROM old.definition
               OR obj_description(t.oid,'pg_trigger') IS DISTINCT FROM old.comment)
        OR NOT EXISTS (SELECT 1 FROM pg_attribute col WHERE col.attrelid='afisha.event'::regclass AND col.attname='search_vector'
-           AND NOT col.attisdropped AND col.attacl IS NOT DISTINCT FROM vec_acl AND col.attstattarget=vec_stats
+           -- PG15/16: статистика по умолчанию -1; PG17+: NULL. Сравниваем NULL как значение.
+           AND NOT col.attisdropped AND col.attacl IS NOT DISTINCT FROM vec_acl AND col.attstattarget IS NOT DISTINCT FROM vec_stats
            AND col.attstorage=vec_storage AND col.attcompression=vec_compression AND col.attoptions IS NOT DISTINCT FROM vec_options
            AND col.attnotnull=vec_notnull AND col_description(col.attrelid,col.attnum) IS NOT DISTINCT FROM vec_comment)
        OR pg_get_indexdef('afisha.ft_event_search_vector'::regclass) IS DISTINCT FROM idx_def
@@ -2892,5 +2893,5 @@ $fn$;
 END
 $migration$;
 
-INSERT INTO schema_migration (version, name, checksum) VALUES ('V018', 'event_text_contract', 'af13e15c8069b5828f8834ec79a69be444a0413fef3fb70b9943fce30a8d946a') ON CONFLICT DO NOTHING;
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V018', 'event_text_contract', '942540607f46277bf8d34c49ad4626f28ad30f45f386380905194fc7ed39f0d9') ON CONFLICT DO NOTHING;
 

@@ -325,7 +325,8 @@ SELECT t.id AS ticket_id, t.ticket_code, t.status AS ticket_status, t.seat_label
            WHERE t.tgenabled IS DISTINCT FROM old.tgenabled OR pg_get_triggerdef(t.oid,false) IS DISTINCT FROM old.definition
               OR obj_description(t.oid,'pg_trigger') IS DISTINCT FROM old.comment)
        OR NOT EXISTS (SELECT 1 FROM pg_attribute col WHERE col.attrelid='afisha.event'::regclass AND col.attname='search_vector'
-           AND NOT col.attisdropped AND col.attacl IS NOT DISTINCT FROM vec_acl AND col.attstattarget=vec_stats
+           -- PG15/16: статистика по умолчанию -1; PG17+: NULL. Сравниваем NULL как значение.
+           AND NOT col.attisdropped AND col.attacl IS NOT DISTINCT FROM vec_acl AND col.attstattarget IS NOT DISTINCT FROM vec_stats
            AND col.attstorage=vec_storage AND col.attcompression=vec_compression AND col.attoptions IS NOT DISTINCT FROM vec_options
            AND col.attnotnull=vec_notnull AND col_description(col.attrelid,col.attnum) IS NOT DISTINCT FROM vec_comment)
        OR pg_get_indexdef('afisha.ft_event_search_vector'::regclass) IS DISTINCT FROM idx_def
