@@ -6,18 +6,35 @@ umask 077
 cd "$(dirname "$0")/../.."
 REPO=$PWD
 [[ $(id -u) -ne 0 ]] || { echo 'СТОП: запускайте обычным пользователем, не root.'; exit 1; }
-for tool in python3 git pg_config openssl locale mktemp; do
+for tool in python3.13 git openssl locale mktemp; do
   command -v "$tool" >/dev/null || { echo "СТОП: отсутствует $tool"; exit 1; }
 done
-BINDIR=$(pg_config --bindir)
-for tool in initdb pg_ctl psql; do
+BINDIR=/usr/lib/postgresql/17/bin
+for tool in initdb pg_ctl psql postgres; do
   [[ -x "$BINDIR/$tool" ]] || { echo "СТОП: нет $BINDIR/$tool"; exit 1; }
 done
-"$BINDIR/initdb" --version
+"$BINDIR/initdb" --version | grep -E '^initdb \(PostgreSQL\) 17\.' || { echo 'СТОП: требуется PostgreSQL 17'; exit 1; }
+for ext in pgcrypto pg_trgm; do
+  [[ -r /usr/share/postgresql/17/extension/$ext.control && -r /usr/lib/postgresql/17/lib/$ext.so ]] || { echo "СТОП: нет файлов расширения $ext для PG17"; exit 1; }
+done
+python3.13 -c 'import sys; assert sys.version_info[:2] == (3, 13)'
 locale -a | grep -Eiq '^C\.(utf8|utf-8)$' || { echo 'СТОП: нет локали C.UTF-8'; exit 1; }
 [[ -z $(git status --porcelain) ]] || { echo 'СТОП: рабочее дерево не чистое.'; exit 1; }
-echo "HEAD: $(git rev-parse HEAD)"
-read -r -p 'HEAD проверен по PR №3, расходный локальный кластер можно создать? Введите ДА: ' answer
+git merge-base --is-ancestor 6a3dd939002017491e8db64c2c8734b85355bc7e HEAD || { echo 'СТОП: отсутствует проверенный код PR №3'; exit 1; }
+HEAD_SHA=$(git rev-parse HEAD)
+echo "HEAD: $HEAD_SHA"
+read -r -p 'Введите полный SHA актуального HEAD PR №3, сверенный отдельно: ' expected
+[[ $expected =~ ^[0-9a-f]{40}$ && $expected == "$HEAD_SHA" ]] || { echo 'СТОП: HEAD не совпадает.'; exit 1; }
+python3.13 - <<'PYPORT'
+import socket
+with socket.socket() as s:
+    try:
+        s.bind(('127.0.0.1', 18443))
+    except OSError:
+        raise SystemExit('СТОП: HTTPS-порт 18443 недоступен для bind')
+print('HTTPS-порт 18443 свободен на момент проверки; позднее он может быть занят.')
+PYPORT
+read -r -p 'Создать тестовый venv, установить зависимости и отдельный кластер PG17 на порту 55432? Введите ДА: ' answer
 [[ $answer == ДА ]] || { echo 'Остановлено без изменений.'; exit 1; }
 # Не наследовать пользовательские PG-настройки, включая PGOPTIONS, SSL и пароли.
 while IFS='=' read -r var _; do
@@ -26,7 +43,7 @@ done < <(env)
 R=$(mktemp -d /tmp/afisha11-vm-XXXXXXXX)
 mkdir "$R/socket"
 chmod 700 "$R" "$R/socket"
-export PGHOST="$R/socket" PGPORT=5432 PGUSER="$(id -un)" PGDATABASE=postgres
+export PGHOST="$R/socket" PGPORT=55432 PGUSER="$(id -un)" PGDATABASE=postgres
 APP_PID=''
 cleanup() {
   local rc=$?
@@ -42,11 +59,11 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 printf 'Рабочий каталог: %s\n' "$R"
 echo 'Создание venv и установка зависимостей (без sudo)...'
-python3 -m venv "$R/venv"
+python3.13 -m venv "$R/venv"
 "$R/venv/bin/python" -m pip --isolated install -r "$REPO/server/requirements.txt"
 echo 'Создание изолированного кластера: только закрытый Unix-сокет, без TCP.'
 "$BINDIR/initdb" -D "$R/pg" --auth-local=trust --auth-host=reject --encoding=UTF8 --locale=C.UTF-8 > "$R/initdb.log"
-"$BINDIR/pg_ctl" -D "$R/pg" -l "$R/postgres.log" -o "-k $R/socket -h '' -p 5432" -w start >/dev/null
+"$BINDIR/pg_ctl" -D "$R/pg" -l "$R/postgres.log" -o "-k $R/socket -h '' -p 55432" -w start >/dev/null
 PSQL=("$BINDIR/psql" -X -v ON_ERROR_STOP=1 -q)
 "${PSQL[@]}" -d postgres <<'SQL'
 CREATE ROLE afisha_owner LOGIN;
@@ -68,11 +85,14 @@ GRANT CREATE ON SCHEMA public TO afisha_owner;
 SQL
 { echo 'SET ROLE afisha_owner;'; cat "$REPO/db/out/afisha11_schema_full.sql"; } | "${PSQL[@]}" -d afisha11 > "$R/schema.log"
 echo 'Изолированная чистая схема установлена; demo-данные не загружались.'
+AFISHA_DB_DSN="postgresql://afisha_owner@/afisha11?host=$R/socket&port=$PGPORT" \
+  "$R/venv/bin/python" "$REPO/db/tools/migrate.py" verify > "$R/migration-verify.log" 2>&1
+echo 'Контрольные суммы миграций: OK.'
 "${PSQL[@]}" -d afisha11 -f "$REPO/db/tests/clean_install_test.sql" > "$R/sql-clean.log" 2>&1
 "${PSQL[@]}" -d afisha11 -f "$REPO/db/tests/privileges_test.sql" > "$R/sql-privileges.log" 2>&1
 echo 'SQL clean и проверка прав: OK.'
 # Ключи создаются в памяти процесса shell: не в аргументах и не в файлах.
-export AFISHA_DB_DSN="postgresql+psycopg://afisha_app@/afisha11?host=$R/socket"
+export AFISHA_DB_DSN="postgresql+psycopg://afisha_app@/afisha11?host=$R/socket&port=$PGPORT"
 export AFISHA_SECRET_KEY="$("$R/venv/bin/python" -c 'import secrets;print(secrets.token_urlsafe(48))')"
 export AFISHA_JWT_SECRET="$("$R/venv/bin/python" -c 'import secrets;print(secrets.token_urlsafe(48))')"
 export AFISHA_SCHEDULER=0 AFISHA_AUTO_MIGRATE=0 AFISHA_PAYMENT_MODE=stub
