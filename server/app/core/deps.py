@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from fastapi import Depends, Request
+from fastapi.security import HTTPBearer
 
 from ..db import sql as q
 from ..db.session import run_tx
@@ -132,7 +133,11 @@ def _touch_session(session_id: int) -> None:
         pass
 
 
-def current_user(request: Request) -> CurrentUser:
+# Объявляет Bearer в OpenAPI/Swagger. Разбор и ошибки по-прежнему обрабатывает _bearer.
+_swagger_bearer = HTTPBearer(auto_error=False)
+
+
+def current_user(request: Request, _documented_bearer=Depends(_swagger_bearer)) -> CurrentUser:
     cached = getattr(request.state, "user", None)
     if cached is not None:
         return cached

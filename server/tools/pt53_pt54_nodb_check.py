@@ -63,3 +63,23 @@ def test_request_id_401_and_log(app_and_client, monkeypatch, incoming, bad_gener
 def test_supplied_safe_request_id_401(app_and_client):
     _, client = app_and_client
     request_tests.test_safe_supplied_request_id_is_retained(client)
+
+
+def test_swagger_bearer_contract_and_runtime(app_and_client, monkeypatch):
+    from fastapi import Depends
+    from app.core import deps
+    app, client = app_and_client
+    scheme = app.openapi()['components']['securitySchemes']['HTTPBearer']
+    assert scheme['type'] == 'http' and scheme['scheme'] == 'bearer'
+    assert {'HTTPBearer': []} in app.openapi()['paths']['/api/v1/orders']['post']['security']
+    assert not app.openapi()['paths']['/api/v1/auth/login']['post'].get('security')
+    @app.get('/auth-probe')
+    def probe(user=Depends(deps.current_user)):
+        return {'id': user.id}
+    monkeypatch.setattr(deps.security, 'decode_token', lambda secret, token, kind: {'uid': 1, 'sid': 2} if token == 'valid-test' else (_ for _ in ()).throw(deps.security.TokenError('invalid')))
+    from types import SimpleNamespace
+    monkeypatch.setattr(deps, 'load_user', lambda payload, request: SimpleNamespace(id=1, role='user', must_change_password=False, two_factor_enabled=False))
+    assert client.get('/auth-probe').status_code == 401
+    assert client.get('/auth-probe', headers={'Authorization': 'Basic valid-test'}).status_code == 401
+    assert client.get('/auth-probe', headers={'Authorization': 'Bearer invalid'}).status_code == 401
+    assert client.get('/auth-probe', headers={'Authorization': 'Bearer valid-test'}).json() == {'id': 1}
