@@ -121,6 +121,8 @@ def test_pt26_real_transport_retry_timeout_recovery_and_denial(client, make_sour
         assert len(requests_for(upstream, '/deny')) == 1
         assert logs(src)[-1][0:2] == (1, 403)
         assert all(key not in str(r) for r in logs(src))
+        from tests.ext_support import logs_text
+        assert key not in logs_text()
         print('PT26 recovery_attempts=2 denial_attempts=1 credentials_in_request_log=0')
     finally:
         http.reset()
@@ -239,6 +241,8 @@ def test_pt55_json_correlation_rotation_and_synthetic_secrets(client, make_user,
                        json={'method': 'card', 'gateway_token': gateway_ok})
         assert paid.json()['status'] == 'paid'
         logger.info('pt55-mask-control email=%s phone=%s card=%s', email, phone, card)
+        logger.info('pt55-secret-mask password=%s api_key=%s Authorization: Bearer %s gateway_token=%s',
+                    password, api_key, token, gateway_ok)
         for handler_ in logger.handlers:
             handler_.flush()
         paths = sorted(logdir.glob('afisha.log*'))
@@ -251,6 +255,8 @@ def test_pt55_json_correlation_rotation_and_synthetic_secrets(client, make_user,
         assert records and all({'ts', 'level', 'logger', 'msg'} <= set(record) for record in records)
         masked = [r['msg'] for r in records if 'pt55-mask-control' in r['msg']]
         assert len(masked) == 1 and masked[0].count('***') >= 3
+        masked_secrets = [r['msg'] for r in records if 'pt55-secret-mask' in r['msg']]
+        assert len(masked_secrets) == 1 and masked_secrets[0].count('***') >= 4
         by_rid = {r['request_id']: r for r in records if r.get('logger') == 'afisha.http'}
         for rid, status in expected.items():
             assert rid in by_rid and by_rid[rid]['status'] == status
