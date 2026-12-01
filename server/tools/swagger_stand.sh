@@ -80,7 +80,7 @@ SQL
   export AFISHA_SECRET_KEY="$("$V/bin/python" -c 'import secrets;print(secrets.token_urlsafe(32))')"
   export AFISHA_JWT_SECRET="$("$V/bin/python" -c 'import secrets;print(secrets.token_urlsafe(32))')"
   export AFISHA_LOG_DIR="$WORK/check/app-logs" AFISHA_DATA_DIR="$WORK/check/data-files"
-  "$V/bin/python" -m uvicorn app.main:get_app --factory --uds "$WORK/check/app.sock" --no-access-log >"$WORK/check/logs/server.log" 2>&1 & SERVER_PID=$!
+  "$V/bin/python" -m uvicorn tools.swagger_wrapper:create_stand_app --factory --uds "$WORK/check/app.sock" --no-access-log >"$WORK/check/logs/server.log" 2>&1 & SERVER_PID=$!
   run fixture "$V/bin/python" "$REPO/server/tools/swagger_fixture.py" create "$WORK"
   mark server PASS 0
   cat "$WORK/check/logs/fixture.log"
@@ -94,7 +94,7 @@ SQL
 На Windows в другом PowerShell запустите, указав адрес Debian:
   ssh -N -L 127.0.0.1:18765:$WORK/check/app.sock serv@АДРЕС_ВМ
 Не закрывая туннель, откройте http://127.0.0.1:18765/api/v1/docs
-Swagger UI использует внешние CSS/JS из CDN FastAPI: если интерфейс не загрузился, отметьте NOT RUN.
+CSS/JS Swagger UI для стенда предоставляются локально; если интерфейс не загрузился, отметьте NOT RUN.
 В другом терминале Debian: cat $WORK/check/credentials.txt (только тестовый пароль, не отправлять его).
 В Swagger выполните POST /auth/login, скопируйте access_token в Authorize как Bearer.
 В POST /orders -> Try it out введите ровно один раз:

@@ -34,6 +34,17 @@ def main():
                 time.sleep(.5)
             else:
                 raise RuntimeError('сервер не готов')
+            docs = client.get('/api/v1/docs')
+            schema = client.get('/api/v1/openapi.json')
+            if docs.status_code != 200 or '/__stand/swagger-ui-bundle.js' not in docs.text or schema.status_code != 200:
+                raise RuntimeError('локальные docs/OpenAPI недоступны')
+            spec = schema.json()
+            if {'HTTPBearer': []} not in spec['paths']['/api/v1/orders']['post']['security']:
+                raise RuntimeError('в OpenAPI нет Bearer заказа')
+            for asset in ('swagger-ui-bundle.js', 'swagger-ui.css'):
+                if client.get('/__stand/' + asset).status_code != 200:
+                    raise RuntimeError('локальный ресурс Swagger недоступен')
+            print('LOCAL_DOCS_OPENAPI_ASSETS=PASS')
             password = 'Aa9' + secrets.token_urlsafe(18)
             login = 'swagger' + secrets.token_hex(6)
             r = client.post('/api/v1/auth/register', json={'login': login, 'password': password,
