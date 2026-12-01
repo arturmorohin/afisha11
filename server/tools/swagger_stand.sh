@@ -88,6 +88,13 @@ SQL
     echo 'NOT RUN: этот тест сначала устанавливает исходную V018; версия сервера не входит в проверенный список' >"$WORK/check/logs/legacy_v018.log"
     mark legacy_v018 NOT_RUN -
   fi
+  if [[ -x /usr/lib/postgresql/16/bin/postgres ]]; then
+    [[ $(/usr/lib/postgresql/16/bin/postgres --version) == 'postgres (PostgreSQL) 16.'* ]] || { mark pg16_optional FAIL 1; exit 1; }
+    run pg16_optional bash "$REPO/db/tests/optional_pg_compat.sh" "$REPO" "$WORK" /usr/lib/postgresql/16/bin "$V/bin/python"
+  else
+    echo 'NOT RUN: установленный PostgreSQL 16 не обнаружен; установка не выполнялась' >"$WORK/check/logs/pg16_optional.log"
+    mark pg16_optional NOT_RUN -
+  fi
   cd "$REPO/server"
   export AFISHA_TEST_DSN="postgresql+psycopg://afisha_app@/afisha_check?host=$PGHOST&port=$PGPORT"
   run auth "$V/bin/python" -m pytest -q tests/test_bearer_contract_db.py tests/test_auth_acceptance.py
@@ -164,7 +171,7 @@ report() {
   trap - EXIT INT TERM HUP
   {
     echo "HEAD=$EXPECTED"; "$V/bin/python" --version; "$B/postgres" --version
-    for n in preconditions network isolation initdb start_db identity roles extensions schema clean_sql migration_verify migration_up_noop policy_tests v018_probe v018_upgrade legacy_v018 auth server fixture negative_verify automatic browser verify stop_server stop_db; do
+    for n in preconditions network isolation initdb start_db identity roles extensions schema clean_sql migration_verify migration_up_noop policy_tests v018_probe v018_upgrade legacy_v018 pg16_optional auth server fixture negative_verify automatic browser verify stop_server stop_db; do
       state=NOT_RUN; code=-; if [[ -f "$WORK/check/status/$n" ]]; then read -r state code <"$WORK/check/status/$n"; fi
       [[ $state != NOT_RUN ]] || state='NOT RUN'; echo "$n=$state CODE=$code"
     done
