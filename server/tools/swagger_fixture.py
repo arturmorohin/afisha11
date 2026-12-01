@@ -44,7 +44,7 @@ def main():
             with psycopg.connect(dbname='afisha_check') as conn:
                 conn.execute('SET search_path=afisha,public')
                 organizer = conn.execute("""INSERT INTO user_account(role_id,login,email,password_hash,full_name)
-                    SELECT id, 'stand-organizer', 'stand-organizer@example.test', 'unused', 'Тестовый организатор'
+                    SELECT id, 'stand_organizer', 'stand-organizer@example.test', 'unused', 'Тестовый организатор'
                       FROM user_role WHERE code='organizer' RETURNING id""").fetchone()[0]
                 venue = conn.execute("""INSERT INTO venue(city_id,name,address,capacity,is_ready)
                     VALUES (1,'Проверочная площадка','Проверочная 1',100,true) RETURNING id""").fetchone()[0]
