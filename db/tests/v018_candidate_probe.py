@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Предварительный прямой SQL-контроль пробного V018; НЕ тест checksum/migrate.py.
+"""V018: отрицательные SQL-пробы и положительный up/verify/down через мигратор.
 
 Требуется собственный расходный кластер, PGHOST указывает на его Unix-сокет,
 роли afisha_owner/afisha_app/afisha_readonly/afisha_backup уже существуют.
-Создаёт и удаляет только новую базу с непредсказуемым именем. Для будущего
-штатного мигратора и полного install нужна отдельная приёмочная матрица.
+Создаёт и удаляет только новую базу с непредсказуемым именем. Отдельно требуются clean install и проверки policy/старого варианта.
 """
 import argparse
 import os
@@ -120,14 +119,23 @@ def main():
                 c.rollback()
         assert before == snapshot(args.admin_user, db), 'принудительная ошибка не откатилась'
         print('FORCED_FAILURE_ROLLBACK=PASS', flush=True)
-        with psycopg.connect(user='afisha_owner', dbname=db) as c:
-            c.execute('SET search_path = afisha, public'); c.execute(fixed)
+        env = os.environ.copy()
+        env['AFISHA_DB_DSN'] = f"postgresql://afisha_owner@/{db}?host={env['PGHOST']}&port={env.get('PGPORT', '5432')}"
+        tool = ROOT/'db/tools/migrate.py'
+        def migrate(*arguments):
+            result = subprocess.run([sys.executable, str(tool), *arguments], env=env, capture_output=True, text=True)
+            if result.returncode:
+                raise RuntimeError(f'migrate {arguments}: {result.stdout} {result.stderr}')
+        migrate('up')
+        migrate('verify')
+        migrate('up')
         after = snapshot(args.admin_user, db)
         assert after['dtype'] == 'text' and after['vector_ok']
         for key in ('meta', 'cols', 'indexes', 'triggers', 'fts'):
             assert norm(before)[key] == norm(after)[key], key
         for key in before['data']:
-            assert before['data'][key] == after['data'][key], key
+            if key != 'schema_migration':
+                assert before['data'][key] == after['data'][key], key
         print('CANDIDATE_UP_DATA_METADATA_FTS=PASS', flush=True)
         # Синтетическая несовместимость: подмена ограничения только в расходной БД,
         # затем строка >200. Down обязан откатить также DROP других ограничений.
@@ -150,11 +158,12 @@ def main():
             c.execute('ALTER TABLE afisha.event ADD CONSTRAINT chk_event_title_raw_length CHECK (char_length(title) <= 200)')
         # updated_at меняется при тестовых UPDATE; используем новую data-снимок.
         current = snapshot(args.admin_user, db)
-        with psycopg.connect(user='afisha_owner', dbname=db) as c:
-            c.execute(down)
+        migrate('down', '--steps', '1')
+        migrate('verify')
         final = norm(snapshot(args.admin_user, db))
         expected = norm(before)
-        expected['data'] = current['data']
+        expected['data'] = dict(current['data'])
+        expected['data']['schema_migration'] = before['data']['schema_migration']
         assert expected == final, 'down не восстановил данные и метаданные'
         print('INCOMPATIBLE_DOWN_ROLLBACK=PASS', flush=True)
         print('CANDIDATE_DOWN=PASS', flush=True)

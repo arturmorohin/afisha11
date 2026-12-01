@@ -15,6 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 import spec  # noqa
+import v018_policy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "src")
@@ -211,14 +212,25 @@ def build():
         ("V015", "two_factor_replay", "V015_two_factor_replay.up.sql", "V015_two_factor_replay.down.sql"),
         ("V016", "payment_idempotency", "V016_payment_idempotency.up.sql", "V016_payment_idempotency.down.sql"),
         ("V017", "order_creation_idempotency", "V017_order_creation_idempotency.up.sql", "V017_order_creation_idempotency.down.sql"),
-        ("V018", "event_text_contract", "V018_event_text_contract.up.sql", "V018_event_text_contract.down.sql"),
+        ("V018", "event_text_contract", "V018_event_text_contract.pg_attver.up.sql", "V018_event_text_contract.down.sql"),
     ]:
         up = read_src(upf)
         down = read_src(downf)
         if ver == "V009":
             up = up.replace("-- {{COLUMN_GRANTS}}", column_grants())
-        migrations.append((ver, name, header(ver, name, "up") + "SET search_path = afisha, public;\n\n" + up,
-                           header(ver, name, "down") + "SET search_path = afisha, public;\n\n" + down))
+        out_up = header(ver, name, "up") + "SET search_path = afisha, public;\n\n" + up
+        out_down = header(ver, name, "down") + "SET search_path = afisha, public;\n\n" + down
+        if ver == "V018":
+            # These are release hashes, not hashes accepted from the current files.
+            if hashlib.sha256(out_up.encode()).hexdigest() != v018_policy.FIXED_UP:
+                raise ValueError("V018: неутверждённый up")
+            if hashlib.sha256(out_down.encode()).hexdigest() != v018_policy.ORIGINAL_DOWN:
+                raise ValueError("V018: неутверждённый down")
+            for name_, digest in (("V018.original.up.sql", v018_policy.ORIGINAL_UP),
+                                  ("V018.original.down.sql", v018_policy.ORIGINAL_DOWN),
+                                  ("V018.compat_helper.sql", v018_policy.COMPAT_HELPER)):
+                v018_policy.checked(os.path.join(HERE, "approved_v018", name_), digest)
+        migrations.append((ver, name, out_up, out_down))
 
     # ---- запись
     for f in os.listdir(MIG) if os.path.isdir(MIG) else []:

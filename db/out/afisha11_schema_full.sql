@@ -2579,13 +2579,17 @@ BEGIN
 CREATE FUNCTION fn_v018_change_title_type(target text) RETURNS void LANGUAGE plpgsql AS $fn$
 DECLARE
     r record; a record; q text; opts text; grantee text;
-    vec_expr text; vec_comment text; vec_acl aclitem[]; vec_stats integer; vec_storage "char"; vec_compression "char"; vec_options text[]; vec_notnull boolean; idx_def text; idx_comment text;
+    vec_expr text; vec_comment text; vec_acl aclitem[]; vec_stats integer; vec_storage "char"; vec_compression "char"; vec_options text[]; restored_options text[]; vec_notnull boolean; idx_def text; idx_comment text;
     vec_num smallint; title_num smallint; saved_expr jsonb; new_expr text;
     expected_views text[] := ARRAY['v_event_catalog','v_event_sales','v_event_trash','v_order_summary','v_review_queue','v_user_ticket'];
     expected_triggers text[] := ARRAY['trg_event_audit','trg_event_set_updated_at'];
 BEGIN
     IF target NOT IN ('text', 'character varying(200)') THEN RAISE EXCEPTION 'V018: недопустимый тип'; END IF;
     LOCK TABLE event IN ACCESS EXCLUSIVE MODE;
+    -- PostgreSQL может молча отбросить конечные пробелы при преобразовании в varchar(200).
+    -- Проверка до DDL защищает и БД с изменённым/отсутствующим ограничением.
+    IF target = 'character varying(200)' AND EXISTS (SELECT 1 FROM event WHERE char_length(title)>200)
+    THEN RAISE EXCEPTION 'V018: откат невозможен: длина title превышает 200 символов; данные не изменены'; END IF;
     SELECT attnum INTO vec_num FROM pg_attribute WHERE attrelid='afisha.event'::regclass AND attname='search_vector' AND NOT attisdropped;
     SELECT attnum INTO title_num FROM pg_attribute WHERE attrelid='afisha.event'::regclass AND attname='title' AND NOT attisdropped;
     SELECT pg_get_expr(d.adbin,d.adrelid), col_description(d.adrelid,d.adnum),
@@ -2594,6 +2598,16 @@ BEGIN
       FROM pg_attribute col JOIN pg_attrdef d ON d.adrelid=col.attrelid AND d.adnum=col.attnum
      WHERE col.attrelid='afisha.event'::regclass AND col.attnum=vec_num
        AND col.atttypid='pg_catalog.tsvector'::regtype AND col.attgenerated='s';
+    -- PostgreSQL хранит зарезервированную внутреннюю версию как pg_attver=<uint>.
+    -- Только этот точный ключ исключается; неизвестные и пользовательские опции сохраняются.
+    IF (SELECT count(*) FROM unnest(vec_options) x WHERE split_part(x,'=',1)='pg_attver') > 1
+       OR EXISTS (SELECT 1 FROM unnest(vec_options) x WHERE split_part(x,'=',1)='pg_attver'
+                     AND CASE WHEN x ~ '^pg_attver=[0-9]+$'
+                              THEN substring(x FROM 11)::numeric > 18446744073709551615
+                              ELSE true END)
+    THEN RAISE EXCEPTION 'V018: некорректная внутренняя версия атрибута'; END IF;
+    SELECT array_agg(x ORDER BY n) INTO vec_options
+      FROM unnest(vec_options) WITH ORDINALITY AS o(x,n) WHERE split_part(x,'=',1) <> 'pg_attver';
     IF vec_expr IS NULL OR EXISTS (SELECT 1 FROM aclexplode(vec_acl) x
         WHERE x.grantor <> (SELECT relowner FROM pg_class WHERE oid='afisha.event'::regclass)) THEN
         RAISE EXCEPTION 'V018: нестандартный search_vector или grantor прав';
@@ -2853,6 +2867,16 @@ SELECT t.id AS ticket_id, t.ticket_code, t.status AS ticket_status, t.seat_label
             END LOOP;
         END LOOP;
     END LOOP;
+    SELECT col.attoptions INTO restored_options FROM pg_attribute col
+     WHERE col.attrelid='afisha.event'::regclass AND col.attname='search_vector' AND NOT col.attisdropped;
+    IF (SELECT count(*) FROM unnest(restored_options) x WHERE split_part(x,'=',1)='pg_attver') > 1
+       OR EXISTS (SELECT 1 FROM unnest(restored_options) x WHERE split_part(x,'=',1)='pg_attver'
+                     AND CASE WHEN x ~ '^pg_attver=[0-9]+$'
+                              THEN substring(x FROM 11)::numeric > 18446744073709551615
+                              ELSE true END)
+    THEN RAISE EXCEPTION 'V018: некорректная восстановленная внутренняя версия атрибута'; END IF;
+    SELECT array_agg(x ORDER BY n) INTO restored_options
+      FROM unnest(restored_options) WITH ORDINALITY AS o(x,n) WHERE split_part(x,'=',1) <> 'pg_attver';
     -- Отказ вместо приблизительного восстановления, даже если PostgreSQL принял DDL.
     IF EXISTS (SELECT 1 FROM v018_views old JOIN pg_class c ON c.oid=format('afisha.%I',old.relname)::regclass
         WHERE c.relowner IS DISTINCT FROM old.relowner OR c.relacl IS DISTINCT FROM old.relacl
@@ -2869,7 +2893,7 @@ SELECT t.id AS ticket_id, t.ticket_code, t.status AS ticket_status, t.seat_label
        OR NOT EXISTS (SELECT 1 FROM pg_attribute col WHERE col.attrelid='afisha.event'::regclass AND col.attname='search_vector'
            -- PG15/16: статистика по умолчанию -1; PG17+: NULL. Сравниваем NULL как значение.
            AND NOT col.attisdropped AND col.attacl IS NOT DISTINCT FROM vec_acl AND col.attstattarget IS NOT DISTINCT FROM vec_stats
-           AND col.attstorage=vec_storage AND col.attcompression=vec_compression AND col.attoptions IS NOT DISTINCT FROM vec_options
+           AND col.attstorage=vec_storage AND col.attcompression=vec_compression AND restored_options IS NOT DISTINCT FROM vec_options
            AND col.attnotnull=vec_notnull AND col_description(col.attrelid,col.attnum) IS NOT DISTINCT FROM vec_comment)
        OR pg_get_indexdef('afisha.ft_event_search_vector'::regclass) IS DISTINCT FROM idx_def
        OR obj_description('afisha.ft_event_search_vector'::regclass,'pg_class') IS DISTINCT FROM idx_comment
@@ -2893,5 +2917,5 @@ $fn$;
 END
 $migration$;
 
-INSERT INTO schema_migration (version, name, checksum) VALUES ('V018', 'event_text_contract', '942540607f46277bf8d34c49ad4626f28ad30f45f386380905194fc7ed39f0d9') ON CONFLICT DO NOTHING;
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V018', 'event_text_contract', 'eb318bad54c9992c0ed5cd39ec4f27116f76127b131007c2173fcf2a8ec8164d') ON CONFLICT DO NOTHING;
 

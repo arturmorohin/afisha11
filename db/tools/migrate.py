@@ -23,6 +23,9 @@ import time
 
 import psycopg
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import v018_policy
+
 MIG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "out", "migrations")
 if not os.path.isdir(MIG_DIR):
     MIG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "migrations")
@@ -53,7 +56,50 @@ def load():
         text = open(up, encoding="utf-8").read()
         items.append(dict(version=m.group(1), name=m.group(2), up=text, down_path=down,
                           checksum=hashlib.sha256(text.encode("utf-8")).hexdigest()))
+    # Only V018 has two approved up variants. All four files are checked on
+    # every command, never using a digest computed from a file as the policy.
+    matches = [it for it in items if it['version'] == 'V018']
+    if len(matches) != 1 or matches[0]['name'] != 'event_text_contract':
+        raise ValueError('V018: отсутствует или неоднозначен исправленный артефакт')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    saved = os.path.join(root, 'approved_v018')
+    orig = v018_policy.checked(os.path.join(saved, 'V018.original.up.sql'), v018_policy.ORIGINAL_UP)
+    v018_policy.checked(os.path.join(saved, 'V018.original.down.sql'), v018_policy.ORIGINAL_DOWN)
+    compat = v018_policy.checked(os.path.join(saved, 'V018.compat_helper.sql'), v018_policy.COMPAT_HELPER)
+    fixed = v018_policy.checked(os.path.join(MIG_DIR, 'V018__event_text_contract.up.sql'), v018_policy.FIXED_UP)
+    down = v018_policy.checked(os.path.join(MIG_DIR, 'V018__event_text_contract.down.sql'), v018_policy.ORIGINAL_DOWN)
+    # Execute the checked bytes, not a second, potentially different file read.
+    matches[0]['up'] = fixed
+    matches[0]['checksum'] = v018_policy.FIXED_UP
+    matches[0]['v018_down'] = down
+    matches[0]['v018_bodies'] = {v018_policy.ORIGINAL_UP: v018_policy.body(orig),
+                                  v018_policy.FIXED_UP: v018_policy.body(fixed)}
+    matches[0]['v018_compat'] = compat
     return items
+
+
+def checksum_matches(it, recorded):
+    return recorded in v018_policy.APPROVED_UP if it['version'] == 'V018' else recorded == it['checksum']
+
+
+def v018_prepare_down(cur, it, recorded):
+    if not checksum_matches(it, recorded):
+        raise ValueError('V018: неизвестная контрольная сумма в журнале')
+    # Keep helper identity, ACL and its expression comment. Verify the actual
+    # database helper, not only the migration journal, before replacing it.
+    cur.execute('LOCK TABLE afisha.event IN ACCESS EXCLUSIVE MODE')
+    cur.execute("""SELECT p.prosrc, pg_get_userbyid(p.proowner)=current_user,
+                          p.proowner=(SELECT relowner FROM pg_class WHERE oid='afisha.event'::regclass),
+                          l.lanname, p.prorettype='pg_catalog.void'::regtype,
+                          p.prokind, p.provolatile, p.proparallel, p.proisstrict,
+                          p.prosecdef, p.proleakproof, p.proconfig
+                     FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang
+                    WHERE p.oid=to_regprocedure('afisha.fn_v018_change_title_type(text)')""")
+    actual = cur.fetchone()
+    expected = (it['v018_bodies'][recorded], True, True, 'plpgsql', True, 'f', 'v', 'u', False, False, False, None)
+    if actual != expected:
+        raise ValueError('V018: функция отката не соответствует утверждённому состоянию; изменения запрещены')
+    cur.execute(it['v018_compat'])
 
 
 def connect():
@@ -80,7 +126,7 @@ def cmd_status(conn, _):
     for it in items:
         st = done.get(it["version"])
         mark = "применена" if st else "ожидает"
-        if st and st[0] != it["checksum"]:
+        if st and not checksum_matches(it, st[0]):
             mark = "ИЗМЕНЕНА!"
         print(f"{it['version']:8} {it['name']:22} {mark:14} {st[1].strftime('%Y-%m-%d %H:%M') if st else ''}")
 
@@ -88,13 +134,16 @@ def cmd_status(conn, _):
 def cmd_up(conn, args):
     items = load()
     with conn.cursor() as cur:
+        done = applied(cur)
+        v018 = next(i for i in items if i['version'] == 'V018')
+        if 'V018' in done and not checksum_matches(v018, done['V018'][0]):
+            sys.exit('V018: неизвестная контрольная сумма в журнале')
         cur.execute(BOOTSTRAP)
         conn.commit()
-        done = applied(cur)
     count = 0
     for it in items:
         if it["version"] in done:
-            if done[it["version"]][0] != it["checksum"]:
+            if not checksum_matches(it, done[it["version"]][0]):
                 sys.exit(f"{it['version']}: файл миграции изменён после применения (контрольная сумма не совпала)")
             continue
         if args.to and it["version"] > args.to:
@@ -120,13 +169,17 @@ def cmd_down(conn, args):
     items = {i["version"]: i for i in load()}
     with conn.cursor() as cur:
         done = applied(cur)
+    if 'V018' in done and not checksum_matches(items['V018'], done['V018'][0]):
+        sys.exit('V018: неизвестная контрольная сумма в журнале')
     versions = sorted(done, reverse=True)[: args.steps]
     for v in versions:
         it = items[v]
-        sql = open(it["down_path"], encoding="utf-8").read()
+        sql = it['v018_down'] if v == 'V018' else open(it["down_path"], encoding="utf-8").read()
         try:
             with conn.cursor() as cur:
                 cur.execute("SET search_path = afisha, public")
+                if v == "V018":
+                    v018_prepare_down(cur, it, done[v][0])
                 cur.execute(sql)
                 if v != "V000":
                     cur.execute("DELETE FROM schema_migration WHERE version = %s", (v,))
@@ -141,7 +194,7 @@ def cmd_verify(conn, _):
     items = {i["version"]: i for i in load()}
     with conn.cursor() as cur:
         done = applied(cur)
-    bad = [v for v, (cs, _) in done.items() if v in items and items[v]["checksum"] != cs]
+    bad = [v for v, (cs, _) in done.items() if v in items and not checksum_matches(items[v], cs)]
     print("контрольные суммы совпадают" if not bad else f"расхождения: {bad}")
     sys.exit(1 if bad else 0)
 

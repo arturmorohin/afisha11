@@ -7,10 +7,8 @@ PGHOST должен указывать на расходный изолиров�
 import argparse
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
-import tempfile
 import uuid
 
 import psycopg
@@ -58,6 +56,18 @@ def snapshot(admin, database):
         return dict(data=data, views=views, meta=meta, cols=cols, indexes=indexes, triggers=triggers, versions=versions, vector_ok=vector_ok, fts=fts, dtype=dtype, expr=expr, definitions=definitions, helper=helper)
 
 
+def normalize_attver(s):
+    s = dict(s)
+    cols = []
+    for row in s['cols']:
+        row = list(row)
+        if row[7] is not None:
+            row[7] = [x for x in row[7] if not x.startswith('pg_attver=')] or None
+        cols.append(tuple(row))
+    s['cols'] = cols
+    return s
+
+
 def assert_unchanged(a, b):
     assert a == b, 'после отказа изменились данные/метаданные/журнал'
 
@@ -92,16 +102,19 @@ def main():
             # Синтетически меняем уже восстановленное свойство перед проверкой IF.
             # Оригинальная защита должна остановить миграцию и откатить всю транзакцию.
             before_mismatch = snapshot(args.admin_user, database)
-            with tempfile.TemporaryDirectory(prefix='a11-v018-stats-inject-') as d:
-                tmp = Path(d); (tmp/'tools').mkdir(); shutil.copy(ROOT/'db/tools/migrate.py', tmp/'tools/migrate.py')
-                shutil.copytree(ROOT/'db/out/migrations', tmp/'out/migrations')
-                mig = tmp/'out/migrations/V018__event_text_contract.up.sql'
-                text = mig.read_text(encoding='utf8')
-                needle = '    -- Отказ вместо приблизительного восстановления, даже если PostgreSQL принял DDL.'
-                assert text.count(needle) == 1
-                mig.write_text(text.replace(needle, f'    ALTER TABLE afisha.event ALTER COLUMN search_vector SET STATISTICS {target};\n' + needle), encoding='utf8')
-                result = run(sys.executable, str(tmp/'tools/migrate.py'), 'up', env=env, check=False)
-                assert result.returncode != 0 and 'свойства объектов не восстановлены точно' in result.stdout + result.stderr
+            # Проверяем SQL напрямую в отдельной транзакции: политика checksum
+            # сознательно не позволяет скармливать мигратору изменённый файл.
+            text = (ROOT/'db/out/migrations/V018__event_text_contract.up.sql').read_text(encoding='utf8')
+            needle = '    -- Отказ вместо приблизительного восстановления, даже если PostgreSQL принял DDL.'
+            assert text.count(needle) == 1
+            injected = text.replace(needle, f'    ALTER TABLE afisha.event ALTER COLUMN search_vector SET STATISTICS {target};\n' + needle)
+            with psycopg.connect(user='afisha_owner', dbname=database) as c:
+                try:
+                    c.execute(injected)
+                    raise AssertionError('синтетическое расхождение свойств не обнаружено')
+                except psycopg.Error as exc:
+                    assert 'свойства объектов не восстановлены точно' in str(exc)
+                    c.rollback()
             assert_unchanged(before_mismatch, snapshot(args.admin_user, database))
 
         # По умолчанию PG15/16 возвращает -1, а PG17+ — NULL. Оба значения
@@ -115,11 +128,11 @@ def main():
         run(sys.executable,tool,'up',env=env); run(sys.executable,tool,'verify',env=env)
         default_after = snapshot(args.admin_user, database)
         for key in ('views', 'meta', 'cols', 'indexes', 'triggers', 'fts'):
-            assert default_before[key] == default_after[key], ('default', key)
+            assert normalize_attver(default_before)[key] == normalize_attver(default_after)[key], ('default', key)
         for key in default_before['data']:
             if key != 'schema_migration': assert default_before['data'][key] == default_after['data'][key], ('default', key)
         run(sys.executable,tool,'down','--steps','1',env=env)
-        assert_unchanged(default_before, snapshot(args.admin_user, database))
+        assert_unchanged(normalize_attver(default_before), normalize_attver(snapshot(args.admin_user, database)))
         # Проверяем нестандартные, но поддерживаемые ACL/комментарии/options, а не только defaults.
         with psycopg.connect(user='afisha_owner',dbname=database) as c:
             c.execute("COMMENT ON COLUMN afisha.v_event_catalog.title IS 'synthetic column comment'")
@@ -174,15 +187,17 @@ def main():
         # Проверка сравнения и rollback для явного значения (37 → default).
         inject_statistics_mismatch(-1)
         # Инъекция ошибки ПОСЛЕ удаления view/триггеров/search_vector в копии runner и миграции.
-        with tempfile.TemporaryDirectory(prefix='a11-v018-inject-') as d:
-            tmp=Path(d); (tmp/'tools').mkdir(); shutil.copy(ROOT/'db/tools/migrate.py',tmp/'tools/migrate.py')
-            shutil.copytree(ROOT/'db/out/migrations',tmp/'out/migrations')
-            mig=tmp/'out/migrations/V018__event_text_contract.up.sql'; text=mig.read_text(encoding='utf8')
-            needle='    ALTER TABLE afisha.event DROP COLUMN search_vector RESTRICT;'
-            assert text.count(needle)==1
-            mig.write_text(text.replace(needle,needle+"\n    RAISE EXCEPTION 'synthetic rollback probe';"),encoding='utf8')
-            p=run(sys.executable,str(tmp/'tools/migrate.py'),'up',env=env,check=False)
-            assert p.returncode != 0 and 'synthetic rollback probe' in p.stdout+p.stderr
+        text=(ROOT/'db/out/migrations/V018__event_text_contract.up.sql').read_text(encoding='utf8')
+        needle='    ALTER TABLE afisha.event DROP COLUMN search_vector RESTRICT;'
+        assert text.count(needle)==1
+        injected=text.replace(needle,needle+"\n    RAISE EXCEPTION 'synthetic rollback probe';")
+        with psycopg.connect(user='afisha_owner',dbname=database) as c:
+            try:
+                c.execute(injected)
+                raise AssertionError('принудительная ошибка не возникла')
+            except psycopg.Error as exc:
+                assert 'synthetic rollback probe' in str(exc)
+                c.rollback()
         assert_unchanged(before,snapshot(args.admin_user,database))
         checkpoint('explicit_statistics_up_verify_fts_down_up')
         run(sys.executable,tool,'up',env=env); run(sys.executable,tool,'verify',env=env)
@@ -194,13 +209,13 @@ def main():
             assert 'ft_event_search_vector' in plan
             assert c.execute("SELECT bool_and(search_vector=to_tsvector('russian',coalesce(title,'')||' '||coalesce(description,''))) FROM afisha.event").fetchone()[0]
         for key in ('views','meta','cols','indexes','triggers','fts'):
-            assert before[key]==after[key], key
+            assert normalize_attver(before)[key]==normalize_attver(after)[key], key
         for key in before['data']:
             if key != 'schema_migration': assert before['data'][key] == after['data'][key], key
         assert after['versions'][:-1] == before['versions'] and after['versions'][-1][0]=='V018'
         run(sys.executable,tool,'down','--steps','1',env=env)
         down=snapshot(args.admin_user,database)
-        assert_unchanged(before,down)
+        assert_unchanged(normalize_attver(before), normalize_attver(down))
         run(sys.executable,tool,'up',env=env);run(sys.executable,tool,'verify',env=env)
         checkpoint('complete')
         print('V017→V018: совместимые данные, строки, результаты view, FTS, индексы, ACL, комментарии, опции, триггеры; отказ данных и неизвестной зависимости; инъекция ошибки с полным rollback; down/up и verify — OK')
