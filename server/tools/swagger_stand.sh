@@ -76,6 +76,13 @@ SQL
   cd "$REPO/server"
   export AFISHA_TEST_DSN="postgresql+psycopg://afisha_app@/afisha_check?host=$PGHOST&port=$PGPORT"
   run auth "$V/bin/python" -m pytest -q tests/test_bearer_contract_db.py tests/test_auth_acceptance.py
+  if ! "$V/bin/python" - "$WORK/check/logs/auth.log" <<'PY'
+import pathlib,re,sys
+text=pathlib.Path(sys.argv[1]).read_text(encoding='utf8',errors='replace')
+summary=[s for s in text.splitlines() if re.search(r'\b\d+ passed\b',s)]
+assert summary and re.search(r'\b18 passed\b',summary[-1]) and not re.search(r'\b\d+ (?:skipped|failed|error)',summary[-1])
+PY
+  then mark auth FAIL 1; exit 1; fi
   export AFISHA_DB_DSN="$AFISHA_TEST_DSN" AFISHA_NO_AUTOAPP=1 AFISHA_ENV=dev AFISHA_SCHEDULER=0 AFISHA_RATE_LIMIT=0 AFISHA_AUTH_RATE_LIMIT=0
   export AFISHA_SECRET_KEY="$("$V/bin/python" -c 'import secrets;print(secrets.token_urlsafe(32))')"
   export AFISHA_JWT_SECRET="$("$V/bin/python" -c 'import secrets;print(secrets.token_urlsafe(32))')"
@@ -92,11 +99,12 @@ SQL
 
 Только тестовый стенд, доступ через защищённый Unix-сокет; процессы будут остановлены при выходе.
 На Windows в другом PowerShell запустите, указав адрес Debian:
-  ssh -N -L 127.0.0.1:18765:$WORK/check/app.sock serv@АДРЕС_ВМ
+  ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18765:$WORK/check/app.sock serv@АДРЕС_ВМ
 Не закрывая туннель, откройте http://127.0.0.1:18765/api/v1/docs
 CSS/JS Swagger UI для стенда предоставляются локально; если интерфейс не загрузился, отметьте NOT RUN.
 В другом терминале Debian: cat $WORK/check/credentials.txt (только тестовый пароль, не отправлять его).
 В Swagger выполните POST /auth/login, скопируйте access_token в Authorize как Bearer.
+Чтобы прервать стенд, нажмите Ctrl+C в этом терминале; затем закройте SSH-туннель.
 В POST /orders -> Try it out введите ровно один раз:
 EOF
     "$V/bin/python" - "$WORK/check/fixture.json" <<'PY'
@@ -162,6 +170,7 @@ PY
 then mark preconditions FAIL 1; exit 1; fi
 mark preconditions PASS 0
 rc=0
-unshare --user --map-current-user --net --keep-caps /bin/bash "$0" --network "$MODE" "$WORK" "$REPO" "$B" "$V" || rc=$?
+env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" PATH=/usr/bin:/bin LANG=C.UTF-8 \
+  unshare --user --map-current-user --net --keep-caps /bin/bash "$0" --network "$MODE" "$WORK" "$REPO" "$B" "$V" || rc=$?
 if [[ ! -f "$WORK/check/status/network" ]]; then mark network FAIL "$rc"; fi
 exit "$rc"
