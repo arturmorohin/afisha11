@@ -36,7 +36,8 @@ def upstream():
         def do_GET(self):
             path = urlsplit(self.path)
             keys = parse_qs(path.query).get('apikey', [])
-            self.server.calls.append((path.path, time.monotonic(), keys == [self.server.expected_key]))
+            self.server.calls.append((path.path, time.monotonic(), keys == [self.server.expected_key],
+                                      self.headers.get('User-Agent') == self.server.expected_ua))
             n = sum(1 for item in self.server.calls if item[0] == path.path)
             if path.path == '/failure':
                 status = (429, 500, 200)[min(n - 1, 2)]
@@ -63,6 +64,7 @@ def upstream():
     server = Server(('127.0.0.1', 0), Handler)
     server.calls = []
     server.expected_key = None
+    server.expected_ua = None
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield server
@@ -95,7 +97,8 @@ def logs(source):
 def test_pt26_real_transport_retry_timeout_recovery_and_denial(client, make_source, upstream):
     key = 'synthetic-' + secrets.token_urlsafe(24)
     upstream.expected_key = key
-    src = local_source(make_source, upstream, auth_type='api_key', api_key=key,
+    upstream.expected_ua = 'Pt26Stand/1.0'
+    src = local_source(make_source, upstream, auth_type='api_key', api_key=key, user_agent=upstream.expected_ua,
                        timeout_sec=1, retry_count=2, retry_delay_ms=200, rate_limit_per_sec=2)
     try:
         start = time.monotonic()
@@ -104,7 +107,7 @@ def test_pt26_real_transport_retry_timeout_recovery_and_denial(client, make_sour
         elapsed = time.monotonic() - start
         assert caught.value.status == 503
         calls = requests_for(upstream, '/failure')
-        assert len(calls) == 3 and all(c[2] for c in calls)
+        assert len(calls) == 3 and all(c[2] and c[3] for c in calls)
         intervals = [calls[i + 1][1] - calls[i][1] for i in range(2)]
         # 0.6s Retry-After then 0.4s backoff subject to 0.5s rate gate.
         assert intervals[0] >= 0.57 and intervals[1] >= 0.47
