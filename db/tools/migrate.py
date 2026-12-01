@@ -85,6 +85,12 @@ def checksum_matches(it, recorded):
 def v018_prepare_down(cur, it, recorded):
     if not checksum_matches(it, recorded):
         raise ValueError('V018: неизвестная контрольная сумма в журнале')
+    # Lock and re-read the exact historical row inside the same transaction;
+    # the earlier status snapshot alone is not a safe selector under concurrency.
+    cur.execute("SELECT checksum FROM afisha.schema_migration WHERE version='V018' FOR UPDATE")
+    row = cur.fetchone()
+    if row is None or row[0] != recorded:
+        raise ValueError('V018: запись миграции изменилась во время отката')
     # Keep helper identity, ACL and its expression comment. Verify the actual
     # database helper, not only the migration journal, before replacing it.
     cur.execute('LOCK TABLE afisha.event IN ACCESS EXCLUSIVE MODE')

@@ -94,6 +94,9 @@ fi
 if [[ $# != 4 ]]; then echo 'usage: pg15_minor_existing_v018.sh PG1513_BIN PG1520_BIN PYTHON WORK' >&2; exit 2; fi
 OLD=$(realpath -e "$1"); NEW=$(realpath -e "$2"); PY=$(realpath -es "$3"); WORK=$(realpath -e "$4")
 REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+# Исторический отрицательный тест относится только к дереву до исправления.
+# Актуальный позитивный сценарий — pg15_minor_v018_policy.sh.
+[[ $(git -C "$REPO" rev-parse HEAD) == cfb341a59a40421c3b16ebcd4be0476f9981da76 ]] || { echo 'Исторический тест требует исходный HEAD cfb341a; для текущего используйте pg15_minor_v018_policy.sh' >&2; exit 1; }
 [[ $(id -u) != 0 && $WORK =~ ^/[a-zA-Z0-9_./-]+$ && -d $WORK && -O $WORK && ! -e $WORK/check && ${#WORK} -lt 65 ]] || { echo 'WORK должен быть новым личным каталогом с коротким путём' >&2; exit 1; }
 [[ $($OLD/postgres --version) == 'postgres (PostgreSQL) 15.13' && $($NEW/postgres --version) == 'postgres (PostgreSQL) 15.20' && -x $PY ]] || { echo 'Нужны отдельные PostgreSQL 15.13 и 15.20 и Python с psycopg' >&2; exit 1; }
 for cmd in unshare setpriv ip git; do command -v "$cmd" >/dev/null; done

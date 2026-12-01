@@ -77,10 +77,28 @@ def test_unknown_history_rejected_before_bootstrap_or_down():
     assert conn.commits == 0 and conn.cur.commands == []
 
 
+def test_compat_helper_is_exactly_the_fixed_function():
+    it = next(x for x in migrate.load() if x['version'] == 'V018')
+    fixed = it['up']
+    start = fixed.index('CREATE FUNCTION fn_v018_change_title_type(target text)')
+    end = fixed.index('\n$fn$;', start) + len('\n$fn$;')
+    assert it['v018_compat'] == fixed[start:end].replace('CREATE FUNCTION ', 'CREATE OR REPLACE FUNCTION ', 1)
+
+
+def test_down_rejects_changed_historical_row():
+    it = next(x for x in migrate.load() if x['version'] == 'V018')
+    cur = FakeCursor()
+    cur.fetchone = lambda: (policy.FIXED_UP,)
+    with pytest.raises(ValueError, match='запись миграции изменилась'):
+        migrate.v018_prepare_down(cur, it, policy.ORIGINAL_UP)
+    assert all('CREATE OR REPLACE' not in statement for statement in cur.commands)
+
+
 def test_actual_helper_state_must_match_the_historical_variant():
     it = next(x for x in migrate.load() if x['version'] == 'V018')
     cur = FakeCursor()
-    cur.fetchone = lambda: ('not the approved helper', True, True, 'plpgsql', True, 'f', 'v', 'u', False, False, False, None)
+    rows = iter([(policy.ORIGINAL_UP,), ('not the approved helper', True, True, 'plpgsql', True, 'f', 'v', 'u', False, False, False, None)])
+    cur.fetchone = lambda: next(rows)
     with pytest.raises(ValueError, match='функция отката'):
         migrate.v018_prepare_down(cur, it, policy.ORIGINAL_UP)
     assert all('CREATE OR REPLACE' not in statement for statement in cur.commands)
