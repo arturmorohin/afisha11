@@ -39,6 +39,10 @@ DECLARE
 BEGIN
     IF target NOT IN ('text', 'character varying(200)') THEN RAISE EXCEPTION 'V018: недопустимый тип'; END IF;
     LOCK TABLE event IN ACCESS EXCLUSIVE MODE;
+    -- PostgreSQL может молча отбросить конечные пробелы при преобразовании в varchar(200).
+    -- Проверка до DDL защищает и БД с изменённым/отсутствующим ограничением.
+    IF target = 'character varying(200)' AND EXISTS (SELECT 1 FROM event WHERE char_length(title)>200)
+    THEN RAISE EXCEPTION 'V018: откат невозможен: длина title превышает 200 символов; данные не изменены'; END IF;
     SELECT attnum INTO vec_num FROM pg_attribute WHERE attrelid='afisha.event'::regclass AND attname='search_vector' AND NOT attisdropped;
     SELECT attnum INTO title_num FROM pg_attribute WHERE attrelid='afisha.event'::regclass AND attname='title' AND NOT attisdropped;
     SELECT pg_get_expr(d.adbin,d.adrelid), col_description(d.adrelid,d.adnum),
