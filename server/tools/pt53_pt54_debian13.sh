@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# НЕ ГОТОВ К ЗАПУСКУ: сначала требуется сгенерировать и проверить server/openapi.json.
-# Диагностические проверки ПТ-53/54; основной кластер и пользовательские БД не используются.
+# Адресные проверки ПТ-53/54 на расходном PG17; основной кластер и пользовательские БД не используются.
+# HTTP без БД и синтетический 500 уже проверены отдельно; этот пакет их не повторяет.
 set -Eeuo pipefail
 umask 077
 
@@ -95,7 +95,6 @@ SQL
   { printf 'SET ROLE afisha_owner;\n'; cat "$REPO/db/out/afisha11_schema_full.sql"; } >"$WORK/check/tmp/schema.sql"
   run schema "${PSQL[@]}" -d afisha_check -f "$WORK/check/tmp/schema.sql"
   export AFISHA_TEST_DSN="postgresql+psycopg://afisha_app@/afisha_check?host=$PGHOST&port=$PGPORT"
-  export AFISHA_OPENAPI_OUTPUT="$WORK/check/artifacts/openapi.json"
   cd "$REPO/server"
   failed=0
   # Отдельные результаты: отказ одного сценария не скрывает другие.
@@ -114,12 +113,9 @@ PY
     if (( rc )); then mark "$name" FAIL "$rc"; return "$rc"; fi
     mark "$name" PASS 0
   }
-  pytest_one docs 1 tests/test_pt53_pt54_acceptance.py::test_pt53_docs_openapi_and_defined_paths || failed=1
   pytest_one snapshot 1 tests/test_pt53_pt54_acceptance.py::test_pt53_committed_openapi_snapshot_matches_generated || failed=1
   pytest_one example 1 tests/test_pt53_pt54_acceptance.py::test_pt53_execute_order_example_from_spec || failed=1
   pytest_one ua001 1 tests/test_pt53_pt54_acceptance.py::test_pt54_ua001_problem_and_log || failed=1
-  pytest_one error500 1 tests/test_pt53_pt54_acceptance.py::test_pt54_unhandled_500_problem_and_log || failed=1
-  pytest_one request_id_regression 4 tests/test_request_id_logging.py || failed=1
   exit "$failed"
 fi
 
@@ -139,18 +135,15 @@ report() {
   {
     printf 'HEAD=%s\n' "$EXPECTED"
     if [[ -f "$WORK/check/status/versions" ]]; then cat "$WORK/check/status/versions"; fi
-    for name in preconditions network isolation initdb start identity roles extensions schema docs snapshot example ua001 error500 request_id_regression stop; do
+    for name in preconditions network isolation initdb start identity roles extensions schema snapshot example ua001 stop; do
       state='NOT RUN'; code='-'
       if [[ -f "$WORK/check/status/$name" ]]; then read -r state code <"$WORK/check/status/$name"; fi
       printf '%s=%s CODE=%s\n' "$name" "$state" "$code"
     done
     printf 'PG15=NOT RUN CODE=- причина: PG15 на ВМ отсутствует\n'
+    printf 'DOCS_500_401=NOT RUN CODE=- проверены отдельно без PostgreSQL в песочнице\n'
     printf 'SWAGGER_UI_BROWSER=NOT RUN CODE=- причина: нет браузерного сценария в пакете\n'
     printf 'EXIT=%s\nLOGS=%s/check/logs\n' "$rc" "$WORK"
-    if [[ -f "$WORK/check/artifacts/openapi.json" ]]; then
-      printf 'OPENAPI=%s/check/artifacts/openapi.json\n' "$WORK"
-      printf 'OPENAPI_SHA256=%s\n' "$(sha256sum "$WORK/check/artifacts/openapi.json" | awk '{print $1}')"
-    fi
   } >"$WORK/check/REPORT.txt"
   cat "$WORK/check/REPORT.txt"
   exit "$rc"
@@ -159,7 +152,7 @@ trap report EXIT
 trap 'exit 130' INT
 trap 'exit 143' HUP TERM
 # Снимок является требованием SRS, а не необязательной проверкой.
-if [[ ! -s "$REPO/server/openapi.json" ]] || ! git -C "$REPO" ls-files --error-unmatch server/openapi.json >/dev/null 2>&1; then mark preconditions FAIL 1; echo 'Пакет не готов: в Git отсутствует снимок OpenAPI.' >&2; exit 1; fi
+if [[ ! -s "$REPO/server/openapi.json" ]] || ! git -C "$REPO" ls-files --error-unmatch server/openapi.json >/dev/null 2>&1; then mark preconditions FAIL 1; echo 'В Git отсутствует снимок OpenAPI.' >&2; exit 1; fi
 if [[ $(git -C "$REPO" rev-parse HEAD) != "$EXPECTED" || -n $(git -C "$REPO" status --porcelain) || ! -x "$VENV/bin/python" ]]; then
   mark preconditions FAIL 1; echo 'HEAD, чистота или venv не соответствуют условиям.' >&2; exit 1
 fi
