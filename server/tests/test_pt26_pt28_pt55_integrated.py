@@ -190,7 +190,16 @@ def test_pt28_cache_refresh_clear_and_maintenance(client, admin, make_source, up
             assert scalar('SELECT count(*) FROM api_cache WHERE id = %s', i) == 0
         for i in (entry, young):
             assert scalar('SELECT count(*) FROM api_cache WHERE id = %s', i) == 1
-        print('PT28 cache_requests=2 other_requests=1 clear=1 maintenance_old=deleted invalidated=deleted valid=preserved young_stale=preserved')
+        # ПТ-28 буквально требует и SQL-обёртку fn_run_maintenance.
+        sql_old = add_entry(src['id'], fetched=ago(days=keep+4), expires=ago(days=keep+3))
+        sql_invalid = add_entry(src['id'], status='invalidated')
+        sql_summary = scalar('SELECT fn_run_maintenance()')
+        assert sql_summary['cache_purged'] >= 2
+        for i in (sql_old, sql_invalid):
+            assert scalar('SELECT count(*) FROM api_cache WHERE id = %s', i) == 0
+        for i in (entry, young):
+            assert scalar('SELECT count(*) FROM api_cache WHERE id = %s', i) == 1
+        print('PT28 cache_requests=2 other_requests=1 clear=1 API_and_SQL_maintenance=PASS valid=preserved young_stale=preserved')
     finally:
         http.reset()
 
