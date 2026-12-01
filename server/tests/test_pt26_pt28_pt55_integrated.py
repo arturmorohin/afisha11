@@ -35,7 +35,8 @@ def upstream():
 
         def do_GET(self):
             path = urlsplit(self.path)
-            self.server.calls.append((path.path, time.monotonic(), bool(parse_qs(path.query).get('apikey'))))
+            keys = parse_qs(path.query).get('apikey', [])
+            self.server.calls.append((path.path, time.monotonic(), keys == [self.server.expected_key]))
             n = sum(1 for item in self.server.calls if item[0] == path.path)
             if path.path == '/failure':
                 status = (429, 500, 200)[min(n - 1, 2)]
@@ -61,6 +62,7 @@ def upstream():
 
     server = Server(('127.0.0.1', 0), Handler)
     server.calls = []
+    server.expected_key = None
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield server
@@ -92,6 +94,7 @@ def logs(source):
 
 def test_pt26_real_transport_retry_timeout_recovery_and_denial(client, make_source, upstream):
     key = 'synthetic-' + secrets.token_urlsafe(24)
+    upstream.expected_key = key
     src = local_source(make_source, upstream, auth_type='api_key', api_key=key,
                        timeout_sec=1, retry_count=2, retry_delay_ms=200, rate_limit_per_sec=2)
     try:
@@ -200,11 +203,6 @@ def test_pt55_json_correlation_rotation_and_synthetic_secrets(client, make_user,
     email = 'sample-' + secrets.token_hex(8) + '@example.test'
     phone = '+7' + str(secrets.randbelow(10**10)).zfill(10)
     card = str(secrets.randbelow(10**16)).zfill(16)
-    buyer = make_user(password=password)
-    organizer = make_user('organizer')
-    venue = make_venue()
-    event = make_event(organizer['id'], venue['id'])
-    ticket = make_ticket_type(event, price=500)
     logdir = tmp_path / 'actual-logs'
     applog.setup_logging(str(logdir), console=False)
     logger = logging.getLogger('afisha')
@@ -213,6 +211,11 @@ def test_pt55_json_correlation_rotation_and_synthetic_secrets(client, make_user,
     handler.backupCount = 10
     expected = {}
     try:
+        buyer = make_user(password=password)
+        organizer = make_user('organizer')
+        venue = make_venue()
+        event = make_event(organizer['id'], venue['id'])
+        ticket = make_ticket_type(event, price=500)
         def request(name, method, path, *, status, user=None, **kwargs):
             headers = {'X-Request-ID': name, 'X-Api-Key': api_key}
             if user:
@@ -248,8 +251,9 @@ def test_pt55_json_correlation_rotation_and_synthetic_secrets(client, make_user,
         paths = sorted(logdir.glob('afisha.log*'))
         assert len(paths) >= 2 and any(p.name == 'afisha.log.1' for p in paths)
         raw = b''.join(p.read_bytes() for p in paths)
-        for value in (password, wrong, api_key, token, user['h']['Authorization'], gateway_ok, gateway_fail,
-                      buyer['access'], buyer['refresh'], login['refresh_token'], email, phone, card):
+        for value in (password, wrong, organizer['password'], api_key, token, user['h']['Authorization'], gateway_ok, gateway_fail,
+                      buyer['access'], buyer['refresh'], organizer['access'], organizer['refresh'],
+                      login['refresh_token'], email, phone, card):
             assert value.encode() not in raw
         records = [json.loads(line) for p in paths for line in p.read_text(encoding='utf-8').splitlines()]
         assert records and all({'ts', 'level', 'logger', 'msg'} <= set(record) for record in records)
