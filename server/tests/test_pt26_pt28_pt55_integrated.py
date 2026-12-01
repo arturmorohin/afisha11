@@ -10,6 +10,7 @@ import secrets
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -20,6 +21,10 @@ from tests.conftest import call, db, scalar
 
 @pytest.fixture()
 def upstream():
+    # Не направлять production-клиент на loopback в обычной сети исполнителя.
+    proc = Path('/proc/net/dev')
+    if not proc.exists() or {line.split(':', 1)[0].strip() for line in proc.read_text().splitlines()[2:] if ':' in line} != {'lo'}:
+        pytest.skip('нужен изолированный Linux network namespace только с loopback')
     class Server(ThreadingHTTPServer):
         daemon_threads = True
         allow_reuse_address = False
@@ -38,6 +43,8 @@ def upstream():
                     time.sleep(1.8)
             elif path.path == '/recover':
                 status = 500 if n == 1 else 200
+            elif path.path == '/backoff':
+                status = 500 if n <= 2 else 200
             elif path.path == '/deny':
                 status = 403
             else:
@@ -119,6 +126,23 @@ def test_pt26_real_transport_retry_timeout_recovery_and_denial(client, make_sour
         http.reset()
 
 
+def test_pt26_exponential_backoff_is_observable(client, make_source, upstream):
+    src = local_source(make_source, upstream, timeout_sec=1, retry_count=2,
+                       retry_delay_ms=300, rate_limit_per_sec=100)
+    try:
+        started = time.monotonic()
+        assert http.fetch_json(src['code'], '/backoff', allow_stale=False, ttl_sec=0).data == {'sequence': 3}
+        elapsed = time.monotonic() - started
+        calls = requests_for(upstream, '/backoff')
+        assert len(calls) == 3
+        intervals = [calls[i+1][1] - calls[i][1] for i in range(2)]
+        assert intervals[0] >= 0.27 and intervals[1] >= 0.57 and elapsed < 5
+        assert [(r[0], r[1]) for r in logs(src)] == [(1, 500), (2, 500), (3, 200)]
+        print('PT26 backoff_attempts=3 intervals=%.3f,%.3f elapsed=%.3f' % (*intervals, elapsed))
+    finally:
+        http.reset()
+
+
 def test_pt28_cache_refresh_clear_and_maintenance(client, admin, make_source, upstream):
     from tests.helpers import add_entry, ago
 
@@ -171,6 +195,9 @@ def test_pt55_json_correlation_rotation_and_synthetic_secrets(client, make_user,
     api_key = secrets.token_hex(24)
     gateway_ok = 'tok_' + secrets.token_hex(12)
     gateway_fail = 'tok_' + secrets.token_hex(12) + '_declined'
+    email = 'sample-' + secrets.token_hex(8) + '@example.test'
+    phone = '+7' + str(secrets.randbelow(10**10)).zfill(10)
+    card = str(secrets.randbelow(10**16)).zfill(16)
     buyer = make_user(password=password)
     organizer = make_user('organizer')
     venue = make_venue()
@@ -211,16 +238,19 @@ def test_pt55_json_correlation_rotation_and_synthetic_secrets(client, make_user,
         paid = request('pt-pay-ok', 'POST', path, status=200, user=user,
                        json={'method': 'card', 'gateway_token': gateway_ok})
         assert paid.json()['status'] == 'paid'
+        logger.info('pt55-mask-control email=%s phone=%s card=%s', email, phone, card)
         for handler_ in logger.handlers:
             handler_.flush()
         paths = sorted(logdir.glob('afisha.log*'))
         assert len(paths) >= 2 and any(p.name == 'afisha.log.1' for p in paths)
         raw = b''.join(p.read_bytes() for p in paths)
         for value in (password, wrong, api_key, token, user['h']['Authorization'], gateway_ok, gateway_fail,
-                      buyer['access'], buyer['refresh'], login['refresh_token']):
+                      buyer['access'], buyer['refresh'], login['refresh_token'], email, phone, card):
             assert value.encode() not in raw
         records = [json.loads(line) for p in paths for line in p.read_text(encoding='utf-8').splitlines()]
         assert records and all({'ts', 'level', 'logger', 'msg'} <= set(record) for record in records)
+        masked = [r['msg'] for r in records if 'pt55-mask-control' in r['msg']]
+        assert len(masked) == 1 and masked[0].count('***') >= 3
         by_rid = {r['request_id']: r for r in records if r.get('logger') == 'afisha.http'}
         for rid, status in expected.items():
             assert rid in by_rid and by_rid[rid]['status'] == status
