@@ -6,7 +6,7 @@ BEGIN;
 SET LOCAL search_path=pg_temp,pg_catalog;
 CREATE TEMP TABLE attver_repro (
   id integer PRIMARY KEY,
-  title varchar(200) NOT NULL,
+  title text NOT NULL,
   search_vector tsvector GENERATED ALWAYS AS
       (to_tsvector('simple'::regconfig, coalesce(title::text, ''))) STORED
 );
@@ -22,11 +22,10 @@ SELECT a.attoptions, pg_get_expr(d.adbin,d.adrelid) AS generated_expression,
 FROM pg_attribute a JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
 WHERE a.attrelid='attver_repro'::regclass AND a.attname='search_vector' AND NOT a.attisdropped;
 
--- Как в проблемном действии: зависимый индекс и generated-столбец удаляются,
--- тип исходного столбца изменяется, затем оба объекта создаются заново.
+-- Минимальное действие: зависимый индекс и generated-столбец удаляются,
+-- затем оба объекта создаются заново, без изменения типа исходного столбца.
 DROP INDEX attver_repro_gin;
 ALTER TABLE attver_repro DROP COLUMN search_vector;
-ALTER TABLE attver_repro ALTER COLUMN title TYPE text;
 ALTER TABLE attver_repro ADD COLUMN search_vector tsvector GENERATED ALWAYS AS
     (to_tsvector('simple'::regconfig, coalesce(title::text, ''))) STORED;
 ALTER TABLE attver_repro ALTER COLUMN search_vector SET (n_distinct=0.5, n_distinct_inherited=0.25);
