@@ -142,7 +142,7 @@ def test_event_detail_and_etag(client, shop):
 
 def test_event_etag_changes_with_data(client, shop):
     first = get(client, "/events/%d" % shop["e1"]).headers["etag"]
-    db(lambda c: c.exec_driver_sql("UPDATE event SET description = 'Новое описание' WHERE id = %s", (shop["e1"],)))
+    db(lambda c: c.exec_driver_sql("UPDATE event SET description = 'Новое подробное описание мероприятия' WHERE id = %s", (shop["e1"],)))
     assert get(client, "/events/%d" % shop["e1"]).headers["etag"] != first
 
 
@@ -374,8 +374,8 @@ def test_home_for_guest_and_user(client, shop, make_user):
     venue = db(lambda c: c.exec_driver_sql(
         "INSERT INTO venue (city_id, name, address) VALUES (5, %s, 'ул. Главная, 1') RETURNING id", (uniq("Площадка-НСК "),)).fetchone()[0])
     local = db(lambda c: c.exec_driver_sql("""
-        INSERT INTO event (organizer_id, venue_id, category_id, title, start_at, end_at, status, published_at, views_count)
-        VALUES (%s, %s, 1, %s, now() + interval '2 days', now() + interval '2 days 3 hours', 'published', now(), 50) RETURNING id
+        INSERT INTO event (organizer_id, venue_id, category_id, title, description, start_at, end_at, status, published_at, views_count)
+        VALUES (%s, %s, 1, %s, 'Подробное описание главного мероприятия', now() + interval '2 days', now() + interval '2 days 3 hours', 'published', now(), 50) RETURNING id
     """, (org["id"], venue, "Главное событие " + shop["token"])).fetchone()[0])
     r = get(client, "/home", city_id=5)
     assert r.status_code == 200

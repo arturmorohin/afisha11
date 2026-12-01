@@ -165,7 +165,7 @@ def test_client_wins_cannot_delete_event_with_active_orders(client, admin, make_
     from tests.conftest import buy_ticket
     owner = make_user('organizer')
     event = make_event(owner['id'], make_venue()['id'], status='published')
-    db(lambda c: c.exec_driver_sql('UPDATE event SET description=%s WHERE id=%s', ('Изменено на сервере', event)), user_id=admin['id'])
+    db(lambda c: c.exec_driver_sql('UPDATE event SET description=%s WHERE id=%s', ('Описание изменено на сервере', event)), user_id=admin['id'])
     item = op('event', 'delete', {}, event, ago=10)
     result = push_one(client, owner, item)
     assert result['status'] == 'conflict'

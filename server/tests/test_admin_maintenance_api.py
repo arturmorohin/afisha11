@@ -1,5 +1,6 @@
 """АДМ-10: ручной и плановый проход используют одну службу и одну блокировку."""
 import threading
+import time
 from dataclasses import replace
 
 from app.core.context import get_context
@@ -114,22 +115,45 @@ def test_exception_releases_lock_and_returns_connection_to_pool(client, admin, m
         assert c.exec_driver_sql("SELECT pg_advisory_unlock(1095121109, 135)").scalar() is True
 
 
+def _assert_invalidated_lock_released(engine, observer, victim_pid, timeout=5.0):
+    """Другой backend: старый PID не возвращён в пул и lock вскоре освобождён.
+
+    Закрытие сокета не синхронизировано с обработкой EOF PostgreSQL. Мгновенный
+    try-lock не гарантирован; ожидание ограничено и утечки не скрывает.
+    """
+    assert observer.exec_driver_sql("SELECT pg_backend_pid()").scalar_one() != victim_pid
+    with engine.connect() as pooled:
+        assert pooled.exec_driver_sql("SELECT pg_backend_pid()").scalar_one() != victim_pid, "backend с сессионной блокировкой вернулся в пул"
+    deadline = time.monotonic() + timeout
+    while True:
+        if observer.exec_driver_sql("SELECT pg_try_advisory_lock(1095121109, 135)").scalar_one():
+            assert observer.exec_driver_sql("SELECT pg_advisory_unlock(1095121109, 135)").scalar_one()
+            return
+        holders = observer.exec_driver_sql("""SELECT pid FROM pg_locks WHERE locktype='advisory'
+            AND classid=1095121109 AND objid=135 AND objsubid=2 AND granted""").scalars().all()
+        assert not holders or holders == [victim_pid], f"неожиданный владелец блокировки: {holders}"
+        assert time.monotonic() < deadline, "старый backend не освободил advisory lock"
+        time.sleep(0.01)
+
+
 def test_connection_loss_stops_following_steps_and_does_not_leak_pool(client, monkeypatch):
     import pytest
     from app.db.session import get_engine
-    calls = []
-    checked_out = get_engine().pool.checkedout()
+    engine = get_engine()
+    calls, victim = [], []
     def disconnect():
-        maintenance._pass_connection.get().invalidate()
+        conn = maintenance._pass_connection.get()
+        victim.append(conn.exec_driver_sql("SELECT pg_backend_pid()").scalar_one())
+        conn.invalidate()
         return {"count": 0}
     monkeypatch.setattr(maintenance, "STEPS", [("disconnect", "Разрыв", disconnect),
                                                 ("later", "Не выполнять", lambda: calls.append(1) or {"count": 1})])
-    with pytest.raises(Exception):
-        maintenance.run_guarded()
-    assert not calls and get_engine().pool.checkedout() == checked_out
-    with get_engine().connect() as c:
-        assert c.exec_driver_sql("SELECT pg_try_advisory_lock(1095121109, 135)").scalar() is True
-        assert c.exec_driver_sql("SELECT pg_advisory_unlock(1095121109, 135)").scalar() is True
+    with engine.connect() as observer:
+        checked_out = engine.pool.checkedout()
+        with pytest.raises(Exception):
+            maintenance.run_guarded()
+        assert not calls and engine.pool.checkedout() == checked_out and len(victim) == 1
+        _assert_invalidated_lock_released(engine, observer, victim[0])
 
 
 def test_unlock_failure_discards_connection_instead_of_pooling_lock(client, monkeypatch):
@@ -137,20 +161,69 @@ def test_unlock_failure_discards_connection_instead_of_pooling_lock(client, monk
     from app.db.session import get_engine
     from app.db import sql as q
     engine = get_engine()
-    checked_out = engine.pool.checkedout()
-    original = q.scalar
+    original, victim = q.scalar, []
     def fail_unlock(conn, sql, params=None):
+        if "pg_try_advisory_lock" in sql:
+            victim.append(conn.exec_driver_sql("SELECT pg_backend_pid()").scalar_one())
         if "pg_advisory_unlock" in sql:
             raise RuntimeError("injected unlock error")
         return original(conn, sql, params)
     monkeypatch.setattr(maintenance, "STEPS", [])
     monkeypatch.setattr(q, "scalar", fail_unlock)
-    with pytest.raises(RuntimeError, match="unlock error"):
-        maintenance.run_guarded()
-    assert engine.pool.checkedout() == checked_out
-    with engine.connect() as c:
-        assert c.exec_driver_sql("SELECT pg_try_advisory_lock(1095121109, 135)").scalar() is True
-        assert c.exec_driver_sql("SELECT pg_advisory_unlock(1095121109, 135)").scalar() is True
+    with engine.connect() as observer:
+        checked_out = engine.pool.checkedout()
+        with pytest.raises(RuntimeError, match="unlock error"):
+            maintenance.run_guarded()
+        assert engine.pool.checkedout() == checked_out and len(victim) == 1
+        _assert_invalidated_lock_released(engine, observer, victim[0])
+
+
+def test_lock_probe_rejects_recycled_locked_backend(client, monkeypatch):
+    import pytest
+    from sqlalchemy.engine import Connection
+    from app.db.session import get_engine, make_engine
+    from app.db import sql as q
+    # Отдельный пул: порядок возврата не зависит от соединений других тестов.
+    engine = make_engine(get_engine().url, pool_size=2, max_overflow=0)
+    monkeypatch.setattr(maintenance, 'get_engine', lambda: engine)
+    original, victim = q.scalar, []
+    def fail_unlock(conn, sql, params=None):
+        if 'pg_try_advisory_lock' in sql:
+            victim.append(conn.exec_driver_sql('SELECT pg_backend_pid()').scalar_one())
+        if 'pg_advisory_unlock' in sql:
+            raise RuntimeError('injected unlock error')
+        return original(conn, sql, params)
+    monkeypatch.setattr(maintenance, 'STEPS', [])
+    monkeypatch.setattr(q, 'scalar', fail_unlock)
+    # Нарочно сломанная инвалидизация моделирует возврат заблокированного backend.
+    monkeypatch.setattr(Connection, 'invalidate', lambda self, *args, **kwargs: None)
+    try:
+        with engine.connect() as observer:
+            try:
+                with pytest.raises(RuntimeError, match='unlock error'):
+                    maintenance.run_guarded()
+                with pytest.raises(AssertionError, match='вернулся в пул'):
+                    _assert_invalidated_lock_released(engine, observer, victim[0])
+            finally:
+                with engine.connect() as pooled:
+                    assert pooled.exec_driver_sql('SELECT pg_backend_pid()').scalar_one() == victim[0]
+                    assert pooled.exec_driver_sql('SELECT pg_advisory_unlock(1095121109, 135)').scalar_one()
+    finally:
+        engine.dispose()
+
+
+def test_lock_probe_rejects_persistent_holder(client):
+    import pytest
+    from app.db.session import get_engine
+    engine = get_engine()
+    with engine.connect() as observer, engine.connect() as holder:
+        pid = holder.exec_driver_sql("SELECT pg_backend_pid()").scalar_one()
+        assert holder.exec_driver_sql("SELECT pg_try_advisory_lock(1095121109, 135)").scalar_one()
+        try:
+            with pytest.raises(AssertionError, match="не освободил advisory lock"):
+                _assert_invalidated_lock_released(engine, observer, pid, timeout=0.05)
+        finally:
+            assert holder.exec_driver_sql("SELECT pg_advisory_unlock(1095121109, 135)").scalar_one()
 
 
 def test_acquire_error_after_server_lock_discards_connection(client, monkeypatch):
@@ -158,18 +231,18 @@ def test_acquire_error_after_server_lock_discards_connection(client, monkeypatch
     from app.db.session import get_engine
     from app.db import sql as q
     engine = get_engine()
-    checked_out = engine.pool.checkedout()
-    original = q.scalar
+    original, victim = q.scalar, []
     def lose_reply(conn, sql, params=None):
         value = original(conn, sql, params)
         if "pg_try_advisory_lock" in sql:
+            victim.append(conn.exec_driver_sql("SELECT pg_backend_pid()").scalar_one())
             assert value is True
             raise RuntimeError("injected lost reply")
         return value
     monkeypatch.setattr(q, "scalar", lose_reply)
-    with pytest.raises(RuntimeError, match="lost reply"):
-        maintenance.run_guarded()
-    assert engine.pool.checkedout() == checked_out
-    with engine.connect() as c:
-        assert c.exec_driver_sql("SELECT pg_try_advisory_lock(1095121109, 135)").scalar() is True
-        assert c.exec_driver_sql("SELECT pg_advisory_unlock(1095121109, 135)").scalar() is True
+    with engine.connect() as observer:
+        checked_out = engine.pool.checkedout()
+        with pytest.raises(RuntimeError, match="lost reply"):
+            maintenance.run_guarded()
+        assert engine.pool.checkedout() == checked_out and len(victim) == 1
+        _assert_invalidated_lock_released(engine, observer, victim[0])

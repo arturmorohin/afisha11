@@ -102,16 +102,16 @@ def next_migration(database):
     with tempfile.TemporaryDirectory(prefix='a11-migrations-') as directory:
         for src in (DB / 'out/migrations').glob('V*'):
             shutil.copy(src, directory)
-        Path(directory, 'V018__acceptance_probe.up.sql').write_text('CREATE TABLE acceptance_probe (id integer PRIMARY KEY);', encoding='utf-8')
-        Path(directory, 'V018__acceptance_probe.down.sql').write_text('DROP TABLE acceptance_probe;', encoding='utf-8')
+        Path(directory, 'V019__acceptance_probe.up.sql').write_text('CREATE TABLE acceptance_probe (id integer PRIMARY KEY);', encoding='utf-8')
+        Path(directory, 'V019__acceptance_probe.down.sql').write_text('DROP TABLE acceptance_probe;', encoding='utf-8')
         migrate.MIG_DIR = directory
         with psycopg.connect(user='afisha_owner', dbname=database) as conn:
-            migrate.cmd_up(conn, SimpleNamespace(to='V018'))
+            migrate.cmd_up(conn, SimpleNamespace(to='V019'))
             with conn.cursor() as cur:
                 cur.execute("SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid='afisha.acceptance_probe'::regclass")
                 assert cur.fetchone()[0] == 'afisha_owner'
-                cur.execute("SELECT version FROM afisha.schema_migration WHERE version='V018'")
-                assert cur.fetchone() == ('V018',)
+                cur.execute("SELECT version FROM afisha.schema_migration WHERE version='V019'")
+                assert cur.fetchone() == ('V019',)
 
 
 def main():

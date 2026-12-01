@@ -198,7 +198,7 @@ def build():
                 down += f"DROP TYPE IF EXISTS {en};\n"
         migrations.append((ver, name, up, down))
 
-    # ---- V007..V017 (ручные файлы src/)
+    # ---- V007..V018 (ручные файлы src/)
     for ver, name, upf, downf in [
         ("V007", "functions_triggers", "V007_functions_triggers.up.sql", "V007_functions_triggers.down.sql"),
         ("V008", "views", "V008_views.up.sql", "V008_views.down.sql"),
@@ -211,6 +211,7 @@ def build():
         ("V015", "two_factor_replay", "V015_two_factor_replay.up.sql", "V015_two_factor_replay.down.sql"),
         ("V016", "payment_idempotency", "V016_payment_idempotency.up.sql", "V016_payment_idempotency.down.sql"),
         ("V017", "order_creation_idempotency", "V017_order_creation_idempotency.up.sql", "V017_order_creation_idempotency.down.sql"),
+        ("V018", "event_text_contract", "V018_event_text_contract.up.sql", "V018_event_text_contract.down.sql"),
     ]:
         up = read_src(upf)
         down = read_src(downf)
@@ -223,7 +224,7 @@ def build():
     for f in os.listdir(MIG) if os.path.isdir(MIG) else []:
         os.remove(os.path.join(MIG, f))
     full = ("-- ====================================================================================\n"
-            "-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V017\n"
+            "-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V018\n"
             "-- Выполнять от имени владельца (afisha_owner) в базе afisha11 после 00_init_database.sql.\n"
             "-- Скрипт создан автоматически из миграций; редактировать миграции, а не этот файл.\n"
             "-- ====================================================================================\n\n")

@@ -51,7 +51,7 @@ from ..jobs import runner
 from ..schemas import datafields as df
 from ..schemas.dataio import ImportOptions
 from ..schemas.organizer import (AGE_LIMITS, AGE_MESSAGE, DESCRIPTION_MAX, DESCRIPTION_MESSAGE, DESCRIPTION_MIN, MAX_DURATION_DAYS,
-                                 MAX_INTERESTS, TITLE_MAX, TITLE_MESSAGE, TITLE_MIN, _image_rule as image_rule)
+                                 MAX_INTERESTS, TITLE_MAX, TITLE_MESSAGE, TITLE_MIN, TITLE_RAW_MESSAGE, event_strip, _image_rule as image_rule)
 from . import audit, jobs, templates
 from .catalog import DEFAULT_TZ, zone
 from .organizer import Problems, venue_of
@@ -263,11 +263,13 @@ class RowParser:
 
         # название
         raw = self._raw(cells, "title")
-        title = cell_text(raw)
+        title = (event_strip(raw) or None) if isinstance(raw, str) else cell_text(raw)
         if title is None:
             fail("title", TITLE_BLANK)
+        elif isinstance(raw, str) and len(raw) > 200:
+            fail("title", TITLE_RAW_MESSAGE, raw)
+            title = None
         else:
-            title = " ".join(title.split())       # переводы строк и повторные пробелы внутри названия — один пробел
             if not TITLE_MIN <= len(title) <= TITLE_MAX:
                 fail("title", TITLE_MESSAGE, raw)
                 title = None
@@ -308,7 +310,7 @@ class RowParser:
         age = self._age(cells, fail)
 
         raw = self._raw(cells, "description")
-        description = cell_text(raw)
+        description = (event_strip(raw) or None) if isinstance(raw, str) else cell_text(raw)
         if description is not None:
             if len(description) < DESCRIPTION_MIN:
                 fail("description", DESCRIPTION_MESSAGE, raw)

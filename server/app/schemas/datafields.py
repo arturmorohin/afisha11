@@ -77,7 +77,7 @@ class FilterSpec:
 _EVENT = "Мероприятие"
 
 IMPORT_FIELDS: Dict[str, List[DataField]] = {"event": [
-    DataField("title", "Название", _EVENT, description="От 5 до 120 символов", required=True,
+    DataField("title", "Название", _EVENT, description="До 200 исходных символов; без краевых пробелов — от 5 до 120", required=True,
               synonyms=("название", "наименование", "название мероприятия", "заголовок", "мероприятие", "событие",
                         "title", "name", "event", "event name")),
     DataField("start_at", "Начало", _EVENT, "datetime", required=True,

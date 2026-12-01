@@ -74,8 +74,8 @@ BEGIN
     INSERT INTO user_account (role_id, login, email, password_hash, full_name, birth_date)
     VALUES (2, 'minor_test', 'minor@example.com', '$argon2id$v=19$m=65536,t=3,p=4$test$test', 'Тест Несовершеннолетний', current_date - interval '15 years')
     RETURNING id INTO u;
-    INSERT INTO event (organizer_id, venue_id, category_id, title, start_at, end_at, age_limit, status)
-    VALUES (3, 5, 4, 'Тест: 18+', now() + interval '5 days', now() + interval '5 days 3 hours', 18, 'published') RETURNING id INTO e;
+    INSERT INTO event (organizer_id, venue_id, category_id, title, description, start_at, end_at, age_limit, status)
+    VALUES (3, 5, 4, 'Тест: 18+', 'Подробное описание мероприятия для проверки', now() + interval '5 days', now() + interval '5 days 3 hours', 18, 'published') RETURNING id INTO e;
     INSERT INTO ticket_type (event_id, name, price, quantity_total, quantity_available) VALUES (e, 'Тест', 100, 10, 10) RETURNING id INTO tt;
     PERFORM pg_temp.expect_error(format($$SELECT fn_create_order(%s, '[{"ticket_type_id": %s, "quantity": 1}]')$$, u, tt), 'UA011', 'возрастное ограничение 18+ для пользователя 15 лет');
 END $t$;
@@ -84,8 +84,8 @@ END $t$;
 DO $t$
 DECLARE e bigint; tt bigint; o bigint;
 BEGIN
-    INSERT INTO event (organizer_id, venue_id, category_id, title, start_at, end_at, status)
-    VALUES (3, 2, 6, 'Тест: скоро начнётся', now() + interval '2 hours', now() + interval '5 hours', 'published') RETURNING id INTO e;
+    INSERT INTO event (organizer_id, venue_id, category_id, title, description, start_at, end_at, status)
+    VALUES (3, 2, 6, 'Тест: скоро начнётся', 'Подробное описание мероприятия для проверки', now() + interval '2 hours', now() + interval '5 hours', 'published') RETURNING id INTO e;
     INSERT INTO ticket_type (event_id, name, price, quantity_total, quantity_available) VALUES (e, 'Тест', 100, 10, 10) RETURNING id INTO tt;
     o := fn_create_order(1, jsonb_build_array(jsonb_build_object('ticket_type_id', tt, 'quantity', 1)));
     PERFORM fn_pay_order(o, 'sbp');
@@ -110,7 +110,14 @@ END $t$;
 -- ---------------------------------------------------------------- 2. Машина состояний
 SELECT pg_temp.expect_error($$UPDATE event SET status = 'published' WHERE id = 4$$, 'UA010', 'finished → published запрещён');
 SELECT pg_temp.expect_error($$UPDATE order_header SET status = 'paid', paid_at = now() WHERE id = 8$$, 'UA010', 'cancelled → paid запрещён');
-SELECT pg_temp.expect_error($$UPDATE review SET status = 'approved' WHERE id = 5 AND status = 'rejected'$$, 'UA010', 'rejected → approved минуя pending запрещён');
+DO $t$
+DECLARE before_review jsonb;
+BEGIN
+    SELECT to_jsonb(r) INTO before_review FROM review r WHERE id = 5 AND status = 'rejected';
+    PERFORM pg_temp.assert(before_review IS NOT NULL, 'исходный отзыв rejected существует');
+    PERFORM pg_temp.expect_error($$UPDATE review SET status = 'approved' WHERE id = 5 AND status = 'rejected'$$, 'UA010', 'rejected → approved минуя pending запрещён');
+    PERFORM pg_temp.assert((SELECT to_jsonb(r) = before_review FROM review r WHERE id = 5), 'rejected → approved: строка не изменилась');
+END $t$;
 SELECT pg_temp.expect_error($$UPDATE ticket SET status = 'valid', used_at = NULL WHERE status = 'used'$$, 'UA010', 'used → valid запрещён');
 
 -- ---------------------------------------------------------------- 3. Аудит
@@ -243,7 +250,34 @@ SELECT pg_temp.expect_error($$INSERT INTO user_account (role_id, login, email, p
 SELECT pg_temp.expect_error($$INSERT INTO event (venue_id, category_id, title, start_at, end_at) VALUES (1, 1, 'Без организатора', now(), now() + interval '1 hour')$$, '23514', 'мероприятие без организатора и без источника API недопустимо');
 SELECT pg_temp.expect_error($$UPDATE ticket_type SET quantity_available = quantity_total + 1 WHERE id = 1$$, '23514', 'остаток не может превышать общее количество');
 SELECT pg_temp.expect_error($$INSERT INTO favorite (user_id, event_id) VALUES (1, 1)$$, '23505', 'дубликат избранного (UNIQUE)');
-SELECT pg_temp.expect_error($$DELETE FROM category WHERE id = 1$$, '23503', 'удаление категории с мероприятиями запрещено (RESTRICT)');
+DO $t$
+DECLARE c jsonb; events_before jsonb; interests_before jsonb; subs_before jsonb; audit_before jsonb;
+        control_id bigint; violated text; failed boolean := false;
+BEGIN
+    SELECT to_jsonb(x) INTO c FROM category x WHERE id = 1;
+    SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id), '[]') INTO events_before FROM event x WHERE category_id = 1;
+    SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id), '[]') INTO interests_before FROM interest x WHERE category_id = 1;
+    SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id), '[]') INTO subs_before FROM subscription x WHERE category_id = 1;
+    PERFORM pg_temp.assert(c IS NOT NULL AND jsonb_array_length(events_before) > 0, 'категория имеет связанные мероприятия');
+    -- Та же операция для категории без ссылок: положительный контроль.
+    INSERT INTO category (name, slug) VALUES ('ПТ37 контроль ' || pg_backend_pid(), 'pt37-control-' || pg_backend_pid()) RETURNING id INTO control_id;
+    DELETE FROM category WHERE id = control_id;
+    PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM category WHERE id = control_id), 'несвязанная категория удаляется');
+    SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id), '[]') INTO audit_before FROM audit_log x;
+    BEGIN
+        DELETE FROM category WHERE id = 1;
+    EXCEPTION WHEN foreign_key_violation THEN
+        GET STACKED DIAGNOSTICS violated = CONSTRAINT_NAME;
+        failed := true;
+    END;
+    -- У категории могут быть и интересы; обе связи запрещают удаление.
+    PERFORM pg_temp.assert(failed AND violated IN ('fk_event_category', 'fk_interest_category'), '23503 вызван RESTRICT связанной категории: ' || COALESCE(violated, 'нет'));
+    PERFORM pg_temp.assert((SELECT to_jsonb(x) = c FROM category x WHERE id = 1), 'связанная категория не изменилась');
+    PERFORM pg_temp.assert((SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id), '[]') = events_before FROM event x WHERE category_id = 1), 'связанные мероприятия не изменились');
+    PERFORM pg_temp.assert((SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id), '[]') = interests_before FROM interest x WHERE category_id = 1), 'связанные интересы не изменились');
+    PERFORM pg_temp.assert((SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id), '[]') = subs_before FROM subscription x WHERE category_id = 1), 'подписки не изменились');
+    PERFORM pg_temp.assert((SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id), '[]') = audit_before FROM audit_log x), 'аудит не изменился');
+END $t$;
 DO $t$
 DECLARE r jsonb;
 BEGIN

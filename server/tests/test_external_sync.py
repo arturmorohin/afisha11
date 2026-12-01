@@ -398,3 +398,26 @@ def test_adapter_value_conversions():
     begin, _, _ = kudago.pick_dates([{"start": start + 86400, "end": end + 86400}, {"start": start, "end": end}], now)
     assert begin == datetime.fromtimestamp(start, timezone.utc)                                  # из нескольких дат — ближайшая
     assert kudago.pick_dates("x", now)[2] == "нет дат" and kudago.pick_dates([{"start": 1, "end": 2}], now)[2] == "событие уже закончилось"
+
+
+def test_external_source_can_publish_short_title_and_missing_description(world):
+    club = place()
+    ev = event(club, title='Да', description='')
+    world.places['msk'], world.events['msk'] = [club], [ev]
+    run = load()
+    assert run.status == 'done' and not run.errors
+    row = event_row(ev['id'])
+    assert row[1] == 'Да' and row[2] is None and row[3] == 'published' and row[4] is None
+
+
+def test_external_title_raw_limit_is_checked_without_truncation(world):
+    club = place()
+    valid = event(club, title='я' * 120 + ' ' * 80)
+    too_long = event(club, title='я' * 120 + ' ' * 81)
+    expands = event(club, title='ß' + 'a' * 199)
+    world.places['msk'], world.events['msk'] = [club], [valid, too_long, expands]
+    run = load()
+    assert run.status == 'done' and not run.errors
+    assert event_row(valid['id'])[1] == 'Я' + 'я' * 119
+    assert event_row(too_long['id']) is None and event_row(expands['id']) is None
+    assert run.skipped['название события длиннее 200 символов'] == 2

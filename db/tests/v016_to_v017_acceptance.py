@@ -54,7 +54,7 @@ def main():
             before.pop('schema_migration')
             env = os.environ.copy(); env['AFISHA_DB_DSN'] = f'postgresql://afisha_owner@/{database}?host={env["PGHOST"]}'
             tool = str(ROOT / 'db/tools/migrate.py')
-            run(sys.executable, tool, 'up', env=env); run(sys.executable, tool, 'verify', env=env)
+            run(sys.executable, tool, 'up', '--to', 'V017', env=env); run(sys.executable, tool, 'verify', env=env)
             after = acc.inspect_database(args.admin_user, database)[0]; after.pop('schema_migration')
             assert after.pop('order_creation_idempotency')[0] == 0 and before == after
             with acc.connect(args.admin_user, database) as c:
@@ -67,7 +67,7 @@ def main():
             with acc.connect(args.admin_user, database) as c:
                 assert c.execute('SELECT count(*) FROM afisha.payment_idempotency').fetchone()[0] == 1
                 assert c.execute("SELECT to_regclass('afisha.order_creation_idempotency') IS NULL").fetchone()[0]
-            run(sys.executable, tool, 'up', env=env); run(sys.executable, tool, 'verify', env=env)
+            run(sys.executable, tool, 'up', '--to', 'V017', env=env); run(sys.executable, tool, 'verify', env=env)
             print('V016 demo → V017: 32 прежние таблицы сохранили отпечатки; запись оплаты, ACL, readiness, down/up и verify проверены')
         finally:
             if created:

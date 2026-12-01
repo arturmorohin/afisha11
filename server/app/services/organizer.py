@@ -19,7 +19,7 @@ from sqlalchemy.exc import DBAPIError
 from ..core.errors import ApiError, HTTP_TITLES, conflict, forbidden, not_found, sqlstate_of, ua_error
 from ..core.pagination import PageParams, order_by, page_of, parse_choices
 from ..db import sql as q
-from ..schemas.organizer import EVENT_STATUSES, MAX_DURATION_DAYS
+from ..schemas.organizer import EVENT_STATUSES, MAX_DURATION_DAYS, event_strip
 from . import notifications
 from . import settings as sysset
 from .catalog import event_etag, parse_moment, zone
@@ -277,6 +277,12 @@ def event_view(conn: Connection, user: Any, event_id: int) -> Dict[str, Any]:
 def publish_problems(now: datetime, row: Dict[str, Any]) -> Problems:
     """Всё, что мешает публикации: поля формы (МЕР-03) и готовность площадки (МЕР-04)."""
     errors = Problems()
+    # Импортированный локальный черновик может не иметь описания, но не готов к публикации.
+    # Внешняя синхронизация публикует события по правилам источника (ВНЕ-07).
+    if row["api_source_id"] is None:
+        description = row["description"]
+        if description is None or not 20 <= len(event_strip(description)) <= 5000:
+            errors.add("description", "Опишите мероприятие подробнее (от 20 символов)")
     check_dates(errors, row["start_at"], row["end_at"], True, now)
     check_capacity(errors, "ticket_types", row["tickets_total"], row["venue_capacity"])
     if row["venue_deleted"]:

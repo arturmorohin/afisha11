@@ -29,17 +29,29 @@ PRICE_MAX = Decimal("1000000")
 QUANTITY_MAX = 100000
 
 TITLE_MESSAGE = "Название — от 5 до 120 символов"
+TITLE_RAW_MESSAGE = "Название — не длиннее 200 символов до удаления пробелов"
 DESCRIPTION_MESSAGE = "Опишите мероприятие подробнее (от 20 символов)"
 AGE_MESSAGE = "Возрастное ограничение: 0, 6, 12, 16 или 18"
 IMAGE_MESSAGE = "Ссылка на изображение должна начинаться с http:// или https:// (до 500 символов)"
 TYPE_NAME_MESSAGE = "Название типа билета — от 2 до 100 символов"
 
+# Зафиксированный набор для измерения локального текста: совпадает с fn_event_strip V018.
+EVENT_EDGE_WHITESPACE = ("\t\n\v\f\r\x1c\x1d\x1e\x1f "
+                         "\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005"
+                         "\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000")
 
-def _text_rule(message: str, low: int, high: int):
+
+def event_strip(value: str) -> str:
+    return value.strip(EVENT_EDGE_WHITESPACE)
+
+
+def _text_rule(message: str, low: int, high: int, *, event_text: bool = False, max_input: int = None):
     """Проверка длины строки с точным текстом сообщения из таблицы И.1; пробелы по краям отбрасываются."""
     def rule(value):
         if isinstance(value, str):
-            value = value.strip()
+            if max_input is not None and len(value) > max_input:
+                raise ValueError(TITLE_RAW_MESSAGE)
+            value = event_strip(value) if event_text else value.strip()
             if not low <= len(value) <= high:
                 raise ValueError(message)
         return value
@@ -143,7 +155,7 @@ class TicketTypeOut(BaseModel):
 
 class EventIn(BaseModel):
     """Новое мероприятие. Создаётся как черновик; типы билетов и интересы можно передать сразу."""
-    title: str = Field(min_length=TITLE_MIN, max_length=TITLE_MAX, description="Название: 5–120 символов", examples=["Вечер джаза в «Орбите»"])
+    title: str = Field(min_length=TITLE_MIN, max_length=TITLE_MAX, description="Название: исходная длина до 200; без краевых пробелов — 5–120 символов", json_schema_extra={"maxLength": 200}, examples=["Вечер джаза в «Орбите»"])
     description: str = Field(min_length=DESCRIPTION_MIN, max_length=DESCRIPTION_MAX, description="Описание: не короче 20 символов",
                              examples=["Живой концерт джазового квартета: классика и авторские композиции, два отделения."])
     category_id: int = Field(ge=1, description="Категория из справочника (GET /dictionaries)", examples=[2])
@@ -155,8 +167,8 @@ class EventIn(BaseModel):
     interest_ids: List[int] = Field(default_factory=list, max_length=MAX_INTERESTS, description="Интересы мероприятия (до 10) — по ним строятся рекомендации и рассылка подписчикам")
     ticket_types: List[TicketTypeIn] = Field(default_factory=list, max_length=MAX_TICKET_TYPES, description="Типы билетов; можно добавить позже методом POST /organizer/events/{id}/ticket-types")
 
-    _v_title = field_validator("title", mode="before")(_text_rule(TITLE_MESSAGE, TITLE_MIN, TITLE_MAX))
-    _v_description = field_validator("description", mode="before")(_text_rule(DESCRIPTION_MESSAGE, DESCRIPTION_MIN, DESCRIPTION_MAX))
+    _v_title = field_validator("title", mode="before")(_text_rule(TITLE_MESSAGE, TITLE_MIN, TITLE_MAX, event_text=True, max_input=200))
+    _v_description = field_validator("description", mode="before")(_text_rule(DESCRIPTION_MESSAGE, DESCRIPTION_MIN, DESCRIPTION_MAX, event_text=True))
     _v_age = field_validator("age_limit", mode="before")(_age_rule)
     _v_image = field_validator("image_url", mode="before")(_image_rule)
     _v_interests = field_validator("interest_ids", mode="before")(_interest_rule)
@@ -165,7 +177,7 @@ class EventIn(BaseModel):
 class EventPatch(BaseModel):
     """Частичное изменение мероприятия: передаются только изменяемые поля. Статус меняют методы публикации, снятия с
     публикации и отмены. Список `interest_ids`, если передан, заменяет прежний целиком."""
-    title: str = Field(None, min_length=TITLE_MIN, max_length=TITLE_MAX)
+    title: str = Field(None, min_length=TITLE_MIN, max_length=TITLE_MAX, description="Исходная длина до 200, без краевых пробелов — 5–120", json_schema_extra={"maxLength": 200})
     description: str = Field(None, min_length=DESCRIPTION_MIN, max_length=DESCRIPTION_MAX)
     category_id: int = Field(None, ge=1)
     venue_id: int = Field(None, ge=1, description="При смене площадки проверяется вместимость; покупатели получают уведомление")
@@ -175,8 +187,8 @@ class EventPatch(BaseModel):
     image_url: Optional[str] = Field(None, description="null или пустая строка убирают афишу")
     interest_ids: List[int] = Field(None, max_length=MAX_INTERESTS)
 
-    _v_title = field_validator("title", mode="before")(_text_rule(TITLE_MESSAGE, TITLE_MIN, TITLE_MAX))
-    _v_description = field_validator("description", mode="before")(_text_rule(DESCRIPTION_MESSAGE, DESCRIPTION_MIN, DESCRIPTION_MAX))
+    _v_title = field_validator("title", mode="before")(_text_rule(TITLE_MESSAGE, TITLE_MIN, TITLE_MAX, event_text=True, max_input=200))
+    _v_description = field_validator("description", mode="before")(_text_rule(DESCRIPTION_MESSAGE, DESCRIPTION_MIN, DESCRIPTION_MAX, event_text=True))
     _v_age = field_validator("age_limit", mode="before")(_age_rule)
     _v_image = field_validator("image_url", mode="before")(_image_rule)
     _v_interests = field_validator("interest_ids", mode="before")(_interest_rule)
