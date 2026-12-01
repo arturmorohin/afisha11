@@ -43,6 +43,9 @@ def main():
             if docs.status_code != 200 or '/__stand/swagger-ui-bundle.js' not in docs.text or schema.status_code != 200:
                 raise RuntimeError('локальные docs/OpenAPI недоступны')
             spec = schema.json()
+            snapshot = Path(__file__).resolve().parents[1] / 'openapi.json'
+            if spec != json.loads(snapshot.read_text(encoding='utf8')):
+                raise RuntimeError('OpenAPI стенда отличается от сохранённой схемы')
             if {'HTTPBearer': []} not in spec['paths']['/api/v1/orders']['post']['security']:
                 raise RuntimeError('в OpenAPI нет Bearer заказа')
             for asset in ('swagger-ui-bundle.js', 'swagger-ui.css'):
