@@ -53,7 +53,13 @@ def snapshot(admin, database):
         expr = conn.execute("SELECT pg_get_expr(adbin,adrelid) FROM pg_attrdef WHERE adrelid='afisha.event'::regclass AND adnum=(SELECT attnum FROM pg_attribute WHERE attrelid='afisha.event'::regclass AND attname='search_vector')").fetchone()[0]
         definitions = conn.execute("SELECT relname,pg_get_viewdef(oid,false) FROM pg_class WHERE oid=ANY(SELECT to_regclass('afisha.'||x) FROM unnest(%s::text[]) x) ORDER BY relname", (list(VIEWS),)).fetchall()
         helper = conn.execute("SELECT to_regprocedure('afisha.fn_v018_change_title_type(text)') IS NOT NULL, to_regprocedure('afisha.fn_event_strip(text)') IS NOT NULL").fetchone()
-        return dict(data=data, views=views, meta=meta, cols=cols, indexes=indexes, triggers=triggers, versions=versions, vector_ok=vector_ok, fts=fts, dtype=dtype, expr=expr, definitions=definitions, helper=helper)
+        helper_defs = conn.execute("""SELECT p.proname,pg_get_functiondef(p.oid),pg_get_userbyid(p.proowner),
+                   p.proacl::text,obj_description(p.oid,'pg_proc') FROM pg_proc p
+                   WHERE p.oid IN (to_regprocedure('afisha.fn_v018_change_title_type(text)'),
+                                   to_regprocedure('afisha.fn_event_strip(text)')) ORDER BY p.proname""").fetchall()
+        constraints = conn.execute("""SELECT conname,pg_get_constraintdef(oid),convalidated,obj_description(oid,'pg_constraint')
+                    FROM pg_constraint WHERE conrelid='afisha.event'::regclass ORDER BY conname""").fetchall()
+        return dict(data=data, views=views, meta=meta, cols=cols, indexes=indexes, triggers=triggers, versions=versions, vector_ok=vector_ok, fts=fts, dtype=dtype, expr=expr, definitions=definitions, helper=helper, helper_defs=helper_defs, constraints=constraints)
 
 
 def normalize_attver(s):

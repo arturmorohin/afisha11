@@ -53,6 +53,23 @@ def main():
         run('verify'); run('up'); run('verify')
         assert before == snapshot(args.admin_user, db)
         print('ORIGINAL_VERIFY_NOOP_HISTORY_UNCHANGED=PASS', flush=True)
+        # Verify проверяет хеши, но не фактическое тело функции в базе.
+        # Подменяем helper только в синтетической БД и проверяем отказ down.
+        with psycopg.connect(user='afisha_owner', dbname=db) as c:
+            c.execute("CREATE OR REPLACE FUNCTION afisha.fn_v018_change_title_type(target text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN NULL; END $$")
+        tampered = snapshot(args.admin_user, db)
+        run('verify')
+        p = subprocess.run([sys.executable, str(ROOT/'db/tools/migrate.py'), 'down', '--steps', '1'], env=env, capture_output=True, text=True)
+        assert p.returncode != 0 and 'функция отката не соответствует' in p.stdout + p.stderr
+        assert tampered == snapshot(args.admin_user, db)
+        source = (ROOT/'db/approved_v018/V018.original.up.sql').read_text(encoding='utf8')
+        start = source.index('CREATE FUNCTION fn_v018_change_title_type(target text)')
+        end = source.index('\n$fn$;', start) + len('\n$fn$;')
+        original_helper = source[start:end].replace('CREATE FUNCTION ', 'CREATE OR REPLACE FUNCTION ', 1)
+        with psycopg.connect(user='afisha_owner', dbname=db) as c:
+            c.execute('SET search_path=afisha,public'); c.execute(original_helper)
+        assert before == snapshot(args.admin_user, db)
+        print('ORIGINAL_TAMPERED_HELPER_REJECTED=PASS', flush=True)
         # Проверяем rollback совместимого обработчика на строке с конечными пробелами:
         # ослабление CHECK делается только в расходной базе до попытки down.
         with psycopg.connect(user='afisha_owner', dbname=db) as c:
