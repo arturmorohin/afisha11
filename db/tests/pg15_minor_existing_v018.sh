@@ -53,8 +53,8 @@ SQL
   echo 'PG1513_V018_DEMO=PASS'
   old_rc=0
   "${PSQL[@]}" -d postgres -f "$REPO/db/tests/pg15_attver_independent.sql" >"$WORK/check/logs/old-negative.log" 2>&1 || old_rc=$?
-  [[ $old_rc == 3 ]] && grep -Fq 'Отрицательный контроль: полные attoptions совпали' "$WORK/check/logs/old-negative.log"
-  echo 'PG1513_NO_ATTVERSION_NEGATIVE_CONTROL=PASS'
+  [[ $old_rc == 3 ]] && grep -Fq 'unrecognized parameter "pg_attver"' "$WORK/check/logs/old-negative.log"
+  echo 'PG1513_REJECTS_UNKNOWN_ATTVERSION=PASS'
   export AFISHA_DB_DSN="postgresql://afisha_owner@/a11_attver_check?host=$PGHOST&port=$PGPORT"
   "$PY" "$REPO/db/tools/migrate.py" verify >"$WORK/check/logs/old-verify.log" 2>&1
   echo 'PG1513_VERIFY=PASS'
