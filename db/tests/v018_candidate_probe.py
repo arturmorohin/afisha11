@@ -61,7 +61,6 @@ def main():
         assert before['vector_ok'] and before['data']['event'][0] > 0
         old = (ROOT/'db/approved_v018/V018.original.up.sql').read_text()
         fixed = (ROOT/'db/src/V018_event_text_contract.pg_attver.up.sql').read_text()
-        down = (ROOT/'db/approved_v018/V018.original.down.sql').read_text()
         with psycopg.connect(user=args.admin_user, dbname=db) as c:
             v = c.execute("SELECT current_setting('server_version_num')::int").fetchone()[0]
         if 150020 <= v < 160000:
@@ -144,13 +143,8 @@ def main():
             c.execute('ALTER TABLE afisha.event ADD CONSTRAINT chk_event_title_raw_length CHECK (true)')
             c.execute("UPDATE afisha.event SET title=rpad(title, 201, ' ') WHERE id=%s", (event_id,))
         long_title = snapshot(args.admin_user, db)
-        with psycopg.connect(user='afisha_owner', dbname=db) as c:
-            try:
-                c.execute(down)
-                raise AssertionError('длинная строка принята при down')
-            except psycopg.Error as exc:
-                assert 'длина title превышает 200 символов' in str(exc)
-                c.rollback()
+        result = subprocess.run([sys.executable, str(tool), 'down', '--steps', '1'], env=env, capture_output=True, text=True)
+        assert result.returncode != 0 and 'длина title превышает 200 символов' in result.stdout + result.stderr
         assert long_title == snapshot(args.admin_user, db)
         with psycopg.connect(user='afisha_owner', dbname=db) as c:
             c.execute('UPDATE afisha.event SET title=%s WHERE id=%s', (original_title, event_id))
