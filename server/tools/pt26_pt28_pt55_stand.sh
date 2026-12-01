@@ -69,7 +69,7 @@ SQL
 fi
 [[ $# == 3 ]] || { echo 'usage: stand.sh WORK PG_BIN PYTHON' >&2; exit 2; }
 REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
-WORK=$(realpath -m "$1"); B=$(realpath -e "$2"); PY=$(realpath -e "$3")
+WORK=$(realpath -m "$1"); B=$(realpath -e "$2"); PY=$(realpath -sm "$3")
 [[ $(id -un) == user && $WORK == /home/user/afisha11/.agent-work/* && ! -e "$WORK" ]] || { echo 'Нужен новый расходный каталог агента' >&2; exit 1; }
 for x in unshare ip setpriv; do command -v "$x" >/dev/null; done
 for x in postgres initdb pg_ctl psql; do [[ -x $B/$x ]]; done

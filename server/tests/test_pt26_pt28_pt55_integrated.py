@@ -92,7 +92,7 @@ def test_pt26_real_transport_retry_timeout_recovery_and_denial(client, make_sour
         with pytest.raises(http.ExternalApiError) as caught:
             http.fetch_json(src['code'], '/failure', allow_stale=False, ttl_sec=0)
         elapsed = time.monotonic() - start
-        assert caught.value.status_code == 503
+        assert caught.value.status == 503
         calls = requests_for(upstream, '/failure')
         assert len(calls) == 3 and all(c[2] for c in calls)
         intervals = [calls[i + 1][1] - calls[i][1] for i in range(2)]
@@ -110,10 +110,122 @@ def test_pt26_real_transport_retry_timeout_recovery_and_denial(client, make_sour
         assert [(r[0], r[1]) for r in logs(src)[3:]] == [(1, 500), (2, 200)]
         with pytest.raises(http.ExternalApiError) as denied:
             http.fetch_json(src['code'], '/deny', allow_stale=False, ttl_sec=0)
-        assert denied.value.status_code == 502
+        assert denied.value.status == 502
         assert len(requests_for(upstream, '/deny')) == 1
         assert logs(src)[-1][0:2] == (1, 403)
         assert all(key not in str(r) for r in logs(src))
         print('PT26 recovery_attempts=2 denial_attempts=1 credentials_in_request_log=0')
     finally:
         http.reset()
+
+
+def test_pt28_cache_refresh_clear_and_maintenance(client, admin, make_source, upstream):
+    from tests.helpers import add_entry, ago
+
+    src = local_source(make_source, upstream, retry_count=0, rate_limit_per_sec=100)
+    other = local_source(make_source, upstream, retry_count=0, rate_limit_per_sec=100)
+    try:
+        first = http.fetch_json(src['code'], '/cache')
+        hit = http.fetch_json(src['code'], '/cache')
+        assert first.data == hit.data == {'sequence': 1} and hit.from_cache
+        assert len(requests_for(upstream, '/cache')) == 1
+        entry = scalar('SELECT id FROM api_cache WHERE api_source_id = %s', src['id'])
+        invalid = call(client, 'POST', '/admin/cache/invalidate', admin, json={'ids': [entry]})
+        assert invalid.status_code == 200 and invalid.json()['changed'] == 1
+        assert scalar('SELECT status FROM api_cache WHERE id = %s', entry) == 'invalidated'
+        refresh = call(client, 'POST', '/admin/cache/refresh', admin, json={'ids': [entry]})
+        assert refresh.status_code == 200
+        assert (refresh.json()['processed'], refresh.json()['refreshed'], refresh.json()['failed']) == (1, 1, 0)
+        assert len(requests_for(upstream, '/cache')) == 2
+        row = db(lambda c: c.exec_driver_sql('SELECT status, response_body FROM api_cache WHERE id = %s', (entry,)).fetchone())
+        assert tuple(row) == ('ok', {'sequence': 2})
+        assert http.fetch_json(src['code'], '/cache').from_cache
+        assert len(requests_for(upstream, '/cache')) == 2
+        http.fetch_json(other['code'], '/other')
+        assert len(requests_for(upstream, '/other')) == 1
+        clear = call(client, 'POST', '/admin/cache/clear', admin, json={'source_id': other['id']})
+        assert clear.status_code == 200 and clear.json()['changed'] == 1
+        assert scalar('SELECT count(*) FROM api_cache WHERE api_source_id = %s', other['id']) == 0
+        assert scalar('SELECT count(*) FROM api_cache WHERE id = %s', entry) == 1
+        keep = scalar("SELECT fn_setting_int('api_cache_keep_days', 7)")
+        old = add_entry(src['id'], fetched=ago(days=keep+3), expires=ago(days=keep+2))
+        young = add_entry(src['id'], fetched=ago(hours=2), expires=ago(hours=1))
+        invalid2 = add_entry(src['id'], status='invalidated')
+        result = call(client, 'POST', '/admin/maintenance/run', admin)
+        assert result.status_code == 200 and result.json()['failed'] == 0
+        assert result.json()['steps']['api_cache']['ok']
+        for i in (old, invalid2):
+            assert scalar('SELECT count(*) FROM api_cache WHERE id = %s', i) == 0
+        for i in (entry, young):
+            assert scalar('SELECT count(*) FROM api_cache WHERE id = %s', i) == 1
+        print('PT28 cache_requests=2 other_requests=1 clear=1 maintenance_old=deleted invalidated=deleted valid=preserved young_stale=preserved')
+    finally:
+        http.reset()
+
+
+def test_pt55_json_correlation_rotation_and_synthetic_secrets(client, make_user, make_venue, make_event, make_ticket_type, tmp_path, settings):
+    from app.core import applog
+
+    password = 'Aa1' + secrets.token_hex(16)
+    wrong = 'Aa1' + secrets.token_hex(16)
+    api_key = secrets.token_hex(24)
+    gateway_ok = 'tok_' + secrets.token_hex(12)
+    gateway_fail = 'tok_' + secrets.token_hex(12) + '_declined'
+    buyer = make_user(password=password)
+    organizer = make_user('organizer')
+    venue = make_venue()
+    event = make_event(organizer['id'], venue['id'])
+    ticket = make_ticket_type(event, price=500)
+    logdir = tmp_path / 'actual-logs'
+    applog.setup_logging(str(logdir), console=False)
+    logger = logging.getLogger('afisha')
+    handler = next(h for h in logger.handlers if isinstance(h, logging.handlers.RotatingFileHandler))
+    handler.maxBytes = 1300
+    handler.backupCount = 10
+    expected = {}
+    try:
+        def request(name, method, path, *, status, user=None, **kwargs):
+            headers = {'X-Request-ID': name, 'X-Api-Key': api_key}
+            if user:
+                headers.update(user['h'])
+            response = call(client, method, path, headers=headers, **kwargs)
+            assert response.status_code == status
+            assert response.headers['X-Request-ID'] == name
+            expected[name] = status
+            return response
+
+        failed = request('pt-login-fail', 'POST', '/auth/login', status=401,
+                         json={'login': buyer['login'], 'password': wrong})
+        assert failed.json()['request_id'] == 'pt-login-fail'
+        login = request('pt-login-ok', 'POST', '/auth/login', status=200,
+                        json={'login': buyer['login'], 'password': password}).json()
+        token = login['access_token']
+        user = {'h': {'Authorization': 'Bearer ' + token}}
+        request('pt-profile-ok', 'GET', '/me', status=200, user=user)
+        order = request('pt-order-ok', 'POST', '/orders', status=201, user=user,
+                        json={'items': [{'ticket_type_id': ticket, 'quantity': 1}]}).json()
+        path = '/orders/%s/pay' % order['id']
+        error = request('pt-pay-fail', 'POST', path, status=402, user=user,
+                        json={'method': 'card', 'gateway_token': gateway_fail})
+        assert error.json()['request_id'] == 'pt-pay-fail'
+        paid = request('pt-pay-ok', 'POST', path, status=200, user=user,
+                       json={'method': 'card', 'gateway_token': gateway_ok})
+        assert paid.json()['status'] == 'paid'
+        for handler_ in logger.handlers:
+            handler_.flush()
+        paths = sorted(logdir.glob('afisha.log*'))
+        assert len(paths) >= 2 and any(p.name == 'afisha.log.1' for p in paths)
+        raw = b''.join(p.read_bytes() for p in paths)
+        for value in (password, wrong, api_key, token, user['h']['Authorization'], gateway_ok, gateway_fail,
+                      buyer['access'], buyer['refresh'], login['refresh_token']):
+            assert value.encode() not in raw
+        records = [json.loads(line) for p in paths for line in p.read_text(encoding='utf-8').splitlines()]
+        assert records and all({'ts', 'level', 'logger', 'msg'} <= set(record) for record in records)
+        by_rid = {r['request_id']: r for r in records if r.get('logger') == 'afisha.http'}
+        for rid, status in expected.items():
+            assert rid in by_rid and by_rid[rid]['status'] == status
+            assert {'method', 'path', 'duration_ms'} <= set(by_rid[rid])
+        print('PT55 files=%d records=%d correlated_requests=%d secrets_found=0 success=login,profile,payment error=login,payment' %
+              (len(paths), len(records), len(expected)))
+    finally:
+        applog.setup_logging(settings.log_dir, console=True)
