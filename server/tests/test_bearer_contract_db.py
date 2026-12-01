@@ -19,7 +19,7 @@ def _problem(response, status, code, rid):
 
 def test_bearer_auth_real_session_and_role(client, make_user):
     buyer = make_user('user')
-    token = buyer['token']
+    token = buyer['access']
     sid = security.decode_token(get_settings().jwt_secret, token, 'access')['sid']
     expired = security.create_token(get_settings().jwt_secret, buyer['id'], 'access', timedelta(seconds=-60), sid=sid)
     rid = 'bearer-contract-regression'
