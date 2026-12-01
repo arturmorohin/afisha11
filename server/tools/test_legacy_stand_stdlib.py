@@ -59,7 +59,7 @@ mark() { echo "MARK:$1:$2:$3"; }
 
 
 class LegacyControlTest(unittest.TestCase):
-    def exercise(self, *, test_fails=False, partial_start=False, stop_fails=False, interrupt=False):
+    def exercise(self, *, test_fails=False, partial_start=False, stop_fails=False, interrupt=False, missing_marker=False):
         with tempfile.TemporaryDirectory(prefix='legacy-control-') as d:
             root = Path(d)
             work, repo, venv, bins = (root / x for x in ('work', 'repo', 'venv', 'bin'))
@@ -94,10 +94,11 @@ case "$*" in
             executable(venv/'bin/python', '''#!/bin/bash
 [[ ${FAIL_TEST:-0} != 1 ]] || exit 7
 if [[ ${HANG_TEST:-0} == 1 ]]; then : >"$MOCK_WORK/check/waiting"; sleep 60; fi
-printf '%s\\n' ORIGINAL_VERIFY_NOOP_HISTORY_UNCHANGED=PASS ORIGINAL_TAMPERED_HELPER_REJECTED=PASS ORIGINAL_DOWN_INCOMPATIBLE_ROLLBACK=PASS ORIGINAL_DOWN_FIXED_UP_DATA_METADATA_FTS=PASS DATABASE_CLEANUP=PASS
+printf '%s\\n' ORIGINAL_VERIFY_NOOP_HISTORY_UNCHANGED=PASS ORIGINAL_TAMPERED_HELPER_REJECTED=PASS ORIGINAL_DOWN_INCOMPATIBLE_ROLLBACK=PASS ORIGINAL_DOWN_FIXED_UP_DATA_METADATA_FTS=PASS
+[[ ${MISSING_MARKER:-0} == 1 ]] || echo DATABASE_CLEANUP=PASS
 ''')
             env = dict(os.environ, MOCK_WORK=str(work), FAIL_TEST=str(int(test_fails)), HANG_TEST=str(int(interrupt)),
-                       FAIL_START=str(int(partial_start)), FAIL_STOP=str(int(stop_fails)))
+                       FAIL_START=str(int(partial_start)), FAIL_STOP=str(int(stop_fails)), MISSING_MARKER=str(int(missing_marker)))
             cmd = ['bash', str(script), '--inside', str(work), str(repo), str(bins), str(venv)]
             if interrupt:
                 p = subprocess.Popen(cmd, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
@@ -132,6 +133,11 @@ printf '%s\\n' ORIGINAL_VERIFY_NOOP_HISTORY_UNCHANGED=PASS ORIGINAL_TAMPERED_HEL
         rc, statuses, stopped = self.exercise(partial_start=True)
         self.assertNotEqual(rc, 0); self.assertTrue(stopped)
         self.assertEqual(statuses['start'], 'FAIL 5'); self.assertEqual(statuses['stop'], 'PASS 0')
+
+    def test_missing_success_marker_is_failure_and_stops(self):
+        rc, statuses, stopped = self.exercise(missing_marker=True)
+        self.assertNotEqual(rc, 0); self.assertTrue(stopped)
+        self.assertEqual(statuses['legacy_v018'], 'FAIL 1'); self.assertEqual(statuses['stop'], 'PASS 0')
 
     def test_signal_still_stops_owned_cluster(self):
         rc, statuses, stopped = self.exercise(interrupt=True)
