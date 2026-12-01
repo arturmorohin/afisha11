@@ -10,7 +10,7 @@ fi
 if [[ ${1:-} == --inside ]]; then
   shift
   MODE=$1 WORK=$2 REPO=$3 B=$4 V=$5
-  export PGHOST="$WORK/check/socket" PGPORT=55432 PGUSER="$(id -un)" TMPDIR="$WORK/check/tmp"
+  export PGHOST="$WORK/check/socket" PGPORT=55432 PGUSER="$(id -un)" TMPDIR="$WORK/check/tmp" PATH="$B:$PATH"
   DATA="$WORK/check/data"; RUNNING=0; SERVER_PID=
   mark() { printf '%s %s\n' "$2" "$3" >"$WORK/check/status/$1"; }
   run() { local n=$1 rc=0; shift; "$@" >"$WORK/check/logs/$n.log" 2>&1 || rc=$?; if ((rc)); then mark "$n" FAIL "$rc"; return "$rc"; fi; mark "$n" PASS 0; }
@@ -73,6 +73,14 @@ GRANT CREATE ON SCHEMA public TO afisha_owner;
 SQL
   { printf 'SET ROLE afisha_owner;\n'; cat "$REPO/db/out/afisha11_schema_full.sql"; } >"$WORK/check/tmp/schema.sql"
   run schema "${PSQL[@]}" -d afisha_check -f "$WORK/check/tmp/schema.sql"
+  run clean_sql "${PSQL[@]}" -d afisha_check -f "$REPO/db/tests/clean_install_test.sql"
+  export AFISHA_DB_DSN="postgresql://afisha_owner@/afisha_check?host=$PGHOST&port=$PGPORT"
+  run migration_verify "$V/bin/python" "$REPO/db/tools/migrate.py" verify
+  run migration_up_noop "$V/bin/python" "$REPO/db/tools/migrate.py" up
+  cd "$REPO"
+  run policy_tests "$V/bin/python" -m pytest -q db/tests/test_v018_policy.py
+  run v018_probe "$V/bin/python" "$REPO/db/tests/v018_candidate_probe.py" --admin-user "$PGUSER"
+  run v018_upgrade "$V/bin/python" "$REPO/db/tests/v017_to_v018_acceptance.py" --admin-user "$PGUSER"
   cd "$REPO/server"
   export AFISHA_TEST_DSN="postgresql+psycopg://afisha_app@/afisha_check?host=$PGHOST&port=$PGPORT"
   run auth "$V/bin/python" -m pytest -q tests/test_bearer_contract_db.py tests/test_auth_acceptance.py
@@ -91,13 +99,13 @@ PY
   run fixture "$V/bin/python" "$REPO/server/tools/swagger_fixture.py" create "$WORK"
   mark server PASS 0
   cat "$WORK/check/logs/fixture.log"
+  negative_rc=0
+  "$V/bin/python" "$REPO/server/tools/swagger_fixture.py" verify "$WORK" >"$WORK/check/logs/negative_verify.log" 2>&1 || negative_rc=$?
+  if [[ $negative_rc != 1 ]] || ! grep -Fxq 'FIXTURE=FAIL error=ExpectedOrderMissing' "$WORK/check/logs/negative_verify.log"; then
+    mark negative_verify FAIL 1; exit 1
+  fi
+  mark negative_verify PASS 0
   if [[ $MODE == automatic ]]; then
-    negative_rc=0
-    "$V/bin/python" "$REPO/server/tools/swagger_fixture.py" verify "$WORK" >"$WORK/check/logs/negative_verify.log" 2>&1 || negative_rc=$?
-    if [[ $negative_rc != 1 ]] || ! grep -Fxq 'FIXTURE=FAIL error=ExpectedOrderMissing' "$WORK/check/logs/negative_verify.log"; then
-      mark negative_verify FAIL 1; exit 1
-    fi
-    mark negative_verify PASS 0
     run automatic "$V/bin/python" "$REPO/server/tools/swagger_fixture.py" automatic "$WORK"
     mark verify PASS 0
   else
@@ -107,7 +115,8 @@ PY
 На Windows в другом PowerShell запустите, указав адрес Debian:
   ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18765:$WORK/check/app.sock serv@АДРЕС_ВМ
 Не закрывая туннель, откройте http://127.0.0.1:18765/api/v1/docs
-CSS/JS Swagger UI для стенда предоставляются локально; если интерфейс не загрузился, отметьте NOT RUN.
+Это адаптированная обёртка с локальными CSS/JS; штатный /api/v1/docs приложения использует CDN и этим браузерным тестом не проверяется.
+Если интерфейс не загрузился, отметьте NOT RUN. На Debian можно создать такой же туннель в другом терминале, если SSH доступен.
 В другом терминале Debian: cat $WORK/check/credentials.txt (только тестовый пароль, не отправлять его).
 В Swagger выполните POST /auth/login, скопируйте access_token в Authorize как Bearer.
 Чтобы прервать стенд, нажмите Ctrl+C в этом терминале; затем закройте SSH-туннель.
@@ -148,7 +157,7 @@ report() {
   trap - EXIT INT TERM HUP
   {
     echo "HEAD=$EXPECTED"; "$V/bin/python" --version; "$B/postgres" --version
-    for n in preconditions network isolation initdb start_db identity roles extensions schema auth server fixture negative_verify automatic browser verify stop_server stop_db; do
+    for n in preconditions network isolation initdb start_db identity roles extensions schema clean_sql migration_verify migration_up_noop policy_tests v018_probe v018_upgrade auth server fixture negative_verify automatic browser verify stop_server stop_db; do
       state=NOT_RUN; code=-; if [[ -f "$WORK/check/status/$n" ]]; then read -r state code <"$WORK/check/status/$n"; fi
       [[ $state != NOT_RUN ]] || state='NOT RUN'; echo "$n=$state CODE=$code"
     done
