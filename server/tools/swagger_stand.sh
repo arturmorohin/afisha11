@@ -2,6 +2,7 @@
 # Расходный Swagger-стенд: никакой рабочей БД, только Unix-сокеты и отдельный netns.
 set -Eeuo pipefail
 umask 077
+source "$(dirname "${BASH_SOURCE[0]}")/pg_version.sh"
 if [[ ${1:-} == --network ]]; then
   shift
   ip link set lo up
@@ -82,7 +83,7 @@ SQL
   run v018_probe "$V/bin/python" "$REPO/db/tests/v018_candidate_probe.py" --admin-user "$PGUSER"
   run v018_upgrade "$V/bin/python" "$REPO/db/tests/v017_to_v018_acceptance.py" --admin-user "$PGUSER"
   pg_version=$("$B/postgres" --version)
-  if [[ $pg_version == 'postgres (PostgreSQL) 15.13' || $pg_version == 'postgres (PostgreSQL) 17.11' ]]; then
+  if pg_legacy_version_supported "$pg_version"; then
     run legacy_v018 "$V/bin/python" "$REPO/db/tests/v018_legacy_acceptance.py" --admin-user "$PGUSER"
   else
     echo 'NOT RUN: этот тест сначала устанавливает исходную V018; версия сервера не входит в проверенный список' >"$WORK/check/logs/legacy_v018.log"
@@ -184,7 +185,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 if [[ $MODE == browser ]]; then
   . /etc/os-release
-  [[ ${ID:-} == debian && ${VERSION_ID:-} == 13 && $("$V/bin/python" -c 'import sys; print(".".join(map(str,sys.version_info[:3])))') == 3.13.5 && $("$B/postgres" --version) == *' 17.11'* ]] || { mark preconditions FAIL 1; exit 1; }
+  [[ ${ID:-} == debian && ${VERSION_ID:-} == 13 && $("$V/bin/python" -c 'import sys; print(".".join(map(str,sys.version_info[:3])))') == 3.13.5 ]] && pg_legacy_version_is "$("$B/postgres" --version)" 17.11 || { mark preconditions FAIL 1; exit 1; }
 fi
 if ! "$V/bin/python" - "$REPO/server/requirements.txt" "$REPO/server/requirements-dev.txt" >"$WORK/check/logs/preconditions.log" 2>&1 <<'PY'
 import importlib.metadata as m,pathlib,re,sys
