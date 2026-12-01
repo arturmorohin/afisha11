@@ -92,6 +92,12 @@ PY
   mark server PASS 0
   cat "$WORK/check/logs/fixture.log"
   if [[ $MODE == automatic ]]; then
+    negative_rc=0
+    "$V/bin/python" "$REPO/server/tools/swagger_fixture.py" verify "$WORK" >"$WORK/check/logs/negative_verify.log" 2>&1 || negative_rc=$?
+    if [[ $negative_rc != 1 ]] || ! grep -Fxq 'FIXTURE=FAIL error=ExpectedOrderMissing' "$WORK/check/logs/negative_verify.log"; then
+      mark negative_verify FAIL 1; exit 1
+    fi
+    mark negative_verify PASS 0
     run automatic "$V/bin/python" "$REPO/server/tools/swagger_fixture.py" automatic "$WORK"
     mark verify PASS 0
   else
@@ -142,7 +148,7 @@ report() {
   trap - EXIT INT TERM HUP
   {
     echo "HEAD=$EXPECTED"; "$V/bin/python" --version; "$B/postgres" --version
-    for n in preconditions network isolation initdb start_db identity roles extensions schema auth server fixture automatic browser verify stop_server stop_db; do
+    for n in preconditions network isolation initdb start_db identity roles extensions schema auth server fixture negative_verify automatic browser verify stop_server stop_db; do
       state=NOT_RUN; code=-; if [[ -f "$WORK/check/status/$n" ]]; then read -r state code <"$WORK/check/status/$n"; fi
       [[ $state != NOT_RUN ]] || state='NOT RUN'; echo "$n=$state CODE=$code"
     done

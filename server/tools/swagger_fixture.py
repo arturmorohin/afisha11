@@ -16,6 +16,10 @@ import httpx
 import psycopg
 
 
+class ExpectedOrderMissing(Exception):
+    """Безопасная метка отрицательного контроля отсутствующего заказа."""
+
+
 def main():
     if len(sys.argv) != 3 or sys.argv[1] not in ('create', 'verify', 'automatic'):
         raise SystemExit('usage: swagger_fixture.py create|verify|automatic WORK')
@@ -90,6 +94,8 @@ def main():
         with psycopg.connect(dbname='afisha_check') as conn:
             conn.execute('SET search_path=afisha,public')
             rows = conn.execute('SELECT id,status::text,total_amount FROM order_header WHERE user_id=%s', (info['buyer'],)).fetchall()
+            if not rows:
+                raise ExpectedOrderMissing()
             if len(rows) != 1 or rows[0][1:] != ('new', Decimal('4500.00')):
                 raise RuntimeError('в БД ожидался ровно один заказ new на 4500')
             oid = rows[0][0]
