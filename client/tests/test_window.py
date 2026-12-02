@@ -403,3 +403,31 @@ def test_map_tile_loading_draws_marker_and_handles_failure(qtbot, tmp_path, monk
     monkeypatch.setattr(module, 'fetch_poster', lambda _: b'broken')
     win.load_event_map()
     qtbot.waitUntil(lambda: 'неподдерживаемый размер' in win.map_image.text(), timeout=5000)
+
+
+def test_catalog_table_sort_csv_and_keyboard_search(qtbot, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+    from client.app.config import ConfigStore
+    import csv
+    class Recording(Api):
+        def __init__(self): self.queries = []
+        def request(self, method, path, **kwargs):
+            if path == '/events': self.queries.append(kwargs.get('params', {}))
+            data = super().request(method, path, **kwargs)
+            if path == '/events': data['items'][0]['title'] = '=1+2'
+            return data
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.show(); api = Recording(); win.api = api; win.show_catalog()
+    qtbot.waitUntil(lambda: win.event_table.rowCount() == 1, timeout=5000)
+    win.catalog_view.setCurrentIndex(1); win.event_table.selectRow(0)
+    path = tmp_path / 'events.csv'
+    monkeypatch.setattr(QFileDialog, 'getSaveFileName', lambda *args: (str(path), 'CSV (*.csv)'))
+    win.export_selected_events()
+    with path.open(encoding='utf-8-sig', newline='') as stream: rows = list(csv.reader(stream))
+    assert rows[1][0] == "'=1+2"
+    win.sort_event_column(0)
+    qtbot.waitUntil(lambda: any(q.get('sort') == 'title' for q in api.queries), timeout=5000)
+    win.search.setFocus(); qtbot.keyClicks(win.search, 'jazz')
+    qtbot.waitUntil(lambda: any(q.get('q') == 'jazz' for q in api.queries), timeout=5000)
+    win.open_event_row(0, 0)
+    qtbot.waitUntil(lambda: win.detail_title.text() == 'Тестовый концерт', timeout=5000)

@@ -1,8 +1,8 @@
 """Доступная оболочка и первые экраны реального API (без демо-подмены)."""
-from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QSettings, Qt, QUrl
+from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QSettings, QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImageReader, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+                               QAbstractItemView, QFileDialog, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ux.prototype.app import theme
 from .api import ApiClient, Problem, Vault, server_url
@@ -107,6 +107,7 @@ class Window(QMainWindow):
         self.current_event_id = None
         self.dictionaries = {}
         self.page = 1
+        self.table_sort = []
         self.pages = 1
         self.challenge = ''
         self.pending_setup = False
@@ -500,10 +501,31 @@ class Window(QMainWindow):
         saved.addWidget(self.saved_name); saved.addWidget(button('Сохранить фильтр', self.save_filter, 'secondary'))
         saved.addWidget(self.saved_filters); saved.addWidget(button('Применить', self.apply_filter, 'secondary'))
         saved.addWidget(button('Удалить фильтр', self.delete_filter, 'secondary')); l.addLayout(saved)
+        self.search_timer = QTimer(self); self.search_timer.setSingleShot(True); self.search_timer.setInterval(300)
+        self.search_timer.timeout.connect(lambda: self.load_events(1) if self.stack.currentWidget() is self.catalog_page and self.api else None)
+        self.search.textEdited.connect(lambda _: self.search_timer.start())
         self.search.returnPressed.connect(lambda: self.load_events(1))
+        self.sort.activated.connect(self.catalog_sort_changed)
+        view = QHBoxLayout(); view.addWidget(label('Вид'))
+        self.catalog_view = QComboBox(); self.catalog_view.setAccessibleName('Вид каталога')
+        self.catalog_view.addItems(['Карточки', 'Таблица']); view.addWidget(self.catalog_view)
+        self.export_button = button('Экспорт выделенных строк в CSV', self.export_selected_events, 'secondary')
+        view.addWidget(self.export_button); view.addStretch(); l.addLayout(view)
         self.result_info = label('', 'muted'); l.addWidget(self.result_info)
         scroll = QScrollArea(); scroll.setWidgetResizable(True); self.results = QWidget(); self.result_layout = QVBoxLayout(self.results)
-        self.result_layout.setAlignment(Qt.AlignTop); scroll.setWidget(self.results); l.addWidget(scroll,1)
+        self.result_layout.setAlignment(Qt.AlignTop); scroll.setWidget(self.results)
+        self.event_table = QTableWidget(0, 5); self.event_table.setAccessibleName('Таблица мероприятий')
+        self.event_table.setHorizontalHeaderLabels(['Мероприятие', 'Дата', 'Город', 'Цена', 'Рейтинг'])
+        self.event_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.event_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.event_table.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.event_table.horizontalHeader().setSectionsMovable(True)
+        self.event_table.horizontalHeader().sectionClicked.connect(self.sort_event_column)
+        self.event_table.cellActivated.connect(self.open_event_row)
+        self.result_views = QStackedWidget(); self.result_views.addWidget(scroll); self.result_views.addWidget(self.event_table)
+        self.catalog_view.currentIndexChanged.connect(self.result_views.setCurrentIndex)
+        self.catalog_view.currentIndexChanged.connect(lambda index: self.export_button.setEnabled(index == 1))
+        self.export_button.setEnabled(False); l.addWidget(self.result_views,1)
         pag = QHBoxLayout(); self.prev = button('← Назад', lambda: self.load_events(self.page-1), 'secondary'); self.next = button('Вперёд →', lambda: self.load_events(self.page+1), 'secondary')
         pag.addWidget(self.prev); self.page_label = label(''); pag.addWidget(self.page_label); pag.addWidget(self.next); pag.addStretch(); l.addLayout(pag)
         return w
@@ -535,7 +557,7 @@ class Window(QMainWindow):
         for c in self.filters.values(): c.setCurrentIndex(0)
         for field in self.filter_edits.values(): field.clear()
         self.has_tickets.setChecked(False)
-        self.sort.setCurrentIndex(0); self.load_events(1)
+        self.table_sort = []; self.sort.setCurrentIndex(0); self.load_events(1)
 
     def catalog_params(self, page):
         if page < 1: return None
@@ -563,7 +585,7 @@ class Window(QMainWindow):
         if errors:
             next(self.filter_edits[key] for key in self.filter_edits if key in errors).setFocus()
             return None
-        params = {'page': page, 'page_size': 12, 'sort': self.sort.currentData()}
+        params = {'page': page, 'page_size': 12, 'sort': ','.join(self.table_sort) if self.table_sort else self.sort.currentData()}
         if self.has_tickets.isChecked(): params['has_tickets'] = 'true'
         if self.search.text().strip(): params['q'] = self.search.text().strip()
         for key, combo in self.filters.items():
@@ -573,6 +595,7 @@ class Window(QMainWindow):
         return params
 
     def load_events(self, page):
+        self.search_timer.stop()
         params = self.catalog_params(page)
         if params is None: return
         if self.catalog_task: self.catalog_task.cancel()
@@ -624,7 +647,9 @@ class Window(QMainWindow):
         for key, field in self.filter_edits.items():
             value = params.get(key); field.setText('' if value is None else str(value))
         self.has_tickets.setChecked(str(params.get('has_tickets', '')).lower() == 'true')
-        index = self.sort.findData(params.get('sort'))
+        sort = params.get('sort') or 'start_at'
+        index = self.sort.findData(sort)
+        self.table_sort = [] if index >= 0 else [x for x in str(sort).split(',') if x.lstrip('-') in ('title', 'start_at', 'price_min', 'rating_avg')]
         self.sort.setCurrentIndex(max(0, index)); self.load_events(1)
 
     def delete_filter(self):
@@ -646,11 +671,56 @@ class Window(QMainWindow):
         self.prev.setEnabled(self.page > 1); self.next.setEnabled(self.page < self.pages)
         self.result_info.setText(f"Найдено: {data['total']}" if data['total'] else 'По вашему запросу ничего не найдено.')
         zones = {x['id']: x.get('timezone') for x in self.dictionaries.get('cities', [])}
+        self.event_table.setRowCount(0)
         for item in data['items']:
             title = item.get('title') or 'Без названия'
             text = f"{title}\n{moment(item.get('start_at'), zones.get(item.get('city_id')))} · {item.get('city_name') or 'Город не указан'} · {price(item.get('price_min'), item.get('price_max'))}"
             b = button(text, lambda _, event_id=item['id']: self.open_event(event_id), 'secondary')
             b.setObjectName('event_' + str(item['id'])); self.result_layout.addWidget(b)
+            row = self.event_table.rowCount(); self.event_table.insertRow(row)
+            values = [title, moment(item.get('start_at'), zones.get(item.get('city_id'))), item.get('city_name') or 'Не указан',
+                      price(item.get('price_min'), item.get('price_max')), str(item.get('rating_avg') if item.get('rating_avg') is not None else 'Нет оценок')]
+            for column, value in enumerate(values):
+                cell = QTableWidgetItem(str(value)); cell.setData(Qt.UserRole, item['id']); self.event_table.setItem(row, column, cell)
+
+    def catalog_sort_changed(self, _index):
+        self.table_sort = []
+        self.load_events(1)
+
+    def sort_event_column(self, column):
+        keys = {0: 'title', 1: 'start_at', 3: 'price_min', 4: 'rating_avg'}
+        key = keys.get(column)
+        if key is None: return
+        shift = bool(QGuiApplication.keyboardModifiers() & Qt.ShiftModifier)
+        active = self.table_sort or ([self.sort.currentData()] if shift and self.sort.currentData() else [])
+        current = next((s for s in active if s.lstrip('-') == key), None)
+        reverse = current is not None and not current.startswith('-')
+        remaining = [s for s in active if s.lstrip('-') != key] if shift else []
+        self.table_sort = remaining + [('-' if reverse else '') + key]
+        self.load_events(1)
+
+    def open_event_row(self, row, _column):
+        cell = self.event_table.item(row, 0)
+        if cell is not None: self.open_event(cell.data(Qt.UserRole))
+
+    def export_selected_events(self):
+        import csv
+        rows = sorted({index.row() for index in self.event_table.selectionModel().selectedRows()})
+        if not rows:
+            self.notice.setText('Выберите строки таблицы для экспорта.'); return
+        path, _ = QFileDialog.getSaveFileName(self, 'Экспорт выбранных строк', '', 'CSV (*.csv)')
+        if not path: return
+        try:
+            with open(path, 'w', encoding='utf-8-sig', newline='') as stream:
+                writer = csv.writer(stream)
+                writer.writerow([self.event_table.horizontalHeaderItem(c).text() for c in range(self.event_table.columnCount())])
+                for row in rows:
+                    values = [self.event_table.item(row, c).text() for c in range(self.event_table.columnCount())]
+                    # Не исполнять формулы, начинающиеся с небезопасных символов, в таблицах.
+                    writer.writerow([("'" + x) if x.lstrip().startswith(('=', '+', '-', '@')) else x for x in values])
+            self.notice.setText('Выбранные строки сохранены в CSV.')
+        except OSError:
+            self.notice.setText('Не удалось сохранить CSV. Проверьте путь и права доступа.')
 
     def create_detail(self):
         w = QWidget(); l = QVBoxLayout(w); l.addWidget(button('← К каталогу', lambda: self.show_page(self.catalog_page), 'ghost'))
