@@ -29,7 +29,7 @@ def summarize(counts, xml_path, windows):
     if len(skips) != counts['skipped']:
         raise ValueError('JUnit and pytest skip counts differ')
     unexpected = [item for item in skips if not item['allowed']]
-    acceptable = (counts['collected'] > 0 and counts['exit_code'] == 0 and not counts['failed']
+    acceptable = (counts['collected'] > 0 and counts['passed'] > 0 and counts['exit_code'] == 0 and not counts['failed']
                   and not counts['errors'] and counts['passed'] + counts['skipped'] == counts['collected']
                   and not unexpected)
     return {**counts, 'skips': skips, 'unexpected_skips': unexpected, 'acceptable': acceptable}

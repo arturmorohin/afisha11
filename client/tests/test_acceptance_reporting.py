@@ -26,6 +26,7 @@ def test_only_specific_skip_on_windows(tmp_path):
     result = summarize(counts(), xml(tmp_path), True)
     assert result['acceptable'] and result['skipped'] == 1 and result['passed'] == 1
     assert result['skips'][0]['allowed'] and not result['unexpected_skips']
+    assert not summarize(counts(collected=1, passed=0), xml(tmp_path), True)['acceptable']
     assert not summarize(counts(), xml(tmp_path), False)['acceptable']
     assert not summarize(counts(), xml(tmp_path, name='other'), True)['acceptable']
     assert not summarize(counts(), xml(tmp_path, reason='не та причина'), True)['acceptable']
