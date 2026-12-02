@@ -1,0 +1,50 @@
+"""Проверка результатов без преобразования разрешённого skip в PASS теста."""
+import json
+import sys
+from pathlib import Path
+from xml.etree import ElementTree
+
+ALLOWED_WINDOWS_SKIPS = {
+    'client/tests/test_config.py::test_insecure_permissions_do_not_restore':
+        'права ACL Windows проверяются отдельно',
+}
+
+
+def summarize(counts, xml_path, windows):
+    keys = ('collected', 'passed', 'failed', 'errors', 'skipped', 'warnings', 'exit_code')
+    if any(type(counts.get(k)) is not int or counts[k] < 0 for k in keys):
+        raise ValueError('invalid pytest counts')
+    root = ElementTree.parse(xml_path).getroot()
+    skips = []
+    for case in root.iter('testcase'):
+        skipped = case.find('skipped')
+        if skipped is None:
+            continue
+        classname = case.get('classname', '')
+        name = case.get('name', '')
+        ident = classname.replace('.', '/') + '.py::' + name
+        reason = skipped.get('message', '')
+        allowed = windows and ALLOWED_WINDOWS_SKIPS.get(ident) == reason
+        skips.append({'id': ident, 'reason': reason, 'allowed': allowed})
+    if len(skips) != counts['skipped']:
+        raise ValueError('JUnit and pytest skip counts differ')
+    unexpected = [item for item in skips if not item['allowed']]
+    acceptable = (counts['collected'] > 0 and counts['exit_code'] == 0 and not counts['failed']
+                  and not counts['errors'] and counts['passed'] + counts['skipped'] == counts['collected']
+                  and not unexpected)
+    return {**counts, 'skips': skips, 'unexpected_skips': unexpected, 'acceptable': acceptable}
+
+
+def main():
+    if len(sys.argv) != 5:
+        raise SystemExit('usage: junit_report COUNTS JUNIT OUTPUT windows|other')
+    counts_path, xml_path, out, platform = sys.argv[1:]
+    counts = json.loads(Path(counts_path).read_text(encoding='utf8'))
+    result = summarize(counts, xml_path, platform == 'windows')
+    Path(out).write_text(json.dumps(result, ensure_ascii=False), encoding='utf8')
+    print('TEST_RESULTS=ACCEPTABLE' if result['acceptable'] else 'TEST_RESULTS=INCOMPLETE')
+    return 0 if result['acceptable'] else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

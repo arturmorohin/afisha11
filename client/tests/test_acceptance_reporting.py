@@ -1,0 +1,55 @@
+import importlib.metadata
+import json
+from pathlib import Path
+import pytest
+from client.tools.junit_report import summarize
+from client.tools.venv_guard import compare
+
+
+def counts(**kw):
+    return {'collected': kw.get('collected', 2), 'passed': kw.get('passed', 1),
+            'failed': kw.get('failed', 0), 'errors': kw.get('errors', 0),
+            'skipped': kw.get('skipped', 1), 'warnings': kw.get('warnings', 0),
+            'exit_code': kw.get('exit_code', 0)}
+
+
+def xml(tmp_path, classname='client.tests.test_config', name='test_insecure_permissions_do_not_restore',
+        reason='права ACL Windows проверяются отдельно'):
+    import xml.etree.ElementTree as ET
+    root = ET.Element('testsuites'); suite = ET.SubElement(root, 'testsuite')
+    case = ET.SubElement(suite, 'testcase', classname=classname, name=name)
+    ET.SubElement(case, 'skipped', message=reason)
+    p = tmp_path / 'j.xml'; ET.ElementTree(root).write(p, encoding='utf-8'); return p
+
+
+def test_only_specific_skip_on_windows(tmp_path):
+    result = summarize(counts(), xml(tmp_path), True)
+    assert result['acceptable'] and result['skipped'] == 1 and result['passed'] == 1
+    assert result['skips'][0]['allowed'] and not result['unexpected_skips']
+    assert not summarize(counts(), xml(tmp_path), False)['acceptable']
+    assert not summarize(counts(), xml(tmp_path, name='other'), True)['acceptable']
+    assert not summarize(counts(), xml(tmp_path, reason='не та причина'), True)['acceptable']
+
+
+def test_results_preserved_on_failure_or_collection_error(tmp_path):
+    data = counts(collected=2, passed=0, failed=1, skipped=1, exit_code=1, warnings=3)
+    result = summarize(data, xml(tmp_path), True)
+    assert not result['acceptable'] and result['failed'] == 1 and result['warnings'] == 3
+    data = counts(collected=0, passed=0, errors=1, skipped=1, exit_code=2)
+    assert not summarize(data, xml(tmp_path), True)['acceptable']
+
+
+def test_missing_counts_and_xml_disagreement_rejected(tmp_path):
+    with pytest.raises(ValueError): summarize(counts(skipped=0), xml(tmp_path), True)
+    with pytest.raises(ValueError): summarize({'passed': 1}, xml(tmp_path), True)
+
+
+def test_venv_guard_allows_detecting_only_exact_differences(tmp_path):
+    req = tmp_path / 'requirements.txt'; req.write_text('PySide6==6.8.3\ntzdata==2025.2\n')
+    def installed(name):
+        if name == 'tzdata': raise importlib.metadata.PackageNotFoundError(name)
+        return '6.8.3'
+    assert compare(req, installed) == [{'name':'tzdata','expected':'2025.2','installed':None}]
+    assert len(compare(req, lambda name: '0.0')) == 2
+    req.write_text('requests>=2\n')
+    with pytest.raises(ValueError): compare(req, installed)
