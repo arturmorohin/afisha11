@@ -9,6 +9,7 @@ class Vault:
 
 class Api:
     vault = Vault()
+    tokens = None
     def request(self, method, path, **kwargs):
         if path == '/dictionaries':
             return {'cities': [{'id': 1, 'name': 'Город', 'timezone': 'Europe/Moscow'}],

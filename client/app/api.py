@@ -42,6 +42,7 @@ class Vault:
     def __init__(self, url):
         self.service = 'afisha11.desktop.' + hashlib.sha256(url.encode()).hexdigest()
         self.available = False
+        self.uncertain = False
         try:
             backend = keyring.get_keyring()
             name = type(backend).__module__ + '.' + type(backend).__name__
@@ -63,6 +64,7 @@ class Vault:
             return json.loads(raw) if raw else None
         except Exception:
             self.available = False
+            self.uncertain = True
             return None
 
     def save(self, tokens):
@@ -74,17 +76,27 @@ class Vault:
             return True
         except Exception:
             # Не оставляем устаревший одноразовый refresh, если backend доступен.
-            self.clear()
+            if not self.clear():
+                self.uncertain = True
             self.available = False
             return False
 
     def clear(self):
         if not self.available:
-            return
+            return not self.uncertain
         try:
             keyring.delete_password(self.service, 'session')
+            self.uncertain = False
+            return True
         except Exception:
-            pass
+            try:
+                if keyring.get_password(self.service, 'session') is None:
+                    self.uncertain = False
+                    return True
+            except Exception:
+                pass
+            self.uncertain = True
+            return False
 
 
 class ApiClient:
@@ -191,7 +203,9 @@ class ApiClient:
     def clear(self):
         self.tokens = None
         self.user = None
-        self.vault.clear()
+        cleared = self.vault.clear()
+        if cleared is False:
+            raise Problem(title='Хранилище недоступно', detail='Не удалось подтвердить удаление сеанса из системного хранилища. Проверьте хранилище ОС и завершите сеанс на сервере.')
 
     def logout(self):
         with self.lock:

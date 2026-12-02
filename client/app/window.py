@@ -1,7 +1,7 @@
 """Доступная оболочка и первые экраны реального API (без демо-подмены)."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from ux.prototype.app import theme
@@ -14,6 +14,7 @@ from .worker import start
 def label(text, role=None):
     w = QLabel(text)
     w.setWordWrap(True)
+    w.setTextFormat(Qt.PlainText)
     w.setTextInteractionFlags(Qt.TextSelectableByMouse)
     if role: w.setProperty('role', role)
     return w
@@ -44,11 +45,13 @@ class Window(QMainWindow):
         self.ca_bundle = ca_bundle
         self.tasks = set()
         self.catalog_task = None
+        self.detail_task = None
         self.dictionaries = {}
         self.page = 1
         self.pages = 1
         self.challenge = ''
         self.pending_setup = False
+        self.restricted = ''
         self.setObjectName('mainWindow')
         root = QWidget()
         self.setCentralWidget(root)
@@ -106,6 +109,7 @@ class Window(QMainWindow):
 
     def run_async(self, action, success, *, failure=None, message='Загрузка…'):
         self.notice.setText(message)
+        had_session = bool(self.api and self.api.tokens)
         holder = {}
         def done():
             self.tasks.discard(holder.get('task'))
@@ -114,6 +118,9 @@ class Window(QMainWindow):
             success(value)
         def err(problem):
             self.show_problem(problem)
+            if had_session and problem.status == 401 and self.api and not self.api.tokens:
+                self.identity.setText('Гость'); self.login_button.show(); self.logout_button.hide()
+                self.show_page(self.login_page)
             if failure: failure(problem)
         task = start(action, ok, err, done)
         holder['task'] = task
@@ -182,11 +189,14 @@ class Window(QMainWindow):
         if not getattr(self.api.vault, 'available', True):
             self.notice.setText('Безопасное хранилище ОС недоступно: сеанс только до закрытия приложения.')
         if data.get('must_change_password'):
+            self.restricted = 'password'
             self.pending_setup = bool(data.get('two_factor_setup_required'))
             self.show_page(self.password_page)
         elif data.get('two_factor_setup_required'):
+            self.restricted = 'setup'
             self.begin_setup()
         else:
+            self.restricted = ''
             self.show_catalog()
 
     def create_register(self):
@@ -233,18 +243,27 @@ class Window(QMainWindow):
     def create_password(self):
         w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Смена временного пароля', 'h1'))
         f = QFormLayout(); self.current_password = edit('current_password', True); self.new_password = edit('new_password', True)
-        f.addRow('Текущий пароль', self.current_password); f.addRow('Новый пароль', self.new_password); l.addLayout(f)
+        self.current_password_error = label('', 'error'); self.new_password_error = label('', 'error')
+        f.addRow('Текущий пароль', self.current_password); f.addRow('', self.current_password_error)
+        f.addRow('Новый пароль', self.new_password); f.addRow('', self.new_password_error); l.addLayout(f)
         l.addWidget(button('Сменить пароль', self.submit_password)); l.addStretch(); return w
 
     def submit_password(self):
         old, new = self.current_password.text(), self.new_password.text()
         error = password_error(new)
-        if not old or error: self.notice.setText(error or 'Введите текущий пароль.'); return
+        self.current_password_error.setText('' if old else 'Введите текущий пароль.')
+        self.new_password_error.setText(error)
+        if not old or error: return
+        def field_errors(problem):
+            self.current_password_error.setText(problem.fields.get('current_password', ''))
+            self.new_password_error.setText(problem.fields.get('new_password', ''))
         def done(_):
             self.current_password.clear(); self.new_password.clear()
-            if self.pending_setup: self.begin_setup()
-            else: self.show_catalog()
-        self.run_async(lambda: self.api.request('POST', '/auth/password', payload={'current_password': old, 'new_password': new}, authenticated=True), done)
+            if self.pending_setup:
+                self.restricted = 'setup'; self.begin_setup()
+            else:
+                self.restricted = ''; self.show_catalog()
+        self.run_async(lambda: self.api.request('POST', '/auth/password', payload={'current_password': old, 'new_password': new}, authenticated=True), done, failure=field_errors)
 
     def create_setup(self):
         w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Подключение 2FA', 'h1'))
@@ -262,13 +281,19 @@ class Window(QMainWindow):
         code = self.setup_code.text()
         if len(code) != 6 or not code.isascii() or not code.isdigit(): self.notice.setText('Введите шесть цифр.'); return
         def done(_):
-            self.setup_secret.clear(); self.setup_code.clear(); self.show_catalog()
+            self.setup_secret.clear(); self.setup_code.clear(); self.restricted = ''; self.show_catalog()
         self.run_async(lambda: self.api.request('POST', '/me/2fa/enable', payload={'code': code}, authenticated=True), done)
 
     def logout(self):
         def finish(_=None):
-            self.identity.setText('Гость'); self.logout_button.hide(); self.login_button.show(); self.show_catalog()
-        self.run_async(self.api.logout, finish, failure=lambda _: finish(), message='Завершение сеанса…')
+            self.identity.setText('Гость'); self.logout_button.hide(); self.login_button.show(); self.restricted = ''; self.show_catalog()
+        def failed(problem):
+            finish()
+            message = 'Локальный выход выполнен, но серверный сеанс не подтверждён как завершённый. Проверьте сеть и завершите сеанс в профиле.'
+            if problem.request_id: message += ' Номер запроса: ' + problem.request_id
+            self.notice.setText(message)
+            QMessageBox.warning(self, 'Выход', message + ('\n' + problem.detail if problem.detail else ''))
+        self.run_async(self.api.logout, finish, failure=failed, message='Завершение сеанса…')
 
     def create_catalog(self):
         w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Каталог мероприятий', 'h1'))
@@ -278,11 +303,11 @@ class Window(QMainWindow):
             combo = QComboBox(); combo.setObjectName(key); combo.addItem('Все', None)
             self.filters[key] = combo; grid.addWidget(label(title),0,i); grid.addWidget(combo,1,i)
         l.addLayout(grid)
-        grid2 = QGridLayout(); self.filter_edits = {}
+        grid2 = QGridLayout(); self.filter_edits = {}; self.filter_errors = {}
         for i,(key,title) in enumerate([('date_from','Дата с (ГГГГ-ММ-ДД)'),('date_to','Дата по (ГГГГ-ММ-ДД)'),('price_min','Цена от'),('price_max','Цена до'),('age_max','Возраст до')]):
-            field = edit(key); grid2.addWidget(label(title),0,i); grid2.addWidget(field,1,i); self.filter_edits[key] = field
+            field = edit(key); error = label('', 'error'); grid2.addWidget(label(title),0,i); grid2.addWidget(field,1,i); grid2.addWidget(error,2,i); self.filter_edits[key] = field; self.filter_errors[key] = error
         l.addLayout(grid2)
-        row = QHBoxLayout(); row.addWidget(button('Найти', lambda: self.load_events(1))); row.addWidget(button('Сбросить', self.reset_filters, 'secondary'))
+        row = QHBoxLayout(); self.has_tickets = QCheckBox('Только с билетами'); row.addWidget(self.has_tickets); row.addWidget(button('Найти', lambda: self.load_events(1))); row.addWidget(button('Сбросить', self.reset_filters, 'secondary'))
         self.sort = QComboBox()
         for title, value in [('По дате','start_at'),('По названию','title'),('По цене','price_min'),('По рейтингу','-rating_avg')]: self.sort.addItem(title,value)
         row.addWidget(label('Сортировка')); row.addWidget(self.sort); l.addLayout(row)
@@ -296,6 +321,10 @@ class Window(QMainWindow):
 
     def show_catalog(self):
         if not self.api: self.show_page(self.configure_page); return
+        if self.restricted:
+            self.notice.setText('Сначала завершите обязательную проверку безопасности.')
+            self.show_page(self.password_page if self.restricted == 'password' else self.setup_page)
+            return
         self.show_page(self.catalog_page)
         if not self.dictionaries:
             self.run_async(lambda: self.api.request('GET','/dictionaries'), self.set_dictionaries)
@@ -313,11 +342,35 @@ class Window(QMainWindow):
         self.search.clear()
         for c in self.filters.values(): c.setCurrentIndex(0)
         for field in self.filter_edits.values(): field.clear()
+        self.has_tickets.setChecked(False)
         self.sort.setCurrentIndex(0); self.load_events(1)
 
     def load_events(self, page):
         if page < 1: return
+        from datetime import date
+        from decimal import Decimal, InvalidOperation
+        errors = {}
+        values = {key: field.text().strip() for key, field in self.filter_edits.items()}
+        for key in ('date_from', 'date_to'):
+            if values[key]:
+                try: date.fromisoformat(values[key])
+                except ValueError: errors[key] = 'Введите дату ГГГГ-ММ-ДД'
+        if not errors and values['date_from'] and values['date_to'] and values['date_from'] > values['date_to']:
+            errors['date_from'] = 'Начало позже конца'
+        for key in ('price_min', 'price_max'):
+            if values[key]:
+                try:
+                    value = Decimal(values[key])
+                    if not value.is_finite() or value < 0: raise InvalidOperation
+                except InvalidOperation: errors[key] = 'Укажите неотрицательную цену'
+        if not errors and values['price_min'] and values['price_max'] and Decimal(values['price_min']) > Decimal(values['price_max']):
+            errors['price_min'] = 'Цена от больше цены до'
+        if values['age_max'] and (not values['age_max'].isascii() or not values['age_max'].isdigit() or int(values['age_max']) > 21):
+            errors['age_max'] = 'Возраст от 0 до 21'
+        for key, error in self.filter_errors.items(): error.setText(errors.get(key, ''))
+        if errors: return
         params = {'page': page, 'page_size': 12, 'sort': self.sort.currentData()}
+        if self.has_tickets.isChecked(): params['has_tickets'] = 'true'
         if self.search.text().strip(): params['q'] = self.search.text().strip()
         for key, combo in self.filters.items():
             if combo.currentData() is not None: params[key] = combo.currentData()
@@ -325,8 +378,10 @@ class Window(QMainWindow):
             if field.text().strip(): params[key] = field.text().strip()
         if self.catalog_task: self.catalog_task.cancel()
         self.result_info.setText('Загрузка…')
-        self.catalog_task = self.run_async(lambda: self.api.request('GET','/events',params=params), self.render_events,
-                                           failure=lambda _: self.result_info.setText('Не удалось загрузить каталог. Исправьте фильтр или повторите.'))
+        def failed(problem):
+            self.result_info.setText('Не удалось загрузить каталог. Исправьте фильтр или повторите.')
+            for key, error in self.filter_errors.items(): error.setText(problem.fields.get(key, ''))
+        self.catalog_task = self.run_async(lambda: self.api.request('GET','/events',params=params), self.render_events, failure=failed)
 
     def render_events(self, data):
         while self.result_layout.count():
@@ -350,8 +405,9 @@ class Window(QMainWindow):
         return w
 
     def open_event(self, event_id):
+        if self.detail_task: self.detail_task.cancel()
         self.show_page(self.detail_page); self.detail_title.setText('Загрузка…'); self.detail_text.clear()
-        self.run_async(lambda: self.api.request('GET', f'/events/{event_id}'), self.render_detail,
+        self.detail_task = self.run_async(lambda: self.api.request('GET', f'/events/{event_id}'), self.render_detail,
                        failure=lambda _: self.detail_title.setText('Не удалось загрузить мероприятие'))
 
     def render_detail(self, data):
@@ -368,7 +424,7 @@ class Window(QMainWindow):
         self.detail_text.setText('\n\n'.join(details))
 
     def focus_search(self):
-        if self.api: self.show_page(self.catalog_page); self.search.setFocus()
+        if self.api and not self.restricted: self.show_page(self.catalog_page); self.search.setFocus()
 
     def refresh_current(self):
         if self.stack.currentWidget() == self.catalog_page and self.api: self.load_events(self.page)

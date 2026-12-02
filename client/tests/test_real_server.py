@@ -1,0 +1,92 @@
+"""Только по явному HTTPS URL расходного стенда; не использовать рабочую БД."""
+import os
+import secrets
+import pytest
+from client.app.api import ApiClient, Problem
+
+URL = os.environ.get('AFISHA_CLIENT_TEST_URL')
+CA = os.environ.get('AFISHA_CLIENT_TEST_CA')
+pytestmark = pytest.mark.skipif(not (URL and CA and os.environ.get('AFISHA_DISPOSABLE_STAND') == 'YES'),
+                                reason='требуется отдельный расходный HTTPS-сервер')
+
+
+class MemoryVault:
+    available = False
+    def __init__(self): self.value = None
+    def load(self): return self.value
+    def save(self, tokens): self.value = dict(tokens); return True
+    def clear(self): self.value = None
+
+
+@pytest.fixture
+def api():
+    return ApiClient(URL, ca_bundle=CA, vault=MemoryVault())
+
+
+def test_catalog_and_detail(api):
+    dictionaries = api.request('GET', '/dictionaries')
+    assert dictionaries['cities'] and dictionaries['categories']
+    page = api.request('GET', '/events', params={'page': 1, 'page_size': 1, 'q': 'концерт'})
+    assert page['total'] >= 1 and page['items'] and page['page'] == 1
+    event = api.request('GET', '/events/%s' % page['items'][0]['id'])
+    assert event['id'] == page['items'][0]['id'] and event['venue'] and 'source' in event
+    by_city = api.request('GET', '/events', params={'city_id': event['city_id'], 'page_size': 1})
+    assert by_city['total'] >= 1 and by_city['items'][0]['city_id'] == event['city_id']
+    second = api.request('GET', '/events', params={'page': 2, 'page_size': 1})
+    first = api.request('GET', '/events', params={'page': 1, 'page_size': 1})
+    assert second['page'] == 2 and second['items'] and second['items'][0]['id'] != first['items'][0]['id']
+
+
+def test_auth_registration_refresh_logout_and_errors(api):
+    suffix = secrets.token_hex(4)
+    password = 'T' + secrets.token_hex(8) + 'a9'
+    login = 'u_' + suffix
+    payload = {'login': login, 'password': password, 'email': login + '@example.test', 'full_name': 'Тест Пользователь'}
+    session = api.register(payload)
+    assert session['user']['login'] == login
+    old = api.tokens['refresh_token']
+    assert api.request('GET', '/me', authenticated=True)['login'] == login
+    with pytest.raises(Problem) as err: api.request('GET', '/admin/users', authenticated=True)
+    assert err.value.status == 403
+    refreshed = api._refresh()
+    assert refreshed['refresh_token'] != old
+    stale_tokens = dict(api.tokens)
+    api.logout()
+    assert api.tokens is None
+    stale = ApiClient(URL, ca_bundle=CA, vault=MemoryVault())
+    stale.tokens = stale_tokens
+    with pytest.raises(Problem) as revoked: stale.request('GET', '/me', authenticated=True)
+    assert revoked.value.status == 401 and stale.tokens is None
+    with pytest.raises(Problem) as err: api.login(login, password + 'x')
+    assert err.value.status == 401
+    assert api.login(login, password)['user']['login'] == login
+    api.logout()
+    with pytest.raises(Problem) as err: api.register({'login': '!', 'email': 'bad', 'password': 'x', 'full_name': 'x'})
+    assert err.value.status == 422 and err.value.fields
+
+
+def totp(secret, counter):
+    import base64, hashlib, hmac, struct
+    key = base64.b32decode(secret + '=' * (-len(secret) % 8))
+    digest = hmac.new(key, struct.pack('>Q', counter), hashlib.sha1).digest()
+    offset = digest[-1] & 15
+    value = (struct.unpack('>I', digest[offset:offset+4])[0] & 0x7fffffff) % 1000000
+    return f'{value:06d}'
+
+
+def test_two_factor_challenge(api):
+    import time
+    suffix = secrets.token_hex(4)
+    password = 'T' + secrets.token_hex(8) + 'a9'
+    login = 't_' + suffix
+    api.register({'login': login, 'password': password, 'email': login + '@example.test', 'full_name': 'Тест Пользователь'})
+    secret = api.request('POST', '/me/2fa/setup', authenticated=True)['secret']
+    counter = int(time.time() // 30)
+    api.request('POST', '/me/2fa/enable', payload={'code': totp(secret, counter)}, authenticated=True)
+    api.logout()
+    challenge = api.login(login, password)
+    assert challenge['two_factor_required'] and not api.tokens
+    # Сервер принимает следующий шаг ±1; уже использованный код не повторяем.
+    tokens = api.verify_code(challenge['challenge_token'], totp(secret, counter + 1))
+    assert tokens['user']['login'] == login
+    api.logout()

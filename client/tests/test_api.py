@@ -86,3 +86,24 @@ def test_formats_and_validation():
     assert password_error('Пароль123') == ''
     assert not register_errors({'login':'user_1','email':'a@example.test','full_name':'Имя Фамилия','password':'Пароль123'})
     assert set(register_errors({'login':'!','email':'x','full_name':'x','password':'x'})) == {'login','email','full_name','password'}
+
+
+def test_vault_never_uses_unrecognised_or_plaintext_backend(monkeypatch):
+    from client.app.api import Vault
+    class Plain:
+        priority = 1
+    calls = []
+    monkeypatch.setattr('client.app.api.keyring.get_keyring', lambda: Plain())
+    monkeypatch.setattr('client.app.api.keyring.set_password', lambda *args: calls.append(args))
+    vault = Vault('https://example.test')
+    assert vault.available is False and vault.save(pair()) is False and not calls
+
+
+def test_logout_surfaces_keyring_delete_failure():
+    class FailingVault(Vault):
+        def clear(self): return False
+    api = ApiClient('https://example.test', vault=FailingVault(), transport=Transport([Reply(204)]))
+    api.tokens = pair()
+    with pytest.raises(Problem) as caught:
+        api.logout()
+    assert api.tokens is None and 'хранилищ' in caught.value.detail

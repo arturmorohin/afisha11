@@ -7,12 +7,12 @@
 Python 3.11–3.13, рабочая GUI-среда Qt и системные библиотеки Qt; Windows 10+ или Linux. Рекомендуется отдельное окружение:
 
 ```bash
-python3 -m venv .venv-client
-.venv-client/bin/python -m pip install -r client/requirements-dev.txt
-.venv-client/bin/python -m client --server https://адрес-сервера
+python3 -m venv client/.venv
+client/.venv/bin/python -m pip install -r client/requirements-dev.txt
+client/.venv/bin/python -m client --server https://адрес-сервера
 ```
 
-На Windows: `py -3 -m venv .venv-client`, затем `.venv-client\Scripts\python.exe -m pip install -r client\requirements-dev.txt` и `.venv-client\Scripts\python.exe -m client --server https://адрес-сервера`.
+На Windows: `py -3 -m venv client/.venv`, затем `client\.venv\Scripts\python.exe -m pip install -r client\requirements-dev.txt` и `client\.venv\Scripts\python.exe -m client --server https://адрес-сервера`.
 Адрес можно вместо этого указать в форме или в `AFISHA_SERVER_URL`. Сертификат HTTPS проверяется; при своей доверенной CA передайте `--ca-bundle /путь/к/ca.pem`. Отключения проверки сертификатов нет; реальный адрес и секреты не храните в Git.
 
 Токены сохраняются только в поддерживаемом системном хранилище через keyring; если оно недоступно, сеанс остаётся только в памяти. Сетевые запросы — в Qt worker, отмена подавляет доставку результата; сетевой запрос уже в процессе завершается по тайм-ауту. Offline-кеш и очередь отсутствуют до блока 5. Реальный API необходим; статических ответов для работы нет.
@@ -20,7 +20,11 @@ python3 -m venv .venv-client
 ## Проверки
 
 ```bash
-.venv-client/bin/python -m pytest -q client/tests
+client/.venv/bin/python -m pytest -q client/tests
 ```
 
 Для Qt без экрана на Linux при наличии необходимых библиотек можно задать `QT_QPA_PLATFORM=offscreen`; это не GUI-приёмка. Компонентные тесты используют тестовый API и не заменяют интеграцию. Нативные Windows/Ubuntu, реальный GUI, интеграция и первый пользовательский блок пока не приняты.
+
+## Доступная агентская интеграция
+
+`client/tools/agent_integration.sh` предназначен **только для отдельного каталога песочницы агента**, не для пользовательской машины. Он создаёт временный PostgreSQL и TLS-сертификат в сетевом namespace, загружает synthetic demo-данные, запускает настоящий сервер и тестирует API-клиент, затем останавливает оба процесса. Тесты `test_real_server.py` изменяют БД (создают synthetic пользователей); не указывать рабочий сервер. Сценарий без клиентского окна не является сквозной GUI-приёмкой.
