@@ -14,8 +14,8 @@ def moment(value, zone=None):
         if zone:
             try:
                 dt = dt.astimezone(ZoneInfo(zone))
-            except ZoneInfoNotFoundError:
-                pass
+            except (ZoneInfoNotFoundError, ValueError, TypeError):
+                return 'Неизвестно (часовой пояс не найден или база часовых поясов недоступна)'
         return dt.strftime('%d.%m.%Y %H:%M UTC%z')
     except (TypeError, ValueError):
         return 'Неизвестно'
