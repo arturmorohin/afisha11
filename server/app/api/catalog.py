@@ -139,7 +139,7 @@ _DETAIL_SQL = """
            org.full_name AS organizer_name,
            v.latitude AS venue_latitude, v.longitude AS venue_longitude, v.capacity AS venue_capacity,
            v.phone AS venue_phone, v.website_url AS venue_website_url, v.is_ready AS venue_is_ready,
-           src.last_sync_at AS source_synced_at,
+           src.last_sync_at AS source_synced_at, e.source_fetched_at, e.source_stale,
            ({on_sale} AND v.is_ready AND e.status = 'published' AND e.end_at > CURRENT_TIMESTAMP) AS can_buy
       FROM {frm}
       LEFT JOIN user_account org ON org.id = e.organizer_id
@@ -169,8 +169,9 @@ def load_event_detail(conn, event_id: int, user: Optional[CurrentUser]) -> Dict[
         distribution[str(item["rating"])] = item["n"]
     row["reviews"] = {"rating_avg": row["rating_avg"], "rating_count": row["rating_count"], "distribution": distribution}
     synced = row.pop("source_synced_at")
-    row["source"] = ({"code": row["source_code"], "name": row["source_name"], "url": row["source_url"], "synced_at": synced}
-                     if row["source_code"] else None)
+    fetched, stale = row.pop("source_fetched_at"), row.pop("source_stale")
+    row["source"] = ({"code": row["source_code"], "name": row["source_name"], "url": row["source_url"], "synced_at": synced,
+                      "fetched_at": fetched, "stale": stale} if row["source_code"] else None)
     return row
 
 

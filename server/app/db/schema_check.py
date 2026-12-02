@@ -19,7 +19,7 @@ REQUIRED_COLUMNS: Dict[str, str] = {
     "category": "id name slug external_slug description sort_order",
     "city": "id name slug country_code timezone latitude longitude is_active",
     "data_template": "id owner_id name template_type entity_type file_format column_mapping delimiter encoding schedule_cron is_active created_at updated_at",
-    "event": "id organizer_id venue_id category_id api_source_id external_id source_url title description start_at end_at age_limit image_url status rating_avg rating_count views_count published_at created_at updated_at deleted_at deleted_by search_vector",
+    "event": "id organizer_id venue_id category_id api_source_id external_id source_url source_fetched_at source_stale title description start_at end_at age_limit image_url status rating_avg rating_count views_count published_at created_at updated_at deleted_at deleted_by search_vector",
     "event_interest": "id event_id interest_id",
     "favorite": "id user_id event_id created_at",
     "import_job": "id user_id template_id job_type entity_type file_name file_format status progress_percent rows_total rows_ok rows_failed error_report options created_at started_at finished_at",

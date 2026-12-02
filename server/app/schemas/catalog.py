@@ -102,7 +102,9 @@ class SourceInfo(BaseModel):
     code: str = Field(examples=["kudago"])
     name: str = Field(examples=["KudaGo"])
     url: Optional[str] = Field(None, description="Страница мероприятия у источника")
-    synced_at: Optional[datetime] = Field(None, description="Когда данные последний раз получены от источника")
+    synced_at: Optional[datetime] = Field(None, description="Время последней попытки синхронизации источника (не время получения события)")
+    fetched_at: Optional[datetime] = Field(None, description="Время получения ответа поставщика для данных события; null если неизвестно")
+    stale: Optional[bool] = Field(None, description="true: попытка обновления области события не удалась; false: событие заново получено; null: неизвестно")
 
 
 class EventDetail(EventCard):

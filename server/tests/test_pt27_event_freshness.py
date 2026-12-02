@@ -1,6 +1,7 @@
 """ПТ-27: настоящая синхронизация через изолированный управляемый HTTP и карточка API."""
 import json
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,6 +27,8 @@ def kudago_http(client):
         def do_GET(self):
             url = urlsplit(self.path)
             self.server.calls.append(url.path)
+            if self.server.delay:
+                time.sleep(self.server.delay)
             status = 503 if self.server.failed else 200
             if url.path.endswith('/event-categories/'):
                 body = [{'slug': 'concert'}]
@@ -39,9 +42,12 @@ def kudago_http(client):
             self.send_response(status)
             self.send_header('Content-Type', 'application/json')
             self.end_headers()
-            self.wfile.write(payload)
+            try:
+                self.wfile.write(payload)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # клиент штатно завершил таймаут
     server = Server(('127.0.0.1', 0), Handler)
-    server.calls, server.failed = [], False
+    server.calls, server.failed, server.delay = [], False, 0
     pid = int(uniq('')[:7], 16)
     start = int((datetime.now(timezone.utc) + timedelta(days=5)).timestamp())
     server.place = {'id': pid, 'title': uniq('Площадка '), 'address': uniq('Улица ')}
@@ -78,7 +84,7 @@ def source(client, eid):
     return r.json()['source']
 
 
-def test_pt27_event_card_cache_failure_partial_recovery_and_isolation(client, kudago_http, make_user, make_venue, make_event, make_source):
+def test_pt27_event_card_cache_failure_partial_recovery_and_isolation(client, kudago_http, make_user, make_venue, make_event, make_source, request):
     upstream = kudago_http
     assert run_sync('full').status == 'done'
     first, second = [event_id(item['id']) for item in upstream.events]
@@ -95,6 +101,7 @@ def test_pt27_event_card_cache_failure_partial_recovery_and_isolation(client, ku
     other = make_source()
     other_id = db(lambda c: c.exec_driver_sql("""INSERT INTO event (venue_id,category_id,api_source_id,external_id,title,description,start_at,end_at,status,source_fetched_at,source_stale)
         SELECT venue_id,category_id,%s,%s,title,description,start_at,end_at,status,source_fetched_at,false FROM event WHERE id=%s RETURNING id""", (other['id'], uniq('other'), first)).fetchone()[0])
+    request.addfinalizer(lambda: db(lambda c: c.exec_driver_sql('DELETE FROM event WHERE id=%s', (other_id,))))
     organizer = make_user('organizer'); venue = make_venue(); local = make_event(organizer['id'], venue['id'])
     assert source(client, local) is None
     # historical provenance has no known receipt time
@@ -108,7 +115,7 @@ def test_pt27_event_card_cache_failure_partial_recovery_and_isolation(client, ku
     assert scalar("SELECT count(*) FROM api_request_log WHERE api_source_id=(SELECT id FROM api_source WHERE code='kudago') AND http_status=503 AND error_message IS NOT NULL") >= 1
     # Reading old cache after failure cannot manufacture a new receipt or clear stale.
     calls = len(upstream.calls)
-    assert run_sync('incremental').status == 'done' and len(upstream.calls) == calls
+    assert run_sync('incremental', max_pages=1).status == 'done' and len(upstream.calls) == calls
     assert source(client, first)['stale'] is True and source(client, first)['fetched_at'] == original_a
     # A partial live refresh must not clear or delete the missing second item.
     upstream.failed = False
@@ -121,4 +128,49 @@ def test_pt27_event_card_cache_failure_partial_recovery_and_isolation(client, ku
     assert run_sync('full').status == 'done'
     recovered = source(client, second)
     assert recovered['stale'] is False and recovered['fetched_at'] and recovered['fetched_at'] > original_b
-    print('PT27_EVENT=PASS live/cache/failure/history/partial/other/local/recovery')
+    # A cached page older than the applied result cannot roll back data or freshness.
+    before = call(client, 'GET', '/events/%d' % first)
+    title, tag = before.json()['title'], before.headers['etag']
+    db(lambda c: c.exec_driver_sql("""UPDATE api_cache SET fetched_at=now()-interval '1 day',
+        response_body=jsonb_set(response_body,'{results,0,title}',to_jsonb('старый ответ'::text))
+        WHERE api_source_id=(SELECT id FROM api_source WHERE code='kudago') AND request_url LIKE '%%/events/%%'"""))
+    calls = len(upstream.calls)
+    assert run_sync('incremental').status == 'done' and len(upstream.calls) == calls
+    current = call(client, 'GET', '/events/%d' % first)
+    assert current.json()['title'] == title and current.json()['source']['fetched_at'] == fresh['fetched_at']
+    # Actual timeout, not a mocked exception; ETag must change when staleness changes.
+    upstream.delay = 1.2
+    assert run_sync('full').status == 'failed'
+    timeout_card = call(client, 'GET', '/events/%d' % first, headers={'If-None-Match': tag})
+    assert timeout_card.status_code == 200 and timeout_card.json()['source']['stale'] is True
+    assert timeout_card.json()['source']['fetched_at'] == fresh['fetched_at']
+    assert scalar("SELECT count(*) FROM api_request_log WHERE api_source_id=(SELECT id FROM api_source WHERE code='kudago') AND http_status IS NULL AND error_message LIKE '%%таймаут%%'") >= 1
+    print('PT27_EVENT=PASS live/cache/503/timeout/history/partial/other/local/recovery/etag/old-cache')
+
+
+def test_sync_error_masks_uri_in_public_status_and_json_log(client, kudago_http, monkeypatch):
+    import io
+    import logging
+    import secrets
+    from app.core import applog
+
+    secret = 'probe' + secrets.token_urlsafe(18)
+    dsn = 'postgresql+psycopg://sample:' + secret + '@db.example.test/afisha'
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(applog.JsonFormatter())
+    handler.addFilter(applog.SecretFilter())
+    logger = logging.getLogger('afisha.sync')
+    logger.addHandler(handler)
+    def fail(_):
+        raise RuntimeError('synthetic failure ' + dsn)
+    monkeypatch.setattr(sync, '_category_map', fail)
+    try:
+        run = run_sync('full')
+    finally:
+        logger.removeHandler(handler)
+    public = json.dumps(run.public(), ensure_ascii=False, default=str)
+    assert run.status == 'failed'
+    assert secret not in public, 'synthetic credential in sync public status'
+    assert secret not in stream.getvalue(), 'synthetic credential in sync JSON log'
+    assert 'db.example.test/afisha' in public and 'db.example.test/afisha' in stream.getvalue()

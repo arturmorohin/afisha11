@@ -73,8 +73,8 @@ with httpx.Client(base_url='http://localhost',transport=httpx.HTTPTransport(uds=
   time.sleep(.5)
  else:raise RuntimeError('health/readiness failed')
  assert health.json()['status']=='ok'
- r=ready.json();assert r['status']=='ready' and r['database']=='ok' and r['locale']=='ok' and r['schema_version']=='V018'
- print('LIVENESS=PASS READINESS=PASS DB=PASS LOCALE=PASS V018=PASS')
+ r=ready.json();assert r['status']=='ready' and r['database']=='ok' and r['locale']=='ok' and r['schema_version']=='V019'
+ print('LIVENESS=PASS READINESS=PASS DB=PASS LOCALE=PASS V019=PASS')
 PY
   exit 0
 fi

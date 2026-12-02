@@ -46,6 +46,7 @@ class Page:
     has_next: bool
     from_cache: bool
     stale: bool
+    fetched_at: Optional[datetime] = None
 
 
 @dataclass
@@ -82,11 +83,11 @@ def _page(path: str, params: Dict[str, Any], page: int, user_id: Optional[int], 
     result: ApiResult = fetch_json(SOURCE, path, dict(params, page=page, page_size=PAGE_SIZE), user_id=user_id, use_cache=use_cache, allow_stale=allow_stale)
     data = result.data
     if isinstance(data, list):                                   # справочники (категории, города) приходят списком без страниц
-        return Page(list(data), False, result.from_cache, result.stale)
+        return Page(list(data), False, result.from_cache, result.stale, result.fetched_at)
     if not isinstance(data, dict):
-        return Page([], False, result.from_cache, result.stale)
+        return Page([], False, result.from_cache, result.stale, result.fetched_at)
     items = data.get("results")
-    return Page(list(items) if isinstance(items, list) else [], bool(data.get("next")), result.from_cache, result.stale)
+    return Page(list(items) if isinstance(items, list) else [], bool(data.get("next")), result.from_cache, result.stale, result.fetched_at)
 
 
 def pages(path: str, params: Dict[str, Any], *, max_pages: int, user_id: Optional[int] = None, use_cache: bool = True, allow_stale: bool = True) -> Iterator[Page]:
