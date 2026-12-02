@@ -681,3 +681,28 @@ def test_api_pager_navigation_and_failure_restore(qtbot, tmp_path):
     qtbot.mouseClick(win.pager.next, Qt.LeftButton)
     qtbot.waitUntil(lambda: 'Не удалось загрузить каталог' in win.result_info.text(), timeout=5000)
     assert win.pager.page == 2 and win.pager.isEnabled() and not win.export_button.isEnabled()
+
+
+def test_unbroken_long_text_does_not_force_detail_or_card_width(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    from PySide6.QtWidgets import QLabel
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.api = Api(); win.show(); win.resize(1024, 768); win.show_page(win.catalog_page)
+    long = 'Ж' * 600
+    win.render_events({'page': 1, 'pages': 1, 'total': 1,
+                       'items': [{'id': 1, 'title': long, 'venue_name': long}]})
+    card = win.result_layout.itemAt(0).widget()
+    qtbot.waitUntil(lambda: bool(card.isVisible()), timeout=5000)
+    qtbot.waitUntil(lambda: card.width() < 1024, timeout=5000)
+    qtbot.waitUntil(lambda: card.title_label.height() >= card.title_label.heightForWidth(card.title_label.width()), timeout=5000)
+    assert card.title_label.text() == long
+    venue_label = next(w for w in card.findChildren(QLabel) if w.text() == long and w is not card.title_label)
+    qtbot.waitUntil(lambda: venue_label.height() >= venue_label.heightForWidth(venue_label.width()), timeout=5000)
+    win.show_page(win.detail_page)
+    win.render_detail({'id': 17, 'title': long, 'description': long, 'venue': {'name': long, 'address': long}})
+    qtbot.waitUntil(lambda: win.detail_title.text() == long, timeout=5000)
+    qtbot.waitUntil(lambda: bool(win.detail_title.isVisible() and 50 < win.detail_title.width() < 1024), timeout=5000)
+    qtbot.waitUntil(lambda: win.detail_title.height() >= win.detail_title.heightForWidth(win.detail_title.width()), timeout=5000)
+    qtbot.waitUntil(lambda: win.detail_description.height() >= win.detail_description.heightForWidth(win.detail_description.width()), timeout=5000)
+    assert win.detail_description.text() == long
+    qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
