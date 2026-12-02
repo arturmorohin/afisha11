@@ -131,3 +131,46 @@ def test_acceptance_entrypoints_do_not_audit_or_change_existing_environment():
     assert "$report.config_ancestor_refusal = Run-Test" in local
     assert "vault-clean" in gui and "geometry-clean" in gui
     assert "STOP_AND_CLEANUP=PASS" in gui
+
+
+def test_waituntil_lambdas_return_boolean_expressions():
+    """pytest-qt требует None/True/False, а не контейнер или виджет."""
+    import ast
+    source = (Path(__file__).parent / 'test_window.py').read_text(encoding='utf8')
+    tree = ast.parse(source)
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+             and n.func.attr == 'waitUntil']
+    assert calls
+    for call in calls:
+        cb = call.args[0]
+        if not isinstance(cb, ast.Lambda):
+            assert isinstance(cb, ast.Attribute) and cb.attr == 'is_set', cb.lineno
+            continue
+        expr = cb.body
+        is_boolean = (isinstance(expr, ast.Compare)
+                      or (isinstance(expr, ast.UnaryOp) and isinstance(expr.op, ast.Not))
+                      or (isinstance(expr, ast.Call) and
+                          ((isinstance(expr.func, ast.Name) and expr.func.id in ('bool', 'any'))
+                           or (isinstance(expr.func, ast.Attribute) and expr.func.attr == 'isEnabled'))))
+        assert is_boolean, f'waitUntil callback line {call.lineno}'
+    test = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'test_gui_responsive_and_close_during_read')
+    body = ast.get_source_segment(source, test)
+    for required in ('started.is_set', 'QTimer.singleShot', 'bool(heartbeat)', 'win.close()',
+                     'not win.isVisible()', 'not finished.is_set()', 'release.set()', 'finished.is_set', 'not win.tasks'):
+        assert required in body
+
+
+def test_resumption_preserves_original_evidence_and_reports_groups():
+    tools = Path(__file__).resolve().parents[1] / 'tools'
+    resume = (tools / 'acceptance_resume_qt_windows.ps1').read_text(encoding='utf-8-sig')
+    local = (tools / 'acceptance_local_windows.ps1').read_text(encoding='utf-8-sig')
+    common = (tools / 'acceptance_common.ps1').read_text(encoding='utf-8-sig')
+    gui = (tools / 'acceptance_windows.ps1').read_text(encoding='utf-8-sig')
+    assert 'previous_report_sha256=$oldHash' in resume and 'evidence_heads=' in resume
+    assert "component_qt=$ExpectedHead" in resume and 'config_positive=$oldHead' in resume
+    assert "$report.component_qt = Run-Test 'component'" in resume
+    assert 'Get-AcceptanceNonPassGroups $report' in local and 'NON_PASS_GROUPS' in local
+    assert "$local.component_qt.status -cne 'PASS'" in gui
+    assert "$local.config_positive.status -cne 'PASS'" not in gui
+    assert 'PYTHONUTF8' in common and 'PYTHONIOENCODING' in common and '[Console]::OutputEncoding' in common
+    assert 'Set-AcceptanceUtf8' in local and 'Set-AcceptanceUtf8' in resume and 'Set-AcceptanceUtf8' in gui

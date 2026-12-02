@@ -203,20 +203,26 @@ def test_gui_responsive_and_close_during_read(qtbot, tmp_path):
     import threading
     from PySide6.QtCore import QTimer
     from client.app.config import ConfigStore
-    started, release, heartbeat = threading.Event(), threading.Event(), []
+    started, release, finished, heartbeat = threading.Event(), threading.Event(), threading.Event(), []
     class SlowApi(Api):
         def request(self, method, path, **kwargs):
-            started.set(); release.wait(5)
-            return super().request(method, path, **kwargs)
+            started.set()
+            try:
+                release.wait(5)
+                return super().request(method, path, **kwargs)
+            finally:
+                finished.set()
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.api = SlowApi(); win.show(); win.show_catalog()
     try:
         qtbot.waitUntil(started.is_set, timeout=3000)
         QTimer.singleShot(0, lambda: heartbeat.append(True))
-        qtbot.waitUntil(lambda: heartbeat, timeout=1000)
+        qtbot.waitUntil(lambda: bool(heartbeat), timeout=1000)
+        assert not finished.is_set() and win.tasks  # запрос ещё работает
         assert win.close() and not win.isVisible()
     finally:
         release.set()
+        qtbot.waitUntil(finished.is_set, timeout=5000)
         qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
 
 

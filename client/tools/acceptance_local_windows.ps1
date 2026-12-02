@@ -18,38 +18,11 @@ if ([IO.Path]::GetDirectoryName($reportDir) -ine $base -or [IO.Path]::GetFileNam
 New-ProtectedDirectory $reportDir
 $work = Join-Path $base ('afisha11-local-' + [guid]::NewGuid().ToString('N'))
 $workCreated = $false
-$report = [ordered]@{ kind='local'; head=$ExpectedHead; python=$VenvPython; unit=$null; component_qt=$null; config_general=$null; config_positive=$null; config_ancestor_refusal=$null; local_tests_completed='NOT_RUN'; symlink_capability='NOT_RUN'; local_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
+$report = [ordered]@{ kind='local'; head=$ExpectedHead; python=$VenvPython; unit=$null; component_qt=$null; config_general=$null; config_positive=$null; config_ancestor_refusal=$null; local_tests_completed='NOT_RUN'; symlink_capability='NOT_RUN'; all_checks_passed=$false; failed_groups=@(); local_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
 $stage = 'REVISION'; $reason = 'NOT_RUN'
+$utf8State = Set-AcceptanceUtf8
 $oldAuto=$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD; $oldOpts=$env:PYTEST_ADDOPTS; $oldCounts=$env:AFISHA_TEST_COUNTS_PATH; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG; $oldQtApi=$env:PYTEST_QT_API
-function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
-    # PS 5.1 может превращать stderr native-процесса в PowerShell error.
-    # Не прерывать чтение JUnit/counts; решение принимается по exit code.
-    $ErrorActionPreference = 'Continue'
-    $counts = Join-Path $work "$Name-counts.json"; $junit = Join-Path $work "$Name.xml"; $summary = Join-Path $work "$Name-summary.json"
-    $env:AFISHA_TEST_COUNTS_PATH = $counts
-    $argsTest = @('-m','pytest','-q','-ra','-p','client.tools.pytest_counts')
-    if ($Qt) { $argsTest += @('-p','pytestqt.plugin') }
-    $argsTest += @('--junitxml', $junit, '--basetemp', (Join-Path $work "pytest-$Name")) + $Tests
-    & $VenvPython @argsTest | Out-Host
-    $pytestExit = $LASTEXITCODE
-    $result = [ordered]@{ status='INCOMPLETE'; collected=$null; passed=$null; failed=$null; errors=$null; skipped=$null; warnings=$null; exit_code=$pytestExit; failures=@(); skips=@(); unexpected_skips=@(); reason='RESULTS_UNAVAILABLE' }
-    if (Test-Path -LiteralPath $counts) {
-        $raw = Get-Content -Raw -Encoding UTF8 -LiteralPath $counts | ConvertFrom-Json
-        foreach ($key in @('collected','passed','failed','errors','skipped','warnings')) { $result[$key] = $raw.$key }
-    }
-    if ((Test-Path -LiteralPath $counts) -and (Test-Path -LiteralPath $junit)) {
-        & $VenvPython -m client.tools.junit_report $counts $junit $summary windows | Out-Host
-        $analyzerExit = $LASTEXITCODE
-        if (Test-Path -LiteralPath $summary) {
-            $parsed = Get-Content -Raw -Encoding UTF8 -LiteralPath $summary | ConvertFrom-Json
-            $result.failures = @($parsed.failures); $result.skips = @($parsed.skips); $result.unexpected_skips = @($parsed.unexpected_skips)
-            $result.reason = if ($parsed.acceptable -and $pytestExit -eq 0 -and $analyzerExit -eq 0) { 'NONE' } elseif (@($parsed.unexpected_skips).Count -gt 0) { 'UNEXPECTED_SKIP' } else { 'PYTEST_FAILED_OR_INCOMPLETE' }
-            if ($result.reason -eq 'NONE') { $result.status = 'PASS' }
-            elseif ($pytestExit -ne 0) { $result.status = 'FAIL' }
-        } else { $result.reason = 'JUNIT_SUMMARY_FAILED'; $result.unexpected_skips = @([pscustomobject]@{id='UNKNOWN'; reason='JUNIT_SUMMARY_FAILED'}) }
-    }
-    return [pscustomobject]$result
-}
+
 try {
     $stage = 'WORK_DIRECTORY'; New-ProtectedDirectory $work; $workCreated = $true
     $stage = 'REVISION'
@@ -95,8 +68,14 @@ try {
     $env:PYTEST_QT_API=$oldQtApi; $env:AFISHA_ACL_TEST_CONFIG=$oldAcl
     try { if ($workCreated) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop }; $report.local_cleanup = 'PASS' }
     catch { $report.local_cleanup = 'FAIL'; $report.overall = 'INCOMPLETE' }
-    $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $ReportPath -Encoding UTF8 -ErrorAction Stop
-    Write-Host "LOCAL_REPORT=$ReportPath"
-    $report | Format-List
+    if ($report.local_cleanup -eq 'FAIL' -and $report.failed_stage -eq 'NOT_RUN') { $report.failed_stage='CLEANUP'; $report.stop_reason='LOCAL_CLEANUP_FAILED' }
+    $report.failed_groups = @(Get-AcceptanceNonPassGroups $report)
+    $report.all_checks_passed = ($report.local_tests_completed -eq 'PASS' -and $report.local_cleanup -eq 'PASS' -and $report.failed_groups.Count -eq 0)
+    if ($report.local_tests_completed -eq 'PASS' -and $report.failed_groups.Count -gt 0 -and $report.failed_stage -eq 'NOT_RUN') { $report.failed_stage='GROUP_RESULTS'; $report.stop_reason='NON_PASS_GROUPS' }
+    try {
+        $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $ReportPath -Encoding UTF8 -ErrorAction Stop
+        Write-Host "LOCAL_REPORT=$ReportPath"
+        $report | Format-List
+    } finally { Restore-AcceptanceUtf8 $utf8State }
 }
 if ($report.local_tests_completed -ne 'PASS' -or $report.local_cleanup -ne 'PASS') { exit 1 }

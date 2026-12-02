@@ -22,7 +22,8 @@ if ([IO.Path]::GetDirectoryName($reportDir) -ine $baseLocal -or [IO.Path]::GetFi
 New-ProtectedDirectory $reportDir
 $work = Join-Path $baseLocal ('afisha11-gui-' + [guid]::NewGuid().ToString('N'))
 New-ProtectedDirectory $work
-$report = [ordered]@{ kind='gui'; expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; test_url='NOT_RUN'; retained_work='NOT_RUN'; local_unit=$null; local_component_qt=$null; local_config_general=$null; local_config_positive=$null; local_config_ancestor_refusal=$null; settings_persistence='BLOCKED_OR_NOT_RUN'; settings_mode='NO_SAVE_EXPLICIT'; gui_path='NOT_RUN'; api='NOT_RUN'; manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; screenshots='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; geometry_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
+$report = [ordered]@{ kind='gui'; expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; test_url='NOT_RUN'; retained_work='NOT_RUN'; local_unit=$null; local_component_qt=$null; local_evidence_heads=$null; local_failed_groups=@(); local_all_checks_passed=$null; previous_report=$null; local_config_general=$null; local_config_positive=$null; local_config_ancestor_refusal=$null; settings_persistence='BLOCKED_OR_NOT_RUN'; settings_mode='NO_SAVE_EXPLICIT'; gui_path='NOT_RUN'; api='NOT_RUN'; manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; screenshots='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; geometry_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
+$utf8State=Set-AcceptanceUtf8
 $stage='REVISION'; $ssh=$null; $url=$null; $namespace=$null; $serverSeen=$false; $vaultResult='NOT_RUN'; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG
 try {
     foreach ($tool in @('git','ssh','scp')) { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "MISSING_$tool" } }
@@ -31,9 +32,10 @@ try {
     $item = Get-Item -LiteralPath $LocalReport -Force -ErrorAction Stop
     $local = Get-Content -Raw -Encoding UTF8 -LiteralPath $LocalReport | ConvertFrom-Json
     if ($local.kind -cne 'local' -or $local.head -cne $ExpectedHead -or $local.local_tests_completed -cne 'PASS' -or
-        $local.local_cleanup -cne 'PASS' -or
+        $local.local_cleanup -cne 'PASS' -or $local.component_qt.status -cne 'PASS' -or
         [IO.Path]::GetFullPath($local.python) -ine [IO.Path]::GetFullPath($VenvPython)) { throw 'LOCAL_REPORT_NOT_ACCEPTABLE' }
     $report.local_unit=$local.unit; $report.local_component_qt=$local.component_qt
+    $report.local_evidence_heads=$local.evidence_heads; $report.local_failed_groups=@($local.failed_groups); $report.local_all_checks_passed=$local.all_checks_passed; $report.previous_report=$local.previous_report
     $report.local_config_general=$local.config_general; $report.local_config_positive=$local.config_positive; $report.local_config_ancestor_refusal=$local.config_ancestor_refusal
     if ($local.config_positive.status -eq 'PASS') { $report.settings_persistence='PASS' }
     elseif ($local.config_ancestor_refusal.status -eq 'PASS') { $report.settings_persistence='BLOCKED' }
@@ -137,7 +139,9 @@ try {
     elseif (@($required | Where-Object { $report[$_] -eq 'FAIL' }).Count -gt 0) { $report.gui_path='FAIL' }
     # GUI без сохранения не является приёмкой блока 1 и не доказывает сохранение или keyring.
     $report.overall='INCOMPLETE'
-    $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $ReportPath -Encoding UTF8 -ErrorAction Stop
-    Write-Host "GUI_REPORT=$ReportPath"; $report | Format-List
+    try {
+        $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $ReportPath -Encoding UTF8 -ErrorAction Stop
+        Write-Host "GUI_REPORT=$ReportPath"; $report | Format-List
+    } finally { Restore-AcceptanceUtf8 $utf8State }
 }
 if ($report.gui_path -ne 'PASS') { exit 1 }

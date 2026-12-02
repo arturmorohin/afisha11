@@ -74,3 +74,56 @@ function New-ProtectedDirectory([string]$Path) {
     $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     [AfishaAcceptanceNative]::CreatePrivate($Path, $sid)
 }
+
+# Только для процесса PowerShell/дочерних Python, без изменения настроек системы.
+function Set-AcceptanceUtf8 {
+    $state = [pscustomobject]@{ pythonUtf8=$env:PYTHONUTF8; pythonIo=$env:PYTHONIOENCODING; console=[Console]::OutputEncoding; output=$global:OutputEncoding }
+    $env:PYTHONUTF8='1'; $env:PYTHONIOENCODING='utf-8'
+    $utf8 = [System.Text.UTF8Encoding]::new($false)
+    [Console]::OutputEncoding=$utf8; $global:OutputEncoding=$utf8
+    return $state
+}
+function Restore-AcceptanceUtf8($state) {
+    $env:PYTHONUTF8=$state.pythonUtf8; $env:PYTHONIOENCODING=$state.pythonIo
+    [Console]::OutputEncoding=$state.console; $global:OutputEncoding=$state.output
+}
+function Get-AcceptanceNonPassGroups($report) {
+    foreach ($name in @('unit','config_general','config_positive','config_ancestor_refusal','component_qt')) {
+        $group = $report[$name]
+        if ($null -eq $group) {
+            [pscustomobject]@{group=$name; status='NOT_RUN'; reason='NOT_RUN'; failures=@()}
+        } elseif ($group.status -ne 'PASS') {
+            [pscustomobject]@{group=$name; status=$group.status; reason=$group.reason; failures=@($group.failures)}
+        }
+    }
+}
+
+function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
+    # PS 5.1 может превращать stderr native-процесса в PowerShell error.
+    # Не прерывать чтение JUnit/counts; решение принимается по exit code.
+    $ErrorActionPreference = 'Continue'
+    $counts = Join-Path $work "$Name-counts.json"; $junit = Join-Path $work "$Name.xml"; $summary = Join-Path $work "$Name-summary.json"
+    $env:AFISHA_TEST_COUNTS_PATH = $counts
+    $argsTest = @('-m','pytest','-q','-ra','-p','client.tools.pytest_counts')
+    if ($Qt) { $argsTest += @('-p','pytestqt.plugin') }
+    $argsTest += @('--junitxml', $junit, '--basetemp', (Join-Path $work "pytest-$Name")) + $Tests
+    & $VenvPython @argsTest | Out-Host
+    $pytestExit = $LASTEXITCODE
+    $result = [ordered]@{ status='INCOMPLETE'; collected=$null; passed=$null; failed=$null; errors=$null; skipped=$null; warnings=$null; exit_code=$pytestExit; failures=@(); skips=@(); unexpected_skips=@(); reason='RESULTS_UNAVAILABLE' }
+    if (Test-Path -LiteralPath $counts) {
+        $raw = Get-Content -Raw -Encoding UTF8 -LiteralPath $counts | ConvertFrom-Json
+        foreach ($key in @('collected','passed','failed','errors','skipped','warnings')) { $result[$key] = $raw.$key }
+    }
+    if ((Test-Path -LiteralPath $counts) -and (Test-Path -LiteralPath $junit)) {
+        & $VenvPython -m client.tools.junit_report $counts $junit $summary windows | Out-Host
+        $analyzerExit = $LASTEXITCODE
+        if (Test-Path -LiteralPath $summary) {
+            $parsed = Get-Content -Raw -Encoding UTF8 -LiteralPath $summary | ConvertFrom-Json
+            $result.failures = @($parsed.failures); $result.skips = @($parsed.skips); $result.unexpected_skips = @($parsed.unexpected_skips)
+            $result.reason = if ($parsed.acceptable -and $pytestExit -eq 0 -and $analyzerExit -eq 0) { 'NONE' } elseif (@($parsed.unexpected_skips).Count -gt 0) { 'UNEXPECTED_SKIP' } else { 'PYTEST_FAILED_OR_INCOMPLETE' }
+            if ($result.reason -eq 'NONE') { $result.status = 'PASS' }
+            elseif ($pytestExit -ne 0) { $result.status = 'FAIL' }
+        } else { $result.reason = 'JUNIT_SUMMARY_FAILED'; $result.unexpected_skips = @([pscustomobject]@{id='UNKNOWN'; reason='JUNIT_SUMMARY_FAILED'}) }
+    }
+    return [pscustomobject]$result
+}
