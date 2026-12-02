@@ -110,3 +110,20 @@ def test_component_with_no_symlink_skip_does_not_require_junction(tmp_path):
     ET.SubElement(suite, 'testcase', classname='client.tests.test_window', name='test_window')
     path = tmp_path / 'j.xml'; ET.ElementTree(root).write(path, encoding='utf-8')
     assert summarize(counts(collected=1, passed=1, skipped=0), path, True)['acceptable']
+
+
+def test_acceptance_entrypoints_do_not_audit_or_change_existing_environment():
+    tools = Path(__file__).resolve().parents[1] / 'tools'
+    local = (tools / 'acceptance_local_windows.ps1').read_text(encoding='utf-8-sig')
+    gui = (tools / 'acceptance_windows.ps1').read_text(encoding='utf-8-sig')
+    common = (tools / 'acceptance_common.ps1').read_text(encoding='utf-8-sig')
+    for script in (local, gui, common):
+        assert 'Assert-SafeAncestorChain' not in script
+        assert 'Assert-VenvIntegrityPermissions' not in script
+        assert 'Set-Acl' not in script
+    assert "Test-Venv $VenvPython $false" in local
+    assert "Test-Venv $VenvPython $false" in gui
+    assert "'client/tests/test_media.py'" in local
+    assert "$local.overall -cne 'PASS'" in gui
+    assert "vault-clean" in gui and "geometry-clean" in gui
+    assert "STOP_AND_CLEANUP=PASS" in gui
