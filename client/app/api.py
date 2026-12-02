@@ -41,9 +41,23 @@ class Vault:
     """Одно значение на сервер; отсутствие безопасного backend — только сеанс в памяти."""
     def __init__(self, url):
         self.service = 'afisha11.desktop.' + hashlib.sha256(url.encode()).hexdigest()
-        self.available = True
+        self.available = False
+        try:
+            backend = keyring.get_keyring()
+            name = type(backend).__module__ + '.' + type(backend).__name__
+            self.available = name in {
+                'keyring.backends.SecretService.Keyring',
+                'keyring.backends.libsecret.Keyring',
+                'keyring.backends.kwallet.DBusKeyring',
+                'keyring.backends.Windows.WinVaultKeyring',
+                'keyring.backends.macOS.Keyring',
+            } and backend.priority > 0
+        except Exception:
+            pass
 
     def load(self):
+        if not self.available:
+            return None
         try:
             raw = keyring.get_password(self.service, 'session')
             return json.loads(raw) if raw else None
@@ -52,17 +66,21 @@ class Vault:
             return None
 
     def save(self, tokens):
+        if not self.available:
+            return False
         try:
             keyring.set_password(self.service, 'session', json.dumps(tokens, ensure_ascii=False))
             self.available = True
             return True
         except Exception:
-            self.available = False
-            # Старый одноразовый refresh не должен пережить неудачное сохранение.
+            # Не оставляем устаревший одноразовый refresh, если backend доступен.
             self.clear()
+            self.available = False
             return False
 
     def clear(self):
+        if not self.available:
+            return
         try:
             keyring.delete_password(self.service, 'session')
         except Exception:

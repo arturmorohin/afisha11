@@ -1,0 +1,378 @@
+"""Доступная оболочка и первые экраны реального API (без демо-подмены)."""
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtWidgets import (QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+
+from ux.prototype.app import theme
+from .api import ApiClient, Problem
+from .formatting import moment, price, source_text
+from .validation import password_error, register_errors
+from .worker import start
+
+
+def label(text, role=None):
+    w = QLabel(text)
+    w.setWordWrap(True)
+    w.setTextInteractionFlags(Qt.TextSelectableByMouse)
+    if role: w.setProperty('role', role)
+    return w
+
+
+def edit(name, password=False):
+    w = QLineEdit()
+    w.setObjectName(name)
+    w.setAccessibleName(name)
+    if password: w.setEchoMode(QLineEdit.Password)
+    return w
+
+
+def button(text, callback, variant=None):
+    w = QPushButton(text)
+    if variant: w.setProperty('variant', variant)
+    w.clicked.connect(callback)
+    return w
+
+
+class Window(QMainWindow):
+    def __init__(self, server='', ca_bundle=True):
+        super().__init__()
+        self.setWindowTitle('Афиша 11')
+        self.setMinimumSize(1024, 768)
+        self.resize(1280, 800)
+        self.api = None
+        self.ca_bundle = ca_bundle
+        self.tasks = set()
+        self.catalog_task = None
+        self.dictionaries = {}
+        self.page = 1
+        self.pages = 1
+        self.challenge = ''
+        self.pending_setup = False
+        self.setObjectName('mainWindow')
+        root = QWidget()
+        self.setCentralWidget(root)
+        layout = QHBoxLayout(root)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        side = QFrame(); side.setObjectName('sidebar'); side.setFixedWidth(220)
+        sl = QVBoxLayout(side); sl.setContentsMargins(20, 24, 20, 24); sl.setSpacing(12)
+        sl.addWidget(label('АФИША 11', 'brand'))
+        sl.addWidget(label('Мероприятия рядом', 'muted'))
+        sl.addSpacing(18)
+        sl.addWidget(button('Каталог', self.show_catalog, 'secondary'))
+        self.login_button = button('Вход', self.show_login, 'secondary'); sl.addWidget(self.login_button)
+        self.logout_button = button('Выйти', self.logout, 'secondary'); sl.addWidget(self.logout_button)
+        sl.addStretch()
+        self.identity = label('Гость', 'muted'); sl.addWidget(self.identity)
+        sl.addWidget(button('Светлая / тёмная тема', self.toggle_theme, 'ghost'))
+        layout.addWidget(side)
+        main = QWidget(); ml = QVBoxLayout(main); ml.setContentsMargins(28, 22, 28, 18)
+        self.notice = label('', 'muted'); self.notice.setObjectName('notice'); ml.addWidget(self.notice)
+        self.stack = QStackedWidget(); ml.addWidget(self.stack, 1)
+        layout.addWidget(main, 1)
+        self.configure_page = self.create_configure()
+        self.login_page = self.create_login()
+        self.register_page = self.create_register()
+        self.code_page = self.create_code()
+        self.password_page = self.create_password()
+        self.setup_page = self.create_setup()
+        self.catalog_page = self.create_catalog()
+        self.detail_page = self.create_detail()
+        for page in (self.configure_page, self.login_page, self.register_page, self.code_page,
+                     self.password_page, self.setup_page, self.catalog_page, self.detail_page):
+            self.stack.addWidget(page)
+        self.shortcut_search = QShortcut(QKeySequence('Ctrl+F'), self)
+        self.shortcut_search.activated.connect(self.focus_search)
+        self.shortcut_refresh = QShortcut(QKeySequence('F5'), self)
+        self.shortcut_refresh.activated.connect(self.refresh_current)
+        self.logout_button.hide()
+        self.show_page(self.configure_page)
+        if server:
+            self.server_input.setText(server)
+            self.connect_server()
+
+    def show_page(self, page):
+        self.stack.setCurrentWidget(page)
+
+    def toggle_theme(self):
+        name = 'dark' if theme.T.name == 'light' else 'light'
+        theme.apply(self._app(), name)
+
+    @staticmethod
+    def _app():
+        from PySide6.QtWidgets import QApplication
+        return QApplication.instance()
+
+    def run_async(self, action, success, *, failure=None, message='Загрузка…'):
+        self.notice.setText(message)
+        holder = {}
+        def done():
+            self.tasks.discard(holder.get('task'))
+        def ok(value):
+            self.notice.clear()
+            success(value)
+        def err(problem):
+            self.show_problem(problem)
+            if failure: failure(problem)
+        task = start(action, ok, err, done)
+        holder['task'] = task
+        self.tasks.add(task)
+        return task
+
+    def show_problem(self, problem):
+        text = problem.detail or problem.title
+        if problem.request_id: text += '\nНомер запроса: ' + problem.request_id
+        if problem.status == 403: text += '\nДля этого действия недостаточно прав или нужна дополнительная проверка.'
+        if problem.status == 401: text += '\nПроверьте данные или войдите снова.'
+        self.notice.setText(text)
+
+    def create_configure(self):
+        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Подключение к серверу', 'h1'))
+        l.addWidget(label('Укажите HTTPS-адрес. Сертификат проверяется; пароли и токены в настройках не сохраняются.', 'muted'))
+        self.server_input = edit('server_url'); self.server_input.setPlaceholderText('https://адрес-сервера')
+        l.addWidget(self.server_input); l.addWidget(button('Подключиться', self.connect_server)); l.addStretch()
+        return w
+
+    def connect_server(self):
+        try:
+            self.api = ApiClient(self.server_input.text(), ca_bundle=self.ca_bundle)
+        except ValueError as exc:
+            self.notice.setText(str(exc)); return
+        self.run_async(self.api.restore, self.restored, message='Восстановление сеанса…')
+
+    def restored(self, data):
+        if data:
+            self.authenticated(data)
+        else:
+            self.identity.setText('Гость'); self.show_catalog()
+
+    def create_login(self):
+        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Вход', 'h1'))
+        form = QFormLayout(); self.login_name = edit('login'); self.login_password = edit('password', True)
+        form.addRow('Логин или e-mail', self.login_name); form.addRow('Пароль', self.login_password); l.addLayout(form)
+        l.addWidget(button('Войти', self.submit_login)); l.addWidget(button('Регистрация', self.show_register, 'secondary'))
+        l.addWidget(button('Продолжить как гость', self.show_catalog, 'ghost')); l.addStretch()
+        self.login_password.returnPressed.connect(self.submit_login)
+        return w
+
+    def show_login(self):
+        if not self.api: self.show_page(self.configure_page); return
+        self.show_page(self.login_page); self.login_name.setFocus()
+
+    def submit_login(self):
+        login, password = self.login_name.text(), self.login_password.text()
+        if not login or not password:
+            self.notice.setText('Введите логин и пароль.'); return
+        self.run_async(lambda: self.api.login(login, password), self.login_result, message='Выполняется вход…')
+
+    def login_result(self, data):
+        if data.get('two_factor_required'):
+            self.challenge = data['challenge_token']; self.code_input.clear(); self.show_page(self.code_page); self.code_input.setFocus()
+        else:
+            self.authenticated(data)
+
+    def authenticated(self, data):
+        self.challenge = ''
+        self.login_password.clear()
+        self.reg_password.clear()
+        user = data.get('user') or {}
+        self.identity.setText(str(user.get('full_name') or user.get('login') or 'Пользователь'))
+        self.login_button.hide(); self.logout_button.show()
+        if not getattr(self.api.vault, 'available', True):
+            self.notice.setText('Безопасное хранилище ОС недоступно: сеанс только до закрытия приложения.')
+        if data.get('must_change_password'):
+            self.pending_setup = bool(data.get('two_factor_setup_required'))
+            self.show_page(self.password_page)
+        elif data.get('two_factor_setup_required'):
+            self.begin_setup()
+        else:
+            self.show_catalog()
+
+    def create_register(self):
+        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Регистрация', 'h1'))
+        f = QFormLayout(); self.reg_inputs = {}
+        for name, caption, secret in [('login', 'Логин', False), ('email', 'E-mail', False),
+                                      ('full_name', 'Имя и фамилия', False), ('password', 'Пароль', True)]:
+            field = edit('register_' + name, secret); error = label('', 'error')
+            box = QWidget(); box_l = QVBoxLayout(box); box_l.setContentsMargins(0,0,0,0); box_l.addWidget(field); box_l.addWidget(error)
+            f.addRow(caption, box); self.reg_inputs[name] = (field, error)
+        self.reg_password = self.reg_inputs['password'][0]
+        l.addLayout(f); l.addWidget(button('Зарегистрироваться', self.submit_register)); l.addWidget(button('Назад ко входу', self.show_login, 'ghost')); l.addStretch()
+        return w
+
+    def show_register(self):
+        self.show_page(self.register_page); self.reg_inputs['login'][0].setFocus()
+
+    def submit_register(self):
+        data = {name: widgets[0].text() for name, widgets in self.reg_inputs.items()}
+        errors = register_errors(data)
+        self.set_field_errors(self.reg_inputs, errors)
+        if errors: return
+        self.run_async(lambda: self.api.register(data), self.authenticated,
+                       failure=lambda problem: self.set_field_errors(self.reg_inputs, problem.fields), message='Регистрация…')
+
+    @staticmethod
+    def set_field_errors(inputs, errors):
+        for name, (_, error) in inputs.items(): error.setText(errors.get(name, ''))
+        for name, (field, _) in inputs.items():
+            if name in errors: field.setFocus(); break
+
+    def create_code(self):
+        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Двухфакторная проверка', 'h1'))
+        l.addWidget(label('Введите шесть цифр из приложения-аутентификатора.'))
+        self.code_input = edit('totp_code'); self.code_input.setMaxLength(6); l.addWidget(self.code_input)
+        l.addWidget(button('Подтвердить', self.submit_code)); l.addWidget(button('Назад', self.show_login, 'ghost')); l.addStretch()
+        return w
+
+    def submit_code(self):
+        code = self.code_input.text()
+        if len(code) != 6 or not code.isascii() or not code.isdigit(): self.notice.setText('Введите шесть цифр.'); return
+        self.run_async(lambda: self.api.verify_code(self.challenge, code), self.authenticated)
+
+    def create_password(self):
+        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Смена временного пароля', 'h1'))
+        f = QFormLayout(); self.current_password = edit('current_password', True); self.new_password = edit('new_password', True)
+        f.addRow('Текущий пароль', self.current_password); f.addRow('Новый пароль', self.new_password); l.addLayout(f)
+        l.addWidget(button('Сменить пароль', self.submit_password)); l.addStretch(); return w
+
+    def submit_password(self):
+        old, new = self.current_password.text(), self.new_password.text()
+        error = password_error(new)
+        if not old or error: self.notice.setText(error or 'Введите текущий пароль.'); return
+        def done(_):
+            self.current_password.clear(); self.new_password.clear()
+            if self.pending_setup: self.begin_setup()
+            else: self.show_catalog()
+        self.run_async(lambda: self.api.request('POST', '/auth/password', payload={'current_password': old, 'new_password': new}, authenticated=True), done)
+
+    def create_setup(self):
+        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Подключение 2FA', 'h1'))
+        l.addWidget(label('Добавьте секрет в приложение-аутентификатор и введите код. Не передавайте секрет другим.'))
+        self.setup_secret = label(''); l.addWidget(self.setup_secret)
+        self.setup_code = edit('setup_code'); self.setup_code.setMaxLength(6); l.addWidget(self.setup_code)
+        l.addWidget(button('Включить двухфакторную проверку', self.enable_setup)); l.addStretch(); return w
+
+    def begin_setup(self):
+        self.show_page(self.setup_page)
+        self.run_async(lambda: self.api.request('POST', '/me/2fa/setup', authenticated=True),
+                       lambda result: self.setup_secret.setText('Секрет: ' + result['secret']))
+
+    def enable_setup(self):
+        code = self.setup_code.text()
+        if len(code) != 6 or not code.isascii() or not code.isdigit(): self.notice.setText('Введите шесть цифр.'); return
+        def done(_):
+            self.setup_secret.clear(); self.setup_code.clear(); self.show_catalog()
+        self.run_async(lambda: self.api.request('POST', '/me/2fa/enable', payload={'code': code}, authenticated=True), done)
+
+    def logout(self):
+        def finish(_=None):
+            self.identity.setText('Гость'); self.logout_button.hide(); self.login_button.show(); self.show_catalog()
+        self.run_async(self.api.logout, finish, failure=lambda _: finish(), message='Завершение сеанса…')
+
+    def create_catalog(self):
+        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Каталог мероприятий', 'h1'))
+        self.search = edit('search'); self.search.setPlaceholderText('Название, площадка или категория (Ctrl+F)'); l.addWidget(self.search)
+        grid = QGridLayout(); self.filters = {}
+        for i, (key, title) in enumerate([('category_id','Категория'),('city_id','Город'),('interest_id','Интерес')]):
+            combo = QComboBox(); combo.setObjectName(key); combo.addItem('Все', None)
+            self.filters[key] = combo; grid.addWidget(label(title),0,i); grid.addWidget(combo,1,i)
+        l.addLayout(grid)
+        grid2 = QGridLayout(); self.filter_edits = {}
+        for i,(key,title) in enumerate([('date_from','Дата с (ГГГГ-ММ-ДД)'),('date_to','Дата по (ГГГГ-ММ-ДД)'),('price_min','Цена от'),('price_max','Цена до'),('age_max','Возраст до')]):
+            field = edit(key); grid2.addWidget(label(title),0,i); grid2.addWidget(field,1,i); self.filter_edits[key] = field
+        l.addLayout(grid2)
+        row = QHBoxLayout(); row.addWidget(button('Найти', lambda: self.load_events(1))); row.addWidget(button('Сбросить', self.reset_filters, 'secondary'))
+        self.sort = QComboBox()
+        for title, value in [('По дате','start_at'),('По названию','title'),('По цене','price_min'),('По рейтингу','-rating_avg')]: self.sort.addItem(title,value)
+        row.addWidget(label('Сортировка')); row.addWidget(self.sort); l.addLayout(row)
+        self.search.returnPressed.connect(lambda: self.load_events(1))
+        self.result_info = label('', 'muted'); l.addWidget(self.result_info)
+        scroll = QScrollArea(); scroll.setWidgetResizable(True); self.results = QWidget(); self.result_layout = QVBoxLayout(self.results)
+        self.result_layout.setAlignment(Qt.AlignTop); scroll.setWidget(self.results); l.addWidget(scroll,1)
+        pag = QHBoxLayout(); self.prev = button('← Назад', lambda: self.load_events(self.page-1), 'secondary'); self.next = button('Вперёд →', lambda: self.load_events(self.page+1), 'secondary')
+        pag.addWidget(self.prev); self.page_label = label(''); pag.addWidget(self.page_label); pag.addWidget(self.next); pag.addStretch(); l.addLayout(pag)
+        return w
+
+    def show_catalog(self):
+        if not self.api: self.show_page(self.configure_page); return
+        self.show_page(self.catalog_page)
+        if not self.dictionaries:
+            self.run_async(lambda: self.api.request('GET','/dictionaries'), self.set_dictionaries)
+        else:
+            self.load_events(1)
+
+    def set_dictionaries(self, data):
+        self.dictionaries = data
+        for key, name in [('city_id','cities'),('category_id','categories'),('interest_id','interests')]:
+            combo = self.filters[key]; combo.clear(); combo.addItem('Все', None)
+            for item in data.get(name, []): combo.addItem(item['name'], item['id'])
+        self.load_events(1)
+
+    def reset_filters(self):
+        self.search.clear()
+        for c in self.filters.values(): c.setCurrentIndex(0)
+        for field in self.filter_edits.values(): field.clear()
+        self.sort.setCurrentIndex(0); self.load_events(1)
+
+    def load_events(self, page):
+        if page < 1: return
+        params = {'page': page, 'page_size': 12, 'sort': self.sort.currentData()}
+        if self.search.text().strip(): params['q'] = self.search.text().strip()
+        for key, combo in self.filters.items():
+            if combo.currentData() is not None: params[key] = combo.currentData()
+        for key, field in self.filter_edits.items():
+            if field.text().strip(): params[key] = field.text().strip()
+        if self.catalog_task: self.catalog_task.cancel()
+        self.result_info.setText('Загрузка…')
+        self.catalog_task = self.run_async(lambda: self.api.request('GET','/events',params=params), self.render_events,
+                                           failure=lambda _: self.result_info.setText('Не удалось загрузить каталог. Исправьте фильтр или повторите.'))
+
+    def render_events(self, data):
+        while self.result_layout.count():
+            item = self.result_layout.takeAt(0)
+            if item.widget(): item.widget().deleteLater()
+        self.page = data['page']; self.pages = data['pages']; self.page_label.setText(f'Страница {self.page} из {self.pages}')
+        self.prev.setEnabled(self.page > 1); self.next.setEnabled(self.page < self.pages)
+        self.result_info.setText(f"Найдено: {data['total']}" if data['total'] else 'По вашему запросу ничего не найдено.')
+        zones = {x['id']: x.get('timezone') for x in self.dictionaries.get('cities', [])}
+        for item in data['items']:
+            title = item.get('title') or 'Без названия'
+            text = f"{title}\n{moment(item.get('start_at'), zones.get(item.get('city_id')))} · {item.get('city_name') or 'Город не указан'} · {price(item.get('price_min'), item.get('price_max'))}"
+            b = button(text, lambda _, event_id=item['id']: self.open_event(event_id), 'secondary')
+            b.setObjectName('event_' + str(item['id'])); self.result_layout.addWidget(b)
+
+    def create_detail(self):
+        w = QWidget(); l = QVBoxLayout(w); l.addWidget(button('← К каталогу', lambda: self.show_page(self.catalog_page), 'ghost'))
+        self.detail_title = label('', 'h1'); l.addWidget(self.detail_title)
+        self.detail_text = label(''); self.detail_text.setObjectName('event_detail')
+        scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(self.detail_text); l.addWidget(scroll, 1)
+        return w
+
+    def open_event(self, event_id):
+        self.show_page(self.detail_page); self.detail_title.setText('Загрузка…'); self.detail_text.clear()
+        self.run_async(lambda: self.api.request('GET', f'/events/{event_id}'), self.render_detail,
+                       failure=lambda _: self.detail_title.setText('Не удалось загрузить мероприятие'))
+
+    def render_detail(self, data):
+        zone = next((c.get('timezone') for c in self.dictionaries.get('cities', []) if c['id'] == data.get('city_id')), None)
+        self.detail_title.setText(data.get('title') or 'Без названия')
+        venue = data.get('venue') or {}
+        details = [moment(data.get('start_at'), zone) + ' — ' + moment(data.get('end_at'), zone),
+                   (data.get('city_name') or 'Город не указан') + ' · ' + (venue.get('name') or data.get('venue_name') or 'Площадка не указана'),
+                   venue.get('address') or data.get('venue_address') or 'Адрес не указан',
+                   price(data.get('price_min'), data.get('price_max')),
+                   'Возраст: ' + str(data.get('age_limit', 'не указан')),
+                   'Статус: ' + str(data.get('status') or 'не указан'),
+                   data.get('description') or 'Описание не указано', source_text(data.get('source'), zone)]
+        self.detail_text.setText('\n\n'.join(details))
+
+    def focus_search(self):
+        if self.api: self.show_page(self.catalog_page); self.search.setFocus()
+
+    def refresh_current(self):
+        if self.stack.currentWidget() == self.catalog_page and self.api: self.load_events(self.page)
+
+    def closeEvent(self, event):
+        for task in list(self.tasks): task.cancel()
+        super().closeEvent(event)
