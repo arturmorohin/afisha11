@@ -122,13 +122,13 @@ GRANT CONNECT ON DATABASE afisha_clean,afisha_demo TO afisha_owner,afisha_app,af
             $env:AFISHA_TEST_DSN = "postgresql+psycopg://afisha_app@127.0.0.1:$port/$database"
             Run "$database-pytest" $Python @('-m','pytest','-q','-ra','tests')
             $summary = Get-Content -LiteralPath (Join-Path $logDir "$database-pytest.log") | Select-String -Pattern '\d+ passed|\d+ skipped|\d+ failed' | Select-Object -Last 1
-            if ($summary) { Mark "$database-summary" $summary.ToString().Trim() } else { throw "Нет итоговой строки pytest $database" }
+            if ($summary) { Mark "$database-summary" ($summary.ToString().Trim()) } else { throw "Нет итоговой строки pytest $database" }
         }
     } finally { Pop-Location }
     Mark 'RESULT' 'TESTS FINISHED; skips и предупреждения требуют анализа; PT27 netns-зависимый тест на Windows пропускается'
     $safeToRemove = $true
 } catch {
-    $failed = $true; Mark 'RESULT' 'FAIL; смотрите защищённые журналы'; Mark 'ERROR_TYPE' $_.Exception.GetType().Name
+    $failed = $true; Mark 'RESULT' 'FAIL; смотрите защищённые журналы'; Mark 'ERROR_TYPE' ($_.Exception.GetType().Name)
 } finally {
     if ($started) {
         & (Join-Path $PgBin 'pg_ctl.exe') -D $Data status *> (Join-Path $logDir 'stop-status.log')
