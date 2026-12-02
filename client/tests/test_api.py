@@ -179,3 +179,17 @@ def test_mutation_timeout_does_not_retry_or_claim_failure():
         api.register({'login': 'abc', 'password': 'synthetic'})
     assert caught.value.code == 'action_unknown' and 'могло выполниться' in caught.value.detail
     assert len(transport.calls) == 1 and 'sensitive details' not in repr(caught.value)
+
+
+def test_acceptance_vault_is_namespaced_and_addressed_only(monkeypatch):
+    from client.app.api import Vault as SystemVault
+    backend = type('WinVaultKeyring', (), {'__module__': 'keyring.backends.Windows', 'priority': 1})()
+    monkeypatch.setattr('client.app.api.keyring.get_keyring', lambda: backend)
+    storage = {}
+    monkeypatch.setattr('client.app.api.keyring.set_password', lambda service, key, val: storage.__setitem__((service, key), val))
+    monkeypatch.setattr('client.app.api.keyring.get_password', lambda service, key: storage.get((service, key)))
+    monkeypatch.setattr('client.app.api.keyring.delete_password', lambda service, key: storage.pop((service, key), None))
+    url = 'https://example.test'; normal = SystemVault(url); a = SystemVault(url, 'a' * 32); b = SystemVault(url, 'b' * 32)
+    assert normal.save(pair()) and a.save(pair()) and b.save(pair())
+    assert a.clear() and normal.load() == pair() and b.load() == pair() and a.load() is None
+    with pytest.raises(ValueError): SystemVault(url, '../not-a-test-namespace')

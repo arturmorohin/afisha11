@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit, urlunsplit
@@ -39,8 +40,11 @@ def server_url(url: str) -> str:
 
 class Vault:
     """Одно значение на сервер; отсутствие безопасного backend — только сеанс в памяти."""
-    def __init__(self, url):
-        self.service = 'afisha11.desktop.' + hashlib.sha256(url.encode()).hexdigest()
+    def __init__(self, url, namespace=None):
+        if namespace is not None and not re.fullmatch(r'[a-f0-9]{32}', namespace):
+            raise ValueError('Некорректное пространство тестового хранилища')
+        prefix = 'afisha11.acceptance.' + namespace if namespace is not None else 'afisha11.desktop'
+        self.service = prefix + '.' + hashlib.sha256(url.encode()).hexdigest()
         self.available = False
         self.uncertain = False
         try:

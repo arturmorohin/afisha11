@@ -22,7 +22,7 @@ fi
 if [[ ${1:-} == --inside ]]; then
   shift; REPO=$1 WORK=$2 B=$3 PY=$4 EXPECTED_NUM=$5 HEAD=$6 MODE=$7
   export PGHOST="$WORK/socket" PGPORT=55449 PGUSER="$(id -un)" TMPDIR="$WORK/tmp" PATH="$B:/usr/bin:/bin"
-  DATA="$WORK/data"; RUNNING=0; SERVER_PID=; STAGE=ISOLATION; READY=NOT_RUN
+  DATA="$WORK/data"; RUN_ID=$("$PY" -c "import secrets;print(secrets.token_hex(16))"); CERT="$WORK/ca-$RUN_ID.crt"; RUNNING=0; SERVER_PID=; STAGE=ISOLATION; READY=NOT_RUN
   printf '%s\n' "$$" >"$WORK/runner.pid"
   cleanup() {
     local rc=$? safe=1 result=FAIL; trap - EXIT INT TERM HUP
@@ -41,7 +41,7 @@ if [[ ${1:-} == --inside ]]; then
     else safe=0; fi
     if ((safe)) && [[ $rc == 0 && $READY == PASS ]]; then result=PASS; else rc=1; fi
     {
-      printf 'RESULT=%s\nEXIT=%s\nSTAGE=%s\nMODE=%s\nHEAD=%s\nREADY=%s\n' "$result" "$rc" "$STAGE" "$MODE" "$HEAD" "$READY"
+      printf 'SERVER_STATUS=%s\nEXIT=%s\nSTAGE=%s\nMODE=%s\nHEAD=%s\nREADY=%s\n' "$result" "$rc" "$STAGE" "$MODE" "$HEAD" "$READY"
       if ((safe)); then echo 'STOP_AND_CLEANUP=PASS'; else echo 'STOP_AND_CLEANUP=FAIL'; fi
       echo "PRIVATE_LOGS=$WORK/logs"
     } >"${WORK%/run}/REPORT.txt"
@@ -87,12 +87,13 @@ GRANT CREATE ON SCHEMA public TO afisha_owner;
 SQL
   { printf 'SET ROLE afisha_owner;\n'; cat "$REPO/db/out/afisha11_schema_full.sql"; } | "${PSQL[@]}" -d afisha_check >"$WORK/logs/schema.log"
   "${PSQL[@]}" -d afisha_check -f "$REPO/db/out/seed_demo.sql" >"$WORK/logs/seed.log"
-  # В demo секрет 2FA зашифрован другим ключом: только в расходной БД
-  # даём synthetic администратору пройти обязательную настройку заново.
+  # Только после проверки идентичности именно этой новой базы.
+  [[ $("${PSQL[@]}" -d afisha_check -Atc "SELECT current_database() || '|' || current_setting('data_directory') || '|' || current_setting('port') || '|' || current_setting('unix_socket_directories')") == "afisha_check|$DATA|$PGPORT|$PGHOST" ]]
   "${PSQL[@]}" -d afisha_check -c "UPDATE afisha.user_account SET two_factor_enabled=false,two_factor_secret_enc=NULL WHERE login='admin'"
+  "${PSQL[@]}" -d afisha_check -c "UPDATE afisha.user_account SET must_change_password=true WHERE login='sofia'"
   STAGE=TLS
   openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' \
-    -keyout "$WORK/tls.key" -out "$WORK/tls.crt" >"$WORK/logs/openssl.log" 2>&1
+    -keyout "$WORK/tls.key" -out "$CERT" >"$WORK/logs/openssl.log" 2>&1
   export AFISHA_DB_DSN="postgresql+psycopg://afisha_app@/afisha_check?host=$PGHOST&port=$PGPORT"
   export AFISHA_ENV=prod AFISHA_SCHEDULER=0 AFISHA_RATE_LIMIT=1000 AFISHA_AUTH_RATE_LIMIT=100
   export AFISHA_SECRET_KEY="$("$PY" -c 'import secrets;print(secrets.token_urlsafe(32))')"
@@ -100,9 +101,9 @@ SQL
   export AFISHA_LOG_DIR="$WORK/app-logs" AFISHA_DATA_DIR="$WORK/app-data"
   STAGE=SERVER
   cd "$REPO/server"
-  "$PY" -m uvicorn app.main:app --uds "$WORK/app.sock" --ssl-keyfile "$WORK/tls.key" --ssl-certfile "$WORK/tls.crt" --no-access-log >"$WORK/logs/server.log" 2>&1 & SERVER_PID=$!
+  "$PY" -m uvicorn app.main:app --uds "$WORK/app.sock" --ssl-keyfile "$WORK/tls.key" --ssl-certfile "$CERT" --no-access-log >"$WORK/logs/server.log" 2>&1 & SERVER_PID=$!
   STAGE=READINESS
-  "$PY" - "$WORK/app.sock" "$WORK/tls.crt" <<'PY'
+  "$PY" - "$WORK/app.sock" "$CERT" <<'PY'
 import sys, time, httpx
 transport = httpx.HTTPTransport(uds=sys.argv[1], verify=sys.argv[2])
 with httpx.Client(transport=transport, base_url='https://127.0.0.1', timeout=2) as client:
@@ -114,10 +115,17 @@ with httpx.Client(transport=transport, base_url='https://127.0.0.1', timeout=2) 
         time.sleep(.25)
     else: raise SystemExit('readiness failed')
 PY
+  "$PY" - "$HEAD" "$RUN_ID" "$CERT" "$WORK/app.sock" "${WORK%/run}/manifest.json" <<'PYMANIFEST'
+import hashlib, json, pathlib, sys
+head, run_id, cert, sock, dest = sys.argv[1:]
+data = {'head': head, 'run_id': run_id, 'public_cert': cert, 'cert_sha256': hashlib.sha256(pathlib.Path(cert).read_bytes()).hexdigest(), 'socket': sock}
+pathlib.Path(dest).write_text(json.dumps(data) + '\n', encoding='utf-8')
+PYMANIFEST
   STAGE=RUNNING; READY=PASS
   echo "READY_FOR_CLIENT=PASS"
   echo "SOCKET=$WORK/app.sock"
-  echo "PUBLIC_CA=$WORK/tls.crt"
+  echo "PUBLIC_CA=$CERT"
+  echo "MANIFEST=${WORK%/run}/manifest.json"
   echo 'Сервер расходный. После проверки остановите этот терминал Ctrl+C.'
   # Не завершаем сервер, пока пользователь проводит проверку.
   if wait "$SERVER_PID"; then :; fi

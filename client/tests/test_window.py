@@ -104,3 +104,37 @@ def test_worker_delivers_callbacks_in_gui_thread(qtbot):
     qtbot.waitUntil(lambda: bool(called), timeout=5000)
     assert called[0][0] != main_id and called[0][1] == main_id and called[0][2]
     assert task is not None
+
+
+def test_server_422_fields_preserve_registration_input(qtbot, tmp_path):
+    from client.app.api import Problem
+    from client.app.config import ConfigStore
+    class Reject(Api):
+        def register(self, data):
+            raise Problem(422, 'Ошибка', 'Проверьте поля', 'req-safe', fields={'email': 'Адрес занят'})
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.api = Reject(); win.show(); win.show_register()
+    values = {'login': 'sample_user', 'email': 'sample@example.test', 'full_name': 'Имя Фамилия', 'password': 'Пароль123'}
+    for name, value in values.items(): win.reg_inputs[name][0].setText(value)
+    win.submit_register()
+    qtbot.waitUntil(lambda: win.reg_inputs['email'][1].text() == 'Адрес занят', timeout=5000)
+    assert {name: widgets[0].text() for name, widgets in win.reg_inputs.items()} == values
+    assert 'req-safe' in win.notice.text()
+
+
+def test_gui_errors_and_request_id(qtbot, tmp_path):
+    from client.app.api import Problem
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    for status in (401, 403, 422, 500, 0):
+        win.show_problem(Problem(status, 'Ошибка', 'Безопасное сообщение', 'safe-id'))
+        assert 'Безопасное сообщение' in win.notice.text() and 'safe-id' in win.notice.text()
+
+
+def test_invalid_totp_and_password_fields_do_not_clear_input(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.code_input.setText('12'); win.submit_code()
+    assert win.code_error.text() and win.code_input.text() == '12'
+    win.current_password.setText('synthetic'); win.new_password.setText('x'); win.submit_password()
+    assert win.new_password_error.text() and win.current_password.text() == 'synthetic' and win.new_password.text() == 'x'

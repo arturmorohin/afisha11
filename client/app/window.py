@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridL
                                QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from ux.prototype.app import theme
-from .api import ApiClient, Problem
+from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
 from .operations import Operations
 from .formatting import moment, price, source_text
@@ -38,12 +38,13 @@ def button(text, callback, variant=None):
 
 
 class Window(QMainWindow):
-    def __init__(self, server='', ca_bundle=True, config_store=None):
+    def __init__(self, server='', ca_bundle=True, config_store=None, vault_namespace=None):
         super().__init__()
         self.setWindowTitle('Афиша 11')
         self.setMinimumSize(1024, 768)
         self.resize(1280, 800)
         self.api = None
+        self.vault_namespace = vault_namespace
         self.config = config_store or ConfigStore()
         self.operations = Operations()
         self.config_warning = ''
@@ -183,7 +184,8 @@ class Window(QMainWindow):
         if self.operations.exclusive is not None:
             self.notice.setText('Дождитесь завершения текущего действия.'); return
         try:
-            candidate = ApiClient(self.server_input.text(), ca_bundle=self.ca_bundle)
+            url = server_url(self.server_input.text())
+            candidate = ApiClient(url, ca_bundle=self.ca_bundle, vault=Vault(url, self.vault_namespace))
         except ValueError as exc:
             self.notice.setText(str(exc)); return
         self.api = candidate
