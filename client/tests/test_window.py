@@ -138,3 +138,13 @@ def test_invalid_totp_and_password_fields_do_not_clear_input(qtbot, tmp_path):
     assert win.code_error.text() and win.code_input.text() == '12'
     win.current_password.setText('synthetic'); win.new_password.setText('x'); win.submit_password()
     assert win.new_password_error.text() and win.current_password.text() == 'synthetic' and win.new_password.text() == 'x'
+
+
+def test_acceptance_mode_rejects_server_change(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json'))
+    qtbot.addWidget(win)
+    win.vault_namespace = 'a'*32; win.acceptance_url = 'https://127.0.0.1:22450'
+    win.server_input.setText('https://other.example.test')
+    win.connect_server()
+    assert 'адрес сервера менять нельзя' in win.notice.text()

@@ -41,7 +41,7 @@ if [[ ${1:-} == --inside ]]; then
     else safe=0; fi
     if ((safe)) && [[ $rc == 0 && $READY == PASS ]]; then result=PASS; else rc=1; fi
     {
-      printf 'SERVER_STATUS=%s\nEXIT=%s\nSTAGE=%s\nMODE=%s\nHEAD=%s\nREADY=%s\n' "$result" "$rc" "$STAGE" "$MODE" "$HEAD" "$READY"
+      printf 'SERVER_STATUS=%s\nEXIT=%s\nSTAGE=%s\nMODE=%s\nHEAD=%s\nRUN_ID=%s\nREADY=%s\n' "$result" "$rc" "$STAGE" "$MODE" "$HEAD" "$RUN_ID" "$READY"
       if ((safe)); then echo 'STOP_AND_CLEANUP=PASS'; else echo 'STOP_AND_CLEANUP=FAIL'; fi
       echo "PRIVATE_LOGS=$WORK/logs"
     } >"${WORK%/run}/REPORT.txt"

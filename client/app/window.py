@@ -45,6 +45,7 @@ class Window(QMainWindow):
         self.resize(1280, 800)
         self.api = None
         self.vault_namespace = vault_namespace
+        self.acceptance_url = server_url(server) if vault_namespace else None
         self.config = config_store or ConfigStore()
         self.operations = Operations()
         self.config_warning = ''
@@ -185,6 +186,8 @@ class Window(QMainWindow):
             self.notice.setText('Дождитесь завершения текущего действия.'); return
         try:
             url = server_url(self.server_input.text())
+            if self.acceptance_url and url != self.acceptance_url:
+                raise ValueError('В расходной проверке адрес сервера менять нельзя.')
             candidate = ApiClient(url, ca_bundle=self.ca_bundle, vault=Vault(url, self.vault_namespace))
         except ValueError as exc:
             self.notice.setText(str(exc)); return

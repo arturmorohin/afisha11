@@ -8,7 +8,7 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $work = Join-Path $env:TEMP ('afisha11-check-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
 $reportPath = Join-Path $env:TEMP ('afisha11-REPORT-' + [guid]::NewGuid().ToString('N') + '.json')
-$report = [ordered]@{ expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; unit='NOT_RUN'; api='NOT_RUN'; component_qt='NOT_RUN'; manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; overall='INCOMPLETE'; stage='START'; failed_stage='NOT_RUN' }
+$report = [ordered]@{ expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; test_url='NOT_RUN'; retained_work='NOT_RUN'; unit='NOT_RUN'; api='NOT_RUN'; component_qt='NOT_RUN'; manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; screenshots='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; overall='INCOMPLETE'; stage='START'; failed_stage='NOT_RUN' }
 $ssh = $null; $py = $null; $url = $null; $namespace = $null; $serverSeen = $false; $vaultResult = 'NOT_RUN'
 function Native-Check([string]$what) { if ($LASTEXITCODE -ne 0) { throw "$what exit=$LASTEXITCODE" } }
 function Answer([string]$question) {
@@ -38,11 +38,11 @@ try {
     Native-Check 'scp public certificate'
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $ca).Hash.ToLowerInvariant() -cne $manifest.cert_sha256) { throw 'Public certificate hash mismatch' }
     $report.stage = 'PYTHON'
-    & py -3 -c "import sys; assert (3,11) <= sys.version_info[:2] <= (3,13); print(sys.version.split()[0])"
+    & py -3 -c "import sys,platform; assert (3,11) <= sys.version_info[:2] <= (3,13) and platform.machine().lower() in ('amd64','x86_64'); print(sys.version.split()[0], platform.machine())"
     Native-Check 'Python version'
     & py -3 -m venv (Join-Path $work 'venv'); Native-Check 'venv'
     $py = Join-Path $work 'venv\Scripts\python.exe'
-    & $py -m pip install -r client\requirements-dev.txt; Native-Check 'pip install'
+    & $py -m pip install --no-deps --only-binary=:all: -r client\requirements-windows-acceptance.txt; Native-Check 'pip install'
     & $py -m pip check; Native-Check 'pip check'
     $report.stage = 'UNIT'
     & $py -m pytest -q -ra client\tests\test_api.py client\tests\test_config.py client\tests\test_operations.py
@@ -55,7 +55,7 @@ try {
     $report.stage = 'SSH_TUNNEL'
     $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
     $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
-    $url = "https://127.0.0.1:$port"
+    $url = "https://127.0.0.1:$port"; $report.test_url = $url
     $forward = "127.0.0.1:${port}:$($manifest.socket)"
     $ssh = Start-Process -FilePath ssh -ArgumentList @('-N','-o','ExitOnForwardFailure=yes','-L',$forward,$Vm) -NoNewWindow -PassThru
     $report.stage = 'API'
@@ -77,10 +77,13 @@ try {
     & $py @argsGui; Native-Check 'GUI first run'
     Write-Host 'Второй запуск: проверьте восстановление сеанса, затем выйдите; выполните регистрацию, смену пароля sofia и TOTP admin. После проверок выйдите и закройте окно.'
     & $py @argsGui; Native-Check 'GUI second run'
+    Write-Host 'Третий запуск: убедитесь, что после выхода сеанс не восстановился. Закройте окно.'
+    & $py @argsGui; Native-Check 'GUI logout verification'
     $report.manual_gui = Answer 'Основной GUI-путь целиком выполнен?'
     $report.registration = Answer 'Ветвь регистрации выполнена?'
     $report.password_change = Answer 'Обязательная смена пароля выполнена?'
     $report.totp = Answer 'Настройка и повторный вход с TOTP выполнены?'
+    $report.screenshots = Answer 'Безопасные снимки рабочего окна и среда/масштаб сохранены?'
     if ($hasVault) { $report.system_keyring = Answer 'Именно системный keyring: восстановление и удаление после выхода подтверждены?' }
     else { Write-Host 'Безопасный системный keyring недоступен: отметка NOT_RUN.' }
 } catch {
@@ -103,16 +106,20 @@ try {
         & scp "${Vm}:$Base/REPORT.txt" $serverReport
         if ($LASTEXITCODE -eq 0) {
             $lines = Get-Content -LiteralPath $serverReport
-            if (($lines -contains "HEAD=$ExpectedHead") -and ($lines -contains 'STOP_AND_CLEANUP=PASS') -and ($lines -contains 'EXIT=0')) { $report.server_cleanup = 'PASS' }
+            if (($lines -contains "HEAD=$ExpectedHead") -and ($lines -contains "RUN_ID=$namespace") -and ($lines -contains 'STOP_AND_CLEANUP=PASS') -and ($lines -contains 'EXIT=0')) { $report.server_cleanup = 'PASS' }
             else { $report.server_cleanup = 'FAIL' }
         } else { $report.server_cleanup = 'NOT_RUN' }
     }
-    try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop; $filesClean = -not (Test-Path -LiteralPath $work) }
-    catch { $filesClean = $false }
+    $filesClean = $false
+    if ($vaultResult -eq 'PASS' -and $tunnelClean) {
+        try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop; $filesClean = -not (Test-Path -LiteralPath $work) }
+        catch { $filesClean = $false }
+    }
+    if (-not $filesClean) { $report.retained_work = $work }
     if ($vaultResult -eq 'PASS' -and $tunnelClean -and $filesClean) { $report.client_cleanup = 'PASS' }
-    elseif ($vaultResult -eq 'FAIL' -or -not $tunnelClean -or -not $filesClean) { $report.client_cleanup = 'FAIL' }
+    elseif ($vaultResult -eq 'FAIL' -or -not $tunnelClean -or ($vaultResult -eq 'PASS' -and -not $filesClean)) { $report.client_cleanup = 'FAIL' }
     else { $report.client_cleanup = 'NOT_RUN' }
-    $required = @('unit','api','component_qt','manual_gui','registration','password_change','totp','system_keyring','client_cleanup','server_cleanup')
+    $required = @('unit','api','component_qt','manual_gui','registration','password_change','totp','screenshots','system_keyring','client_cleanup','server_cleanup')
     if (@($required | Where-Object { $report[$_] -ne 'PASS' }).Count -eq 0) { $report.overall = 'PASS' }
     elseif (@($required | Where-Object { $report[$_] -eq 'FAIL' }).Count -gt 0) { $report.overall = 'FAIL' }
     $report.stage = 'DONE'
