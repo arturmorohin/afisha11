@@ -432,17 +432,8 @@ class Window(QMainWindow):
             self.identity.setText('Гость'); self.show_catalog()
 
     def create_login(self):
-        self.login_name = edit('login'); self.login_name.setPlaceholderText('Логин или e-mail')
-        self.login_password = edit('password', True); self.login_password.setPlaceholderText('Пароль')
-        self.login_name_error = label('', 'error'); self.login_password_error = label('', 'error')
-        actions = row(button('Регистрация', self.show_register, 'accent'), STRETCH,
-                      button('Войти как гость', self.show_catalog, 'secondary'), spacing=8)
-        form = card(form_field('Логин', self.login_name, self.login_name_error),
-                    form_field('Пароль', self.login_password, self.login_password_error),
-                    button('Войти', self.submit_login), actions, spacing=12, margins=24)
-        self.login_name.returnPressed.connect(self.submit_login)
-        self.login_password.returnPressed.connect(self.submit_login)
-        return auth_page('Вход в систему', 'Афиша мероприятий и билеты', form)
+        from .prototype_views import LiveLoginScreen, centered
+        return centered(LiveLoginScreen(self))
 
     def show_login(self):
         if not self.api: self.show_page(self.configure_page); return
@@ -486,17 +477,8 @@ class Window(QMainWindow):
             self.show_catalog()
 
     def create_register(self):
-        self.reg_inputs = {}; fields = []
-        for name, caption, secret, hint in [
-            ('login', 'Логин *', False, '3–20 символов: латинские буквы, цифры, подчёркивание'),
-            ('email', 'E-mail *', False, ''), ('full_name', 'Имя и фамилия *', False, ''),
-            ('password', 'Пароль *', True, 'Минимум 8 символов, заглавные и строчные буквы, цифра')]:
-            field = edit('register_' + name, secret); error = label('', 'error')
-            self.reg_inputs[name] = (field, error); fields.append(form_field(caption, field, error, hint))
-        self.reg_password = self.reg_inputs['password'][0]
-        form = card(*fields, button('Создать аккаунт', self.submit_register),
-                    button('Уже есть аккаунт? Войти', self.show_login, 'link'), spacing=10, margins=24)
-        return auth_page('Создание аккаунта', '', form)
+        from .prototype_views import LiveRegisterScreen, centered
+        return centered(LiveRegisterScreen(self))
 
     def show_register(self):
         if self.show_page(self.register_page): self.reg_inputs['login'][0].setFocus()
@@ -516,13 +498,8 @@ class Window(QMainWindow):
             if name in errors: field.setFocus(); break
 
     def create_code(self):
-        self.code_input = edit('totp_code'); self.code_input.setMaxLength(6)
-        self.code_error = label('', 'error')
-        form = card(label('Введите шесть цифр из приложения-аутентификатора.', 'muted'),
-                    form_field('Код подтверждения', self.code_input, self.code_error),
-                    button('Подтвердить', self.submit_code), button('Назад', self.show_login, 'link'), spacing=12, margins=24)
-        self.code_input.returnPressed.connect(self.submit_code)
-        return auth_page('Подтверждение входа', '', form)
+        from .prototype_views import LiveTwoFactorScreen, centered
+        return centered(LiveTwoFactorScreen(self))
 
     def submit_code(self):
         code = self.code_input.text()
@@ -532,14 +509,8 @@ class Window(QMainWindow):
                        failure=lambda problem: self.code_error.setText(problem.fields.get('code', '')), exclusive=True)
 
     def create_password(self):
-        self.current_password = edit('current_password', True); self.new_password = edit('new_password', True)
-        self.current_password_error = label('', 'error'); self.new_password_error = label('', 'error')
-        form = card(label('Для продолжения необходимо сменить временный пароль.', 'muted'),
-                    form_field('Текущий пароль', self.current_password, self.current_password_error),
-                    form_field('Новый пароль', self.new_password, self.new_password_error,
-                               'Минимум 8 символов, заглавные и строчные буквы, цифра'),
-                    button('Сохранить пароль', self.submit_password), spacing=12, margins=24)
-        return auth_page('Смена пароля', '', form)
+        from .prototype_views import LivePasswordChangeScreen, centered
+        return centered(LivePasswordChangeScreen(self))
 
     def submit_password(self):
         old, new = self.current_password.text(), self.new_password.text()

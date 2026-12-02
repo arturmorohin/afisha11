@@ -550,3 +550,27 @@ def test_auth_and_detail_use_separate_prototype_sections(qtbot, tmp_path):
     assert win.detail_description.text() == 'Описание'
     assert 'Источник: Поставщик' in win.detail_source.text()
     assert win.detail_price.text() == '300.00 ₽'
+
+
+def test_auth_views_derive_from_prototype_and_use_live_navigation(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    from PySide6.QtWidgets import QLabel
+    from client.app.prototype_views import (LiveLoginScreen, LiveRegisterScreen,
+                                             LiveTwoFactorScreen, LivePasswordChangeScreen)
+    from ux.prototype.app.widgets.basic import Field, StrengthBar
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.api = Api(); win.show(); win.show_login()
+    login = win.login_page.findChild(LiveLoginScreen)
+    register = win.register_page.findChild(LiveRegisterScreen)
+    code = win.code_page.findChild(LiveTwoFactorScreen)
+    password = win.password_page.findChild(LivePasswordChangeScreen)
+    assert all((login, register, code, password))
+    assert all(screen.maximumWidth() == 560 for screen in (login, register, code, password))
+    assert len(login.findChildren(Field)) == 2
+    assert len(register.findChildren(Field)) == 4 and register.findChild(StrengthBar)
+    assert code.findChild(Field) and password.findChild(StrengthBar)
+    qtbot.mouseClick(login.binds['login.register'], Qt.LeftButton)
+    assert win.stack.currentWidget() is win.register_page
+    qtbot.mouseClick(register.binds['register.to_login'], Qt.LeftButton)
+    assert win.stack.currentWidget() is win.login_page
+    assert not any('Демо-доступ' in x.text() for x in login.findChildren(QLabel))
