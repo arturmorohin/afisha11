@@ -3,6 +3,7 @@
     [Parameter(Mandatory=$true)][string]$VenvPython,
     [Parameter(Mandatory=$true)][string]$LocalReport,
     [Parameter(Mandatory=$true)][string]$ReportPath,
+    [Parameter(Mandatory=$true)][string]$SafeRoot,
     [Parameter(Mandatory=$true)][ValidatePattern('^/home/serv/a11ui\.[A-Za-z0-9]{8}$')][string]$Base,
     [string]$Vm = 'serv@192.168.1.60'
 )
@@ -12,12 +13,13 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if ($Vm -cne 'serv@192.168.1.60') { throw 'UNEXPECTED_VM' }
 if ($Base -ceq '/home/serv/a11ui.t9yHbmXz') { throw 'OLD_SERVER_BASE_REJECTED' }
 Assert-NotElevated
-$baseLocal = [IO.Path]::GetFullPath($env:LOCALAPPDATA).TrimEnd('\')
-$parent = Get-Item -LiteralPath $baseLocal -ErrorAction Stop
-while ($parent) { Assert-VenvPathAcl $parent.FullName $true; $parent = $parent.Parent }
+$baseLocal = [IO.Path]::GetFullPath($SafeRoot).TrimEnd('\')
+$profile = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\')
+if ([IO.Path]::GetDirectoryName($baseLocal) -ine $profile -or [IO.Path]::GetFileName($baseLocal) -cnotmatch '^afisha11-run-[0-9a-f]{32}$') { throw 'SAFEROOT_INVALID' }
+Assert-SafeAncestorChain $profile; Assert-VenvPathAcl $baseLocal $false
 $reportDir = [IO.Path]::GetFullPath((Split-Path -Parent $ReportPath))
 if ([IO.Path]::GetDirectoryName($reportDir) -ine $baseLocal -or [IO.Path]::GetFileName($reportDir) -cnotmatch '^afisha11-gui-report-[0-9a-f]{32}$' -or
-    [IO.Path]::GetFileName($ReportPath) -cne 'gui.json') { throw 'REPORT_PATH_MUST_BE_NEW_PRIVATE_LOCALAPPDATA_DIRECTORY' }
+    [IO.Path]::GetFileName($ReportPath) -cne 'gui.json') { throw 'REPORT_PATH_MUST_BE_NEW_PRIVATE_SAFEROOT_DIRECTORY' }
 New-ProtectedDirectory $reportDir
 Assert-VenvPathAcl $reportDir $false
 $work = Join-Path $baseLocal ('afisha11-gui-' + [guid]::NewGuid().ToString('N'))
@@ -31,8 +33,8 @@ try {
     $stage='LOCAL_REPORT'
     $item = Get-Item -LiteralPath $LocalReport -Force -ErrorAction Stop
     Assert-VenvPathAcl $item.FullName $false
-    $parent = $item.Directory; Assert-VenvPathAcl $parent.FullName $false; $parent = $parent.Parent
-    while ($parent) { Assert-VenvPathAcl $parent.FullName $true; $parent = $parent.Parent }
+    $parent = $item.Directory; Assert-VenvPathAcl $parent.FullName $false
+    Assert-SafeAncestorChain $parent.Parent.FullName
     $local = Get-Content -Raw -Encoding UTF8 -LiteralPath $LocalReport | ConvertFrom-Json
     if ($local.kind -cne 'local' -or $local.head -cne $ExpectedHead -or $local.overall -cne 'PASS' -or
         $local.unit.status -cne 'PASS' -or $local.component_qt.status -cne 'PASS' -or

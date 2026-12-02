@@ -116,8 +116,44 @@ function New-ProtectedDirectory([string]$Path) {
     [AfishaAcceptanceNative]::CreatePrivate($Path, $sid)
 }
 
-# До запуска Python: прочитать ACL существующего venv и предков; ничего не менять.
+# Консервативная оценка: deny/effective access и членство в группах не рассчитываются.
+# Права на один объект не равны правам на его детей.
+function Get-AncestorAclState([string]$Path) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "ANCESTOR_REPARSE_POINT: $Path" }
+    $raw = [System.Security.AccessControl.RawSecurityDescriptor]::new((Get-Acl -LiteralPath $Path -ErrorAction Stop).GetSecurityDescriptorBinaryForm(), 0)
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $trusted = @($user, 'S-1-5-18', 'S-1-5-32-544', 'S-1-3-4')
+    if ($null -eq $raw.Owner -or $raw.Owner.Value -notin @($user, 'S-1-5-18', 'S-1-5-32-544')) { throw "ANCESTOR_UNTRUSTED_OWNER: $Path" }
+    if (($null -eq $raw.DiscretionaryAcl) -or (([int]$raw.ControlFlags -band [int][System.Security.AccessControl.ControlFlags]::DiscretionaryAclPresent) -eq 0)) { throw "ANCESTOR_NULL_DACL: $Path" }
+    $deleteSelf = $false; $createChild = $false
+    foreach ($ace in $raw.DiscretionaryAcl) {
+        if ($ace -isnot [System.Security.AccessControl.CommonAce] -or $ace.IsCallback) { throw "ANCESTOR_UNSUPPORTED_ACE: $Path" }
+        if ($ace.AceQualifier -eq [System.Security.AccessControl.AceQualifier]::AccessDenied) { continue }
+        if ($ace.AceQualifier -ne [System.Security.AccessControl.AceQualifier]::AccessAllowed) { throw "ANCESTOR_UNSUPPORTED_ACE: $Path" }
+        $sid = $ace.SecurityIdentifier.Value; $flags = [int]$ace.AceFlags
+        if ($sid -in $trusted -or ($flags -band 8)) { continue }
+        $mask = [long]$ace.AccessMask -band [long]4294967295
+        if ($mask -band ([long]268435456 -bor 64 -bor 262144 -bor 524288)) { throw "ANCESTOR_DELETE_CHILD_OR_CONTROL: $Path; SID=$sid; MASK=$mask; FLAGS=$flags" }
+        if ($mask -band ([long]268435456 -bor 65536)) { $deleteSelf = $true }
+        if ($mask -band ([long]268435456 -bor 1073741824 -bor 4)) { $createChild = $true }
+    }
+    return [pscustomobject]@{path=$Path; delete_self=$deleteSelf; create_child=$createChild}
+}
+function Assert-SafeAncestorChain([string]$Path) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    if ($item -isnot [IO.DirectoryInfo]) { throw "ANCESTOR_NOT_DIRECTORY: $Path" }
+    $states = @()
+    while ($item) { $states += Get-AncestorAclState $item.FullName; $item = $item.Parent }
+    for ($i=0; $i -lt $states.Count-1; $i++) {
+        if ($states[$i].delete_self -and $states[$i+1].create_child) {
+            throw "ANCESTOR_RENAME_AND_CREATE: $($states[$i].path); parent=$($states[$i+1].path)"
+        }
+    }
+}
+# Непосредственно защищаемые объекты: владельцы и DACL проверяются строже.
 function Assert-VenvPathAcl([string]$Path, [bool]$Ancestor) {
+    if ($Ancestor) { Assert-SafeAncestorChain $Path; return }
     $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
     if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "VENV_REPARSE_POINT: $Path" }
     $raw = [System.Security.AccessControl.RawSecurityDescriptor]::new((Get-Acl -LiteralPath $Path -ErrorAction Stop).GetSecurityDescriptorBinaryForm(), 0)
@@ -131,19 +167,17 @@ function Assert-VenvPathAcl([string]$Path, [bool]$Ancestor) {
         if ($ace.AceQualifier -ne [System.Security.AccessControl.AceQualifier]::AccessAllowed) { throw "VENV_UNSUPPORTED_ACE: $Path" }
         $sid = $ace.SecurityIdentifier.Value; $flags = [int]$ace.AceFlags
         if ($sid -in $trusted) { continue }
-        if (($flags -band 8) -and $sid -eq 'S-1-3-0') { continue }
-        if ($Ancestor -and ($flags -band 8)) { continue }
+        if (($flags -band 8) -and ($sid -eq 'S-1-3-0' -or -not $item.PSIsContainer -or -not ($flags -band 3))) { continue }
         $mask = [long]$ace.AccessMask -band [long]4294967295
-        if ($Ancestor) { $danger = [long]268435456 -bor 64 -bor 65536 -bor 262144 -bor 524288 }
-        else { $danger = [long]268435456 -bor 1073741824 -bor 2 -bor 4 -bor 16 -bor 64 -bor 256 -bor 65536 -bor 262144 -bor 524288 }
-        if (($mask -band $danger) -ne 0) { throw "VENV_UNTRUSTED_WRITE_OR_CONTROL: $Path; SID=$sid" }
+        $danger = [long]268435456 -bor 1073741824 -bor 2 -bor 4 -bor 16 -bor 64 -bor 256 -bor 65536 -bor 262144 -bor 524288
+        if (($mask -band $danger) -ne 0) { throw "VENV_UNTRUSTED_WRITE_OR_CONTROL: $Path; SID=$sid; MASK=$mask; FLAGS=$flags" }
     }
 }
 function Assert-VenvIntegrityPermissions([string]$Python) {
     if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) { throw 'VENV_MISSING_USE_EXPLICIT_FALLBACK' }
     $root = (Get-Item -LiteralPath $Python).Directory.Parent.FullName
-    $parent = (Get-Item -LiteralPath $root).Parent
-    while ($parent) { Assert-VenvPathAcl $parent.FullName $true; $parent = $parent.Parent }
+    $rootParent = (Get-Item -LiteralPath $root).Parent.FullName
+    Assert-SafeAncestorChain $rootParent
     Assert-VenvPathAcl $root $false
     Get-ChildItem -LiteralPath $root -Recurse -Force -ErrorAction Stop | ForEach-Object { Assert-VenvPathAcl $_.FullName $false }
 }

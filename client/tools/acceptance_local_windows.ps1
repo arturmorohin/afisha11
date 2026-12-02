@@ -1,19 +1,22 @@
 ﻿param(
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-f]{40}$')][string]$ExpectedHead,
     [Parameter(Mandatory=$true)][string]$VenvPython,
-    [Parameter(Mandatory=$true)][string]$ReportPath
+    [Parameter(Mandatory=$true)][string]$ReportPath,
+    [Parameter(Mandatory=$true)][string]$SafeRoot
 )
 $ErrorActionPreference = 'Stop'
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 . (Join-Path $PSScriptRoot 'acceptance_common.ps1')
 # Отказ до запуска Git/Python или записи данных при повышенном токене.
 Assert-NotElevated
-$base = [IO.Path]::GetFullPath($env:LOCALAPPDATA).TrimEnd('\')
-$parent = Get-Item -LiteralPath $base -ErrorAction Stop
-while ($parent) { Assert-VenvPathAcl $parent.FullName $true; $parent = $parent.Parent }
+$base = [IO.Path]::GetFullPath($SafeRoot).TrimEnd('\')
+$profile = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\')
+if ([IO.Path]::GetDirectoryName($base) -ine $profile -or [IO.Path]::GetFileName($base) -cnotmatch '^afisha11-run-[0-9a-f]{32}$') { throw 'SAFEROOT_INVALID' }
+Assert-SafeAncestorChain $profile
+Assert-VenvPathAcl $base $false
 $reportDir = [IO.Path]::GetFullPath((Split-Path -Parent $ReportPath))
 if ([IO.Path]::GetDirectoryName($reportDir) -ine $base -or [IO.Path]::GetFileName($reportDir) -cnotmatch '^afisha11-report-[0-9a-f]{32}$' -or
-    [IO.Path]::GetFileName($ReportPath) -cne 'local.json') { throw 'REPORT_PATH_MUST_BE_NEW_PRIVATE_LOCALAPPDATA_DIRECTORY' }
+    [IO.Path]::GetFileName($ReportPath) -cne 'local.json') { throw 'REPORT_PATH_MUST_BE_NEW_PRIVATE_SAFEROOT_DIRECTORY' }
 New-ProtectedDirectory $reportDir
 Assert-VenvPathAcl $reportDir $false
 $work = Join-Path $base ('afisha11-local-' + [guid]::NewGuid().ToString('N'))
