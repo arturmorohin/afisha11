@@ -137,7 +137,7 @@ HEAD=$1; BASE=$(realpath -e "$2"); REPO=$(git -C "$(dirname "$0")" rev-parse --s
 [[ $HEAD =~ ^[0-9a-f]{40}$ && $REPO == "$BASE/repo" && $(git -C "$REPO" rev-parse HEAD) == "$HEAD" && -z $(git -C "$REPO" status --porcelain) && $(stat -c %u "$BASE") == $(id -u) && $(id -u) != 0 ]] || { echo 'Нужны чистый клон exact HEAD и собственный отдельный каталог' >&2; exit 1; }
 if [[ $# == 3 ]]; then
   [[ $3 == --agent-test && $(id -un) == user && $BASE == /home/user/afisha11/.agent-work/client-block1/a11ui.* ]] || exit 1
-  MODE=agent-pg16; B=/home/user/afisha11/.agent-work/final-server/venv/lib/python3.11/site-packages/pgserver/pginstall/bin; PY=/home/user/afisha11/.agent-work/final-server/venv/bin/python; EXPECTED_NUM=160002
+  MODE=agent-pg17; B=/home/user/afisha11/.agent-work/nuget/pg17/postgresql-17.11.0-x86_64-unknown-linux-gnu/bin; PY=/home/user/afisha11/.agent-work/nuget/server-venv/bin/python; EXPECTED_NUM=170011
 else
   [[ $(id -un) == serv && $HOME == /home/serv && $BASE == /home/serv/a11ui.* && $(git -C "$REPO" remote get-url origin) == 'git@github.com:arturmorohin/afisha11.git' ]] || { echo 'Нужен serv, новый /home/serv/a11ui.* и SSH origin' >&2; exit 1; }
   MODE=debian13-pg17; B=/usr/lib/postgresql/17/bin; PY=/home/serv/afisha11-pr3-prepare/repo/.venv/bin/python; EXPECTED_NUM=170011
