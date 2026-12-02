@@ -140,3 +140,42 @@ def test_problem_cannot_echo_bearer_token():
     with pytest.raises(Problem) as caught:
         api.request('GET', '/x')
     assert token not in repr(caught.value) and token not in str(caught.value)
+
+
+def test_locked_keyring_is_explicit_and_never_plaintext(monkeypatch):
+    from client.app.api import Vault as SystemVault
+    backend = type('Keyring', (), {'__module__': 'keyring.backends.SecretService', 'priority': 1})()
+    monkeypatch.setattr('client.app.api.keyring.get_keyring', lambda: backend)
+    calls = []
+    def locked(*args):
+        calls.append('read')
+        raise RuntimeError('locked')
+    monkeypatch.setattr('client.app.api.keyring.get_password', locked)
+    monkeypatch.setattr('client.app.api.keyring.set_password', lambda *args: calls.append('write'))
+    vault = SystemVault('https://example.test')
+    assert vault.available
+    assert vault.load() is None and not vault.available and vault.uncertain
+    assert vault.save(pair()) is False and vault.clear() is False
+    assert calls == ['read']
+
+
+def test_system_keyring_roundtrip_mock(monkeypatch):
+    from client.app.api import Vault as SystemVault
+    backend = type('WinVaultKeyring', (), {'__module__': 'keyring.backends.Windows', 'priority': 1})()
+    storage = {}
+    monkeypatch.setattr('client.app.api.keyring.get_keyring', lambda: backend)
+    monkeypatch.setattr('client.app.api.keyring.set_password', lambda service, key, val: storage.__setitem__((service, key), val))
+    monkeypatch.setattr('client.app.api.keyring.get_password', lambda service, key: storage.get((service, key)))
+    monkeypatch.setattr('client.app.api.keyring.delete_password', lambda service, key: storage.pop((service, key), None))
+    vault = SystemVault('https://example.test')
+    assert vault.save(pair()) and vault.load() == pair()
+    assert vault.clear() and vault.load() is None
+
+
+def test_mutation_timeout_does_not_retry_or_claim_failure():
+    transport = Transport([requests.Timeout('sensitive details')])
+    api = ApiClient('https://example.test', vault=Vault(), transport=transport)
+    with pytest.raises(Problem) as caught:
+        api.register({'login': 'abc', 'password': 'synthetic'})
+    assert caught.value.code == 'action_unknown' and 'могло выполниться' in caught.value.detail
+    assert len(transport.calls) == 1 and 'sensitive details' not in repr(caught.value)

@@ -143,12 +143,18 @@ class ApiClient:
                                               params=params, headers=headers, timeout=(3.05, 12),
                                               verify=self.verify, allow_redirects=False)
         except requests.Timeout:
+            if method.upper() not in {'GET', 'HEAD', 'OPTIONS'}:
+                raise Problem(title='Результат действия неизвестен', detail='Сервер не ответил вовремя. Действие могло выполниться; проверьте состояние перед повтором.', code='action_unknown') from None
             raise Problem(detail='Сервер не ответил вовремя. Проверьте соединение и повторите.') from None
         except requests.RequestException:
+            if method.upper() not in {'GET', 'HEAD', 'OPTIONS'}:
+                raise Problem(title='Результат действия неизвестен', detail='Соединение прервано или сертификат не подтверждён. Действие могло выполниться; проверьте состояние перед повтором.', code='action_unknown') from None
             raise Problem(detail='Не удалось подключиться к серверу или проверить его сертификат.') from None
         if not 200 <= response.status_code < 300:
             sensitive = {'password', 'current_password', 'new_password', 'refresh_token', 'access_token', 'challenge_token', 'code'}
             secrets = [token] if token else []
+            if self.tokens:
+                secrets.extend(value for value in self.tokens.values() if isinstance(value, str))
             def collect(value):
                 if isinstance(value, dict):
                     for key, item in value.items():
@@ -159,7 +165,10 @@ class ApiClient:
                 elif isinstance(value, list):
                     for item in value: collect(item)
             collect(payload)
-            raise self._problem(response, secrets)
+            problem = self._problem(response, secrets)
+            if response.status_code >= 500 and method.upper() not in {'GET', 'HEAD', 'OPTIONS'}:
+                problem.detail = (problem.detail + ' ' if problem.detail else '') + 'Результат действия может быть неизвестен; проверьте состояние перед повтором.'
+            raise problem
         if response.status_code == 204:
             return None
         try:

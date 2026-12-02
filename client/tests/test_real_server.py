@@ -90,3 +90,36 @@ def test_two_factor_challenge(api):
     tokens = api.verify_code(challenge['challenge_token'], totp(secret, counter + 1))
     assert tokens['user']['login'] == login
     api.logout()
+
+
+def test_untrusted_certificate_is_rejected():
+    api = ApiClient(URL, vault=MemoryVault())
+    with pytest.raises(Problem) as caught:
+        api.request('GET', '/health')
+    assert caught.value.status == 0
+    assert 'сертификат' in caught.value.detail
+
+
+def test_mandatory_password_change_on_real_server(api):
+    import subprocess
+    suffix = secrets.token_hex(4)
+    password = 'T' + secrets.token_hex(8) + 'a9'
+    replacement = 'U' + secrets.token_hex(8) + 'b9'
+    login = 'p_' + suffix
+    account = api.register({'login': login, 'password': password, 'email': login + '@example.test', 'full_name': 'Тест Пользователь'})
+    user_id = int(account['user']['id'])
+    api.logout()
+    # Только в настоящем отдельном расходном стенде, под его PGHOST.
+    subprocess.run(['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', 'afisha_check',
+                    '-c', f'UPDATE afisha.user_account SET must_change_password=true WHERE id={user_id}'],
+                   check=True, capture_output=True)
+    account = api.login(login, password)
+    assert account['must_change_password'] is True
+    with pytest.raises(Problem) as blocked:
+        api.request('GET', '/admin/users', authenticated=True)
+    assert blocked.value.status == 403
+    api.request('POST', '/auth/password', payload={'current_password': password, 'new_password': replacement}, authenticated=True)
+    assert api.request('GET', '/me', authenticated=True)['must_change_password'] is False
+    api.logout()
+    assert api.login(login, replacement)['user']['login'] == login
+    api.logout()

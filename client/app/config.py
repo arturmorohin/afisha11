@@ -1,0 +1,65 @@
+"""Только адрес сервера: никакой пользовательской информации или токенов."""
+import json
+import os
+from pathlib import Path
+import stat
+import tempfile
+
+from .api import server_url
+
+
+def default_config_path():
+    if os.name == 'nt':
+        base = os.environ.get('APPDATA')
+        root = Path(base) if base and Path(base).is_absolute() else Path.home() / 'AppData' / 'Roaming'
+    else:
+        base = os.environ.get('XDG_CONFIG_HOME')
+        root = Path(base) if base and Path(base).is_absolute() else Path.home() / '.config'
+    return root / 'afisha11' / 'client.json'
+
+
+class ConfigStore:
+    def __init__(self, path=None):
+        self.path = Path(path) if path is not None else default_config_path()
+
+    def load(self):
+        try:
+            if self.path.is_symlink() or self.path.parent.is_symlink():
+                return ''
+            info = self.path.stat()
+            parent = self.path.parent.stat()
+            if not stat.S_ISREG(info.st_mode) or info.st_size > 4096:
+                return ''
+            if os.name != 'nt' and (info.st_uid != os.getuid() or parent.st_uid != os.getuid()
+                                    or stat.S_IMODE(info.st_mode) & 0o077 or stat.S_IMODE(parent.st_mode) & 0o077):
+                return ''
+            with self.path.open('r', encoding='utf8') as f:
+                config = json.load(f)
+            if not isinstance(config, dict) or not isinstance(config.get('server_url'), str):
+                return ''
+            return server_url(config['server_url'])
+        except (OSError, ValueError, TypeError, UnicodeError):
+            return ''
+
+    def save(self, url):
+        normalized = server_url(url)
+        if self.path.is_symlink():
+            raise OSError('Ссылка вместо файла настроек')
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if self.path.parent.is_symlink():
+            raise OSError('Ссылка вместо каталога настроек')
+        if os.name != 'nt' and (self.path.parent.stat().st_uid != os.getuid() or stat.S_IMODE(self.path.parent.stat().st_mode) & 0o077):
+            raise OSError('Небезопасные права каталога настроек')
+        fd, temporary = tempfile.mkstemp(prefix='.client-', dir=self.path.parent)
+        try:
+            if os.name != 'nt':
+                os.fchmod(fd, 0o600)
+            with os.fdopen(fd, 'w', encoding='utf8') as f:
+                json.dump({'server_url': normalized}, f, ensure_ascii=False)
+                f.write('\n')
+            if self.path.is_symlink():
+                raise OSError('Ссылка вместо файла настроек')
+            os.replace(temporary, self.path)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)

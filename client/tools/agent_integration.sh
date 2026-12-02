@@ -80,7 +80,7 @@ else: raise SystemExit('SERVER_READY=FAIL')
 print('SERVER_READY=PASS')
 PY
   cd "$REPO"
-  "$CPY" -m pytest -q -ra client/tests/test_api.py client/tests/test_real_server.py
+  "$CPY" -m pytest -q -ra client/tests/test_api.py client/tests/test_config.py client/tests/test_operations.py client/tests/test_real_server.py
   echo 'CLIENT_API_INTEGRATION=PASS'
   exit 0
 fi

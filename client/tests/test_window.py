@@ -26,8 +26,9 @@ class Api:
         raise AssertionError(path)
 
 
-def test_registration_validation_does_not_lose_input(qtbot):
-    win = Window(); qtbot.addWidget(win); win.show(); win.api = Api(); win.show_register()
+def test_registration_validation_does_not_lose_input(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win); win.show(); win.api = Api(); win.show_register()
     win.reg_inputs['login'][0].setText('!')
     win.reg_inputs['full_name'][0].setText('Имя')
     win.submit_register()
@@ -36,8 +37,9 @@ def test_registration_validation_does_not_lose_input(qtbot):
     assert win.reg_inputs['full_name'][1].text()
 
 
-def test_catalog_and_detail_components(qtbot):
-    win = Window(); qtbot.addWidget(win); win.show(); win.api = Api(); win.show_catalog()
+def test_catalog_and_detail_components(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win); win.show(); win.api = Api(); win.show_catalog()
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
     item = win.findChild(type(win.prev), 'event_17')
     assert item is not None
@@ -46,3 +48,42 @@ def test_catalog_and_detail_components(qtbot):
     assert 'Источник: Поставщик' in win.detail_text.text()
     assert 'Получено: Неизвестно' in win.detail_text.text()
     assert 'состояние неизвестно' in win.detail_text.text()
+
+
+def test_repeated_login_and_close_during_mutation(qtbot, tmp_path):
+    import threading
+    from client.app.config import ConfigStore
+    class SlowApi(Api):
+        def __init__(self):
+            self.started = threading.Event(); self.release = threading.Event(); self.calls = 0
+        def login(self, login, password):
+            self.calls += 1; self.started.set(); self.release.wait(5)
+            return {'two_factor_required': True, 'challenge_token': 'test-challenge'}
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.show(); api = SlowApi(); win.api = api; win.show_login()
+    win.login_name.setText('synthetic'); win.login_password.setText('synthetic')
+    win.submit_login(); qtbot.waitUntil(api.started.is_set, timeout=3000)
+    win.submit_login(); win.show_catalog()
+    assert api.calls == 1 and win.stack.currentWidget() is win.login_page
+    assert not win.close() and win.isVisible()
+    api.release.set()
+    qtbot.waitUntil(lambda: win.stack.currentWidget() is win.code_page, timeout=5000)
+    assert api.calls == 1
+
+
+def test_late_result_after_navigation_is_ignored(qtbot, tmp_path):
+    import threading
+    from client.app.config import ConfigStore
+    class SlowApi(Api):
+        def __init__(self): self.started = threading.Event(); self.release = threading.Event()
+        def request(self, method, path, **kwargs):
+            if path == '/dictionaries':
+                self.started.set(); self.release.wait(5)
+            return super().request(method, path, **kwargs)
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.show(); api = SlowApi(); win.api = api; win.show_catalog()
+    qtbot.waitUntil(api.started.is_set, timeout=3000)
+    win.show_login(); api.release.set()
+    qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
+    assert win.stack.currentWidget() is win.login_page
+    assert not win.dictionaries

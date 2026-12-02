@@ -6,6 +6,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridL
 
 from ux.prototype.app import theme
 from .api import ApiClient, Problem
+from .config import ConfigStore
+from .operations import Operations
 from .formatting import moment, price, source_text
 from .validation import password_error, register_errors
 from .worker import start
@@ -36,12 +38,15 @@ def button(text, callback, variant=None):
 
 
 class Window(QMainWindow):
-    def __init__(self, server='', ca_bundle=True):
+    def __init__(self, server='', ca_bundle=True, config_store=None):
         super().__init__()
         self.setWindowTitle('Афиша 11')
         self.setMinimumSize(1024, 768)
         self.resize(1280, 800)
         self.api = None
+        self.config = config_store or ConfigStore()
+        self.operations = Operations()
+        self.config_warning = ''
         self.ca_bundle = ca_bundle
         self.tasks = set()
         self.catalog_task = None
@@ -64,6 +69,7 @@ class Window(QMainWindow):
         sl.addWidget(label('Мероприятия рядом', 'muted'))
         sl.addSpacing(18)
         sl.addWidget(button('Каталог', self.show_catalog, 'secondary'))
+        sl.addWidget(button('Подключение', self.show_configuration, 'secondary'))
         self.login_button = button('Вход', self.show_login, 'secondary'); sl.addWidget(self.login_button)
         self.logout_button = button('Выйти', self.logout, 'secondary'); sl.addWidget(self.logout_button)
         sl.addStretch()
@@ -71,6 +77,7 @@ class Window(QMainWindow):
         sl.addWidget(button('Светлая / тёмная тема', self.toggle_theme, 'ghost'))
         layout.addWidget(side)
         main = QWidget(); ml = QVBoxLayout(main); ml.setContentsMargins(28, 22, 28, 18)
+        self.storage_notice = label('', 'muted'); self.storage_notice.setObjectName('storage_notice'); ml.addWidget(self.storage_notice)
         self.notice = label('', 'muted'); self.notice.setObjectName('notice'); ml.addWidget(self.notice)
         self.stack = QStackedWidget(); ml.addWidget(self.stack, 1)
         layout.addWidget(main, 1)
@@ -91,12 +98,32 @@ class Window(QMainWindow):
         self.shortcut_refresh.activated.connect(self.refresh_current)
         self.logout_button.hide()
         self.show_page(self.configure_page)
+        server = server or self.config.load()
         if server:
             self.server_input.setText(server)
             self.connect_server()
 
     def show_page(self, page):
-        self.stack.setCurrentWidget(page)
+        if self.stack.currentWidget() is not page:
+            if not self.operations.navigate():
+                self.notice.setText('Дождитесь завершения текущего действия.')
+                return False
+            self.stack.setCurrentWidget(page)
+        return True
+
+    def show_configuration(self):
+        if self.api and self.api.tokens:
+            self.notice.setText('Чтобы сменить сервер, сначала выйдите из сеанса.')
+            return
+        self.show_page(self.configure_page)
+
+    def update_storage_notice(self):
+        notes = []
+        if self.api and not getattr(self.api.vault, 'available', True):
+            notes.append('Безопасное хранилище ОС недоступно: сеанс только до закрытия приложения.')
+        if self.config_warning:
+            notes.append(self.config_warning)
+        self.storage_notice.setText('\n'.join(notes))
 
     def toggle_theme(self):
         name = 'dark' if theme.T.name == 'light' else 'light'
@@ -107,19 +134,30 @@ class Window(QMainWindow):
         from PySide6.QtWidgets import QApplication
         return QApplication.instance()
 
-    def run_async(self, action, success, *, failure=None, message='Загрузка…'):
+    def run_async(self, action, success, *, failure=None, message='Загрузка…', exclusive=False):
+        ticket = self.operations.begin(exclusive=exclusive)
+        if ticket is None:
+            self.notice.setText('Дождитесь завершения текущего действия.')
+            return None
         self.notice.setText(message)
         had_session = bool(self.api and self.api.tokens)
         holder = {}
         def done():
-            self.tasks.discard(holder.get('task'))
+            self.operations.complete(ticket)
+            task = holder.get('task')
+            self.tasks.discard(task)
+            if self.catalog_task is task: self.catalog_task = None
+            if self.detail_task is task: self.detail_task = None
         def ok(value):
+            if not self.operations.complete(ticket): return
             self.notice.clear()
             success(value)
         def err(problem):
+            if not self.operations.complete(ticket): return
             self.show_problem(problem)
             if had_session and problem.status == 401 and self.api and not self.api.tokens:
                 self.identity.setText('Гость'); self.login_button.show(); self.logout_button.hide()
+                self.restricted = ''
                 self.show_page(self.login_page)
             if failure: failure(problem)
         task = start(action, ok, err, done)
@@ -131,7 +169,7 @@ class Window(QMainWindow):
         text = problem.detail or problem.title
         if problem.request_id: text += '\nНомер запроса: ' + problem.request_id
         if problem.status == 403: text += '\nДля этого действия недостаточно прав или нужна дополнительная проверка.'
-        if problem.status == 401: text += '\nПроверьте данные или войдите снова.'
+        if problem.status == 401 and problem.code != 'manual_retry_required': text += '\nПроверьте данные или войдите снова.'
         self.notice.setText(text)
 
     def create_configure(self):
@@ -142,11 +180,31 @@ class Window(QMainWindow):
         return w
 
     def connect_server(self):
+        if self.operations.exclusive is not None:
+            self.notice.setText('Дождитесь завершения текущего действия.'); return
         try:
-            self.api = ApiClient(self.server_input.text(), ca_bundle=self.ca_bundle)
+            candidate = ApiClient(self.server_input.text(), ca_bundle=self.ca_bundle)
         except ValueError as exc:
             self.notice.setText(str(exc)); return
-        self.run_async(self.api.restore, self.restored, message='Восстановление сеанса…')
+        self.api = candidate
+        self.dictionaries = {}
+        self.update_storage_notice()
+        def connect():
+            health = candidate.request('GET', '/health')
+            if not isinstance(health, dict) or health.get('status') != 'ok':
+                raise Problem(title='Ошибка подключения', detail='Сервер не подтвердил готовность API.')
+            saved = True
+            try:
+                self.config.save(candidate.url)
+            except OSError:
+                saved = False
+            return candidate.restore(), saved
+        def connected(result):
+            data, saved = result
+            self.config_warning = '' if saved else 'Адрес сервера не удалось безопасно сохранить.'
+            self.update_storage_notice()
+            self.restored(data)
+        self.run_async(connect, connected, message='Подключение и восстановление сеанса…', exclusive=True)
 
     def restored(self, data):
         if data:
@@ -157,7 +215,9 @@ class Window(QMainWindow):
     def create_login(self):
         w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Вход', 'h1'))
         form = QFormLayout(); self.login_name = edit('login'); self.login_password = edit('password', True)
-        form.addRow('Логин или e-mail', self.login_name); form.addRow('Пароль', self.login_password); l.addLayout(form)
+        self.login_name_error = label('', 'error'); self.login_password_error = label('', 'error')
+        form.addRow('Логин или e-mail', self.login_name); form.addRow('', self.login_name_error)
+        form.addRow('Пароль', self.login_password); form.addRow('', self.login_password_error); l.addLayout(form)
         l.addWidget(button('Войти', self.submit_login)); l.addWidget(button('Регистрация', self.show_register, 'secondary'))
         l.addWidget(button('Продолжить как гость', self.show_catalog, 'ghost')); l.addStretch()
         self.login_password.returnPressed.connect(self.submit_login)
@@ -165,13 +225,17 @@ class Window(QMainWindow):
 
     def show_login(self):
         if not self.api: self.show_page(self.configure_page); return
-        self.show_page(self.login_page); self.login_name.setFocus()
+        if self.show_page(self.login_page): self.login_name.setFocus()
 
     def submit_login(self):
         login, password = self.login_name.text(), self.login_password.text()
-        if not login or not password:
-            self.notice.setText('Введите логин и пароль.'); return
-        self.run_async(lambda: self.api.login(login, password), self.login_result, message='Выполняется вход…')
+        self.login_name_error.setText('' if login else 'Введите логин или e-mail')
+        self.login_password_error.setText('' if password else 'Введите пароль')
+        if not login or not password: return
+        def errors(problem):
+            self.login_name_error.setText(problem.fields.get('login', ''))
+            self.login_password_error.setText(problem.fields.get('password', ''))
+        self.run_async(lambda: self.api.login(login, password), self.login_result, failure=errors, message='Выполняется вход…', exclusive=True)
 
     def login_result(self, data):
         if data.get('two_factor_required'):
@@ -186,8 +250,7 @@ class Window(QMainWindow):
         user = data.get('user') or {}
         self.identity.setText(str(user.get('full_name') or user.get('login') or 'Пользователь'))
         self.login_button.hide(); self.logout_button.show()
-        if not getattr(self.api.vault, 'available', True):
-            self.notice.setText('Безопасное хранилище ОС недоступно: сеанс только до закрытия приложения.')
+        self.update_storage_notice()
         if data.get('must_change_password'):
             self.restricted = 'password'
             self.pending_setup = bool(data.get('two_factor_setup_required'))
@@ -212,7 +275,7 @@ class Window(QMainWindow):
         return w
 
     def show_register(self):
-        self.show_page(self.register_page); self.reg_inputs['login'][0].setFocus()
+        if self.show_page(self.register_page): self.reg_inputs['login'][0].setFocus()
 
     def submit_register(self):
         data = {name: widgets[0].text() for name, widgets in self.reg_inputs.items()}
@@ -220,7 +283,7 @@ class Window(QMainWindow):
         self.set_field_errors(self.reg_inputs, errors)
         if errors: return
         self.run_async(lambda: self.api.register(data), self.authenticated,
-                       failure=lambda problem: self.set_field_errors(self.reg_inputs, problem.fields), message='Регистрация…')
+                       failure=lambda problem: self.set_field_errors(self.reg_inputs, problem.fields), message='Регистрация…', exclusive=True)
 
     @staticmethod
     def set_field_errors(inputs, errors):
@@ -232,13 +295,16 @@ class Window(QMainWindow):
         w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Двухфакторная проверка', 'h1'))
         l.addWidget(label('Введите шесть цифр из приложения-аутентификатора.'))
         self.code_input = edit('totp_code'); self.code_input.setMaxLength(6); l.addWidget(self.code_input)
+        self.code_error = label('', 'error'); l.addWidget(self.code_error)
         l.addWidget(button('Подтвердить', self.submit_code)); l.addWidget(button('Назад', self.show_login, 'ghost')); l.addStretch()
         return w
 
     def submit_code(self):
         code = self.code_input.text()
-        if len(code) != 6 or not code.isascii() or not code.isdigit(): self.notice.setText('Введите шесть цифр.'); return
-        self.run_async(lambda: self.api.verify_code(self.challenge, code), self.authenticated)
+        if len(code) != 6 or not code.isascii() or not code.isdigit(): self.code_error.setText('Введите шесть цифр.'); return
+        self.code_error.clear()
+        self.run_async(lambda: self.api.verify_code(self.challenge, code), self.authenticated,
+                       failure=lambda problem: self.code_error.setText(problem.fields.get('code', '')), exclusive=True)
 
     def create_password(self):
         w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Смена временного пароля', 'h1'))
@@ -263,26 +329,29 @@ class Window(QMainWindow):
                 self.restricted = 'setup'; self.begin_setup()
             else:
                 self.restricted = ''; self.show_catalog()
-        self.run_async(lambda: self.api.request('POST', '/auth/password', payload={'current_password': old, 'new_password': new}, authenticated=True), done, failure=field_errors)
+        self.run_async(lambda: self.api.request('POST', '/auth/password', payload={'current_password': old, 'new_password': new}, authenticated=True), done, failure=field_errors, exclusive=True)
 
     def create_setup(self):
         w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Подключение 2FA', 'h1'))
         l.addWidget(label('Добавьте секрет в приложение-аутентификатор и введите код. Не передавайте секрет другим.'))
         self.setup_secret = label(''); l.addWidget(self.setup_secret)
         self.setup_code = edit('setup_code'); self.setup_code.setMaxLength(6); l.addWidget(self.setup_code)
+        self.setup_code_error = label('', 'error'); l.addWidget(self.setup_code_error)
         l.addWidget(button('Включить двухфакторную проверку', self.enable_setup)); l.addStretch(); return w
 
     def begin_setup(self):
         self.show_page(self.setup_page)
         self.run_async(lambda: self.api.request('POST', '/me/2fa/setup', authenticated=True),
-                       lambda result: self.setup_secret.setText('Секрет: ' + result['secret']))
+                       lambda result: self.setup_secret.setText('Секрет: ' + result['secret']), exclusive=True)
 
     def enable_setup(self):
         code = self.setup_code.text()
-        if len(code) != 6 or not code.isascii() or not code.isdigit(): self.notice.setText('Введите шесть цифр.'); return
+        if len(code) != 6 or not code.isascii() or not code.isdigit(): self.setup_code_error.setText('Введите шесть цифр.'); return
+        self.setup_code_error.clear()
         def done(_):
             self.setup_secret.clear(); self.setup_code.clear(); self.restricted = ''; self.show_catalog()
-        self.run_async(lambda: self.api.request('POST', '/me/2fa/enable', payload={'code': code}, authenticated=True), done)
+        self.run_async(lambda: self.api.request('POST', '/me/2fa/enable', payload={'code': code}, authenticated=True), done,
+                       failure=lambda problem: self.setup_code_error.setText(problem.fields.get('code', '')), exclusive=True)
 
     def logout(self):
         def finish(_=None):
@@ -293,7 +362,7 @@ class Window(QMainWindow):
             if problem.request_id: message += ' Номер запроса: ' + problem.request_id
             self.notice.setText(message)
             QMessageBox.warning(self, 'Выход', message + ('\n' + problem.detail if problem.detail else ''))
-        self.run_async(self.api.logout, finish, failure=failed, message='Завершение сеанса…')
+        self.run_async(self.api.logout, finish, failure=failed, message='Завершение сеанса…', exclusive=True)
 
     def create_catalog(self):
         w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Каталог мероприятий', 'h1'))
@@ -325,7 +394,7 @@ class Window(QMainWindow):
             self.notice.setText('Сначала завершите обязательную проверку безопасности.')
             self.show_page(self.password_page if self.restricted == 'password' else self.setup_page)
             return
-        self.show_page(self.catalog_page)
+        if not self.show_page(self.catalog_page): return
         if not self.dictionaries:
             self.run_async(lambda: self.api.request('GET','/dictionaries'), self.set_dictionaries)
         else:
@@ -406,7 +475,8 @@ class Window(QMainWindow):
 
     def open_event(self, event_id):
         if self.detail_task: self.detail_task.cancel()
-        self.show_page(self.detail_page); self.detail_title.setText('Загрузка…'); self.detail_text.clear()
+        if not self.show_page(self.detail_page): return
+        self.detail_title.setText('Загрузка…'); self.detail_text.clear()
         self.detail_task = self.run_async(lambda: self.api.request('GET', f'/events/{event_id}'), self.render_detail,
                        failure=lambda _: self.detail_title.setText('Не удалось загрузить мероприятие'))
 
@@ -424,11 +494,15 @@ class Window(QMainWindow):
         self.detail_text.setText('\n\n'.join(details))
 
     def focus_search(self):
-        if self.api and not self.restricted: self.show_page(self.catalog_page); self.search.setFocus()
+        if self.api and not self.restricted and self.show_page(self.catalog_page): self.search.setFocus()
 
     def refresh_current(self):
         if self.stack.currentWidget() == self.catalog_page and self.api: self.load_events(self.page)
 
     def closeEvent(self, event):
+        if not self.operations.close():
+            self.notice.setText('Дождитесь завершения текущего действия перед закрытием окна.')
+            event.ignore()
+            return
         for task in list(self.tasks): task.cancel()
         super().closeEvent(event)
