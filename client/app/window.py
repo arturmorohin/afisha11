@@ -503,8 +503,11 @@ class Window(QMainWindow):
         saved.addWidget(self.saved_filters); saved.addWidget(button('Применить', self.apply_filter, 'secondary'))
         saved.addWidget(button('Удалить фильтр', self.delete_filter, 'secondary')); l.addLayout(saved)
         self.search_timer = QTimer(self); self.search_timer.setSingleShot(True); self.search_timer.setInterval(300)
-        self.search_timer.timeout.connect(lambda: self.load_events(1) if self.stack.currentWidget() is self.catalog_page and self.api else None)
+        self.search_timer.timeout.connect(lambda: self.load_events(1, focus_errors=False) if self.stack.currentWidget() is self.catalog_page and self.api else None)
         self.search.textEdited.connect(lambda _: self.search_timer.start())
+        for field in self.filter_edits.values(): field.textEdited.connect(lambda _: self.search_timer.start())
+        for combo in self.filters.values(): combo.activated.connect(lambda _: self.search_timer.start())
+        self.has_tickets.clicked.connect(lambda _: self.search_timer.start())
         self.search.returnPressed.connect(lambda: self.load_events(1))
         self.sort.activated.connect(self.catalog_sort_changed)
         view = QHBoxLayout(); view.addWidget(label('Вид'))
@@ -560,7 +563,7 @@ class Window(QMainWindow):
         self.has_tickets.setChecked(False)
         self.table_sort = []; self.sort.setCurrentIndex(0); self.load_events(1)
 
-    def catalog_params(self, page):
+    def catalog_params(self, page, *, focus_errors=True):
         if page < 1: return None
         from datetime import date
         from decimal import Decimal, InvalidOperation
@@ -584,9 +587,9 @@ class Window(QMainWindow):
             errors['age_max'] = 'Возраст от 0 до 21'
         for key, error in self.filter_errors.items(): error.setText(errors.get(key, ''))
         if errors:
-            next(self.filter_edits[key] for key in self.filter_edits if key in errors).setFocus()
+            if focus_errors: next(self.filter_edits[key] for key in self.filter_edits if key in errors).setFocus()
             return None
-        params = {'page': page, 'page_size': 12, 'sort': ','.join(self.table_sort) if self.table_sort else self.sort.currentData()}
+        params = {'page': page, 'sort': ','.join(self.table_sort) if self.table_sort else self.sort.currentData()}
         if self.has_tickets.isChecked(): params['has_tickets'] = 'true'
         if self.search.text().strip(): params['q'] = self.search.text().strip()
         for key, combo in self.filters.items():
@@ -595,9 +598,9 @@ class Window(QMainWindow):
             if field.text().strip(): params[key] = field.text().strip()
         return params
 
-    def load_events(self, page):
+    def load_events(self, page, *, focus_errors=True):
         self.search_timer.stop()
-        params = self.catalog_params(page)
+        params = self.catalog_params(page, focus_errors=focus_errors)
         if params is None: return
         if self.catalog_task: self.catalog_task.cancel()
         self.result_info.setText('Загрузка…')
@@ -628,7 +631,7 @@ class Window(QMainWindow):
             self.notice.setText('Введите название фильтра.'); self.saved_name.setFocus(); return
         params = self.catalog_params(1)
         if params is None: return
-        params.pop('page'); params.pop('page_size')
+        params.pop('page'); params.pop('page_size', None)
         payload = {'name': name, 'screen': 'events', 'filter_params': params, 'is_default': False}
         def saved(_):
             self.saved_name.clear(); self.load_saved_filters()

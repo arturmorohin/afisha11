@@ -426,9 +426,20 @@ def test_catalog_table_sort_csv_and_keyboard_search(qtbot, tmp_path, monkeypatch
     win.export_selected_events()
     with path.open(encoding='utf-8-sig', newline='') as stream: rows = list(csv.reader(stream))
     assert rows[1][0] == "'=1+2"
+    assert 'page_size' not in api.queries[-1]  # значение по умолчанию выбирает сервер
     win.sort_event_column(0)
     qtbot.waitUntil(lambda: any(q.get('sort') == 'title' for q in api.queries), timeout=5000)
     win.search.setFocus(); qtbot.keyClicks(win.search, 'jazz')
     qtbot.waitUntil(lambda: any(q.get('q') == 'jazz' for q in api.queries), timeout=5000)
     win.open_event_row(0, 0)
     qtbot.waitUntil(lambda: win.detail_title.text() == 'Тестовый концерт', timeout=5000)
+
+
+def test_debounced_filter_validation_does_not_steal_focus(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.show(); win.api = Api(); win.show_catalog()
+    qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
+    field = win.filter_edits['date_from']; field.setFocus(); qtbot.keyClicks(field, '202')
+    qtbot.waitUntil(lambda: bool(win.filter_errors['date_from'].text()), timeout=3000)
+    assert field.hasFocus() and field.text() == '202'
