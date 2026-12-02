@@ -64,8 +64,8 @@ def journal():
     return query('SELECT to_jsonb(m) FROM afisha.schema_migration m ORDER BY version')
 
 
-def schema():
-    result = subprocess.run(['pg_dump', '--schema-only', '--schema=afisha', '--dbname=afisha_check'],
+def dump(mode):
+    result = subprocess.run(['pg_dump', mode, '--schema=afisha', '--dbname=afisha_check'],
                             env=os.environ, check=True, capture_output=True, text=True).stdout
     # PG17+ может рандомизировать защитный ключ в служебных psql-командах.
     return hashlib.sha256('\n'.join(line for line in result.splitlines()
@@ -89,21 +89,21 @@ assert query('SELECT max(version) FROM afisha.schema_migration')[0][0] == 'V019'
 assert before == snapshot(True)
 assert query('SELECT count(*) FROM afisha.event WHERE source_fetched_at IS NOT NULL OR source_stale IS NOT NULL')[0][0] == 0
 mark('upgrade_data_acl_null')
-no_op = (snapshot(True), journal(), columns(), schema())
+no_op = (snapshot(True), journal(), columns(), dump('--schema-only'), dump('--data-only'))
 migrate('up'); migrate('verify')
-assert no_op == (snapshot(True), journal(), columns(), schema())
+assert no_op == (snapshot(True), journal(), columns(), dump('--schema-only'), dump('--data-only'))
 mark('repeat_up')
 # Блокировка потери метаданных должна откатить всю транзакцию и сохранить запись миграции.
 with psycopg.connect(DSN) as c:
     row = c.execute("UPDATE afisha.event SET source_fetched_at='2020-01-01T00:00:00Z',source_stale=true WHERE id=(SELECT min(id) FROM afisha.event WHERE api_source_id IS NOT NULL) RETURNING id,source_fetched_at,source_stale").fetchone()
     assert row
-guard_before = (snapshot(True), journal(), columns(), schema(), query('SELECT id,source_fetched_at,source_stale FROM afisha.event ORDER BY id'))
+guard_before = (snapshot(True), journal(), columns(), dump('--schema-only'), dump('--data-only'), query('SELECT id,source_fetched_at,source_stale FROM afisha.event ORDER BY id'))
 failed = migrate('down', '--steps', '1', ok=False)
 assert 'V019' in failed.stdout + failed.stderr
 assert query('SELECT max(version) FROM afisha.schema_migration')[0][0] == 'V019'
 assert query('SELECT source_fetched_at,source_stale FROM afisha.event WHERE id=%d' % row[0])[0] == row[1:]
 assert before == snapshot(True)
-assert guard_before == (snapshot(True), journal(), columns(), schema(), query('SELECT id,source_fetched_at,source_stale FROM afisha.event ORDER BY id'))
+assert guard_before == (snapshot(True), journal(), columns(), dump('--schema-only'), dump('--data-only'), query('SELECT id,source_fetched_at,source_stale FROM afisha.event ORDER BY id'))
 migrate('verify'); mark('guard_atomic')
 # Только на этой расходной базе явно очищаем synthetic метаданные; содержимое событий сохраняется.
 with psycopg.connect(DSN) as c:
