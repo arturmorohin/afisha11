@@ -38,3 +38,10 @@ def test_review_summary_and_author_are_facts_only():
     assert '4 ★: неизвестно' in reviews_summary({'distribution': {}})
     assert 'Автор' in review_details({'items': [{'rating': 5, 'author': 'Автор', 'content': 'Хорошо'}]})
     assert 'Распродано' in ticket_details({'items': [{'sale_status': 'sold_out'}]})
+
+
+def test_event_status_does_not_infer_purchase_or_missing_state():
+    from client.app.formatting import event_detail
+    assert 'Мероприятие отменено' in event_detail({'status': 'cancelled', 'can_buy': False})
+    assert 'Покупка: недоступна' in event_detail({'can_buy': False})
+    assert 'Покупка: неизвестно' in event_detail({})

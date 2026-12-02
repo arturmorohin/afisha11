@@ -57,6 +57,10 @@ def event_detail(data, zone=None):
     age = data.get('age_limit')
     rating = data.get('rating_avg')
     available = data.get('tickets_available')
+    status = data.get('status')
+    status_text = {'published': 'Опубликовано', 'cancelled': 'Мероприятие отменено',
+                   'finished': 'Мероприятие завершено', 'draft': 'Черновик'}.get(status, str(status or 'не указан'))
+    can_buy = data.get('can_buy')
     lines = [moment(data.get('start_at'), zone) + ' — ' + moment(data.get('end_at'), zone),
              (data.get('city_name') or 'Город не указан') + ' · ' + (venue.get('name') or data.get('venue_name') or 'Площадка не указана'),
              venue.get('address') or data.get('venue_address') or 'Адрес не указан',
@@ -67,7 +71,8 @@ def event_detail(data, zone=None):
              'Интересы: ' + (', '.join(names) or 'не указаны'),
              'Рейтинг: ' + (str(rating) if rating is not None else 'нет оценок'),
              'Доступно билетов: ' + (str(available) if available is not None else 'неизвестно'),
-             'Статус: ' + str(data.get('status') or 'не указан'),
+             'Статус: ' + status_text,
+             'Покупка: ' + ('возможна' if can_buy is True else 'недоступна' if can_buy is False else 'неизвестно'),
              data.get('description') or 'Описание не указано', source_text(data.get('source'), zone)]
     return '\n\n'.join(str(x) for x in lines)
 
