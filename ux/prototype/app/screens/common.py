@@ -54,6 +54,8 @@ def heart_button(screen, e):
 
 
 def price_text(db, e):
+    if "_api" in e:
+        return db.price_text(e)
     prices = [t["price"] for t in e["types"]]
     if not prices:
         return "—"
@@ -63,6 +65,8 @@ def price_text(db, e):
 
 def availability(db, e):
     """(текст, вид бейджа) по остатку билетов."""
+    if "_api" in e:
+        return db.availability(e)
     left = db.stock(e)
     if e["status"] == "cancelled":
         return "Отменено", "error"
@@ -80,7 +84,12 @@ def availability(db, e):
 def venue_button(screen, e, tid=None):
     v = screen.db.venue(e["venue_id"])
     b = btn(v["name"], "linkblue", icon="place", icon_size=14)
-    b.clicked.connect(lambda _=False: screen.go("venue_details", venue_id=v["id"]))
+    if getattr(screen.ctx, "live", False):
+        b.setEnabled(False)
+        b.setToolTip(v["name"] + " — просмотр площадки будет доступен в следующем блоке")
+        b.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+    else:
+        b.clicked.connect(lambda _=False: screen.go("venue_details", venue_id=v["id"]))
     b.setObjectName(f"venue_link_{v['id']}")
     return b
 
@@ -97,12 +106,20 @@ def event_card(screen, e, tid_open, tid_venue=None, tid_fav=None, extra=None, wh
     lay.setSpacing(6)
     lay.addWidget(Poster(e["title"], e["category_id"], db.category(e["category_id"]), e["starts_at"], h=124))
     t = lbl(e["title"], "h3", wrap=True)
+    f.title_label = t
     t.setMinimumHeight(40)
-    t.setMaximumHeight(44)
+    if getattr(screen.ctx, "live", False):
+        t.setTextFormat(Qt.PlainText)
+        t.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        t.setToolTip(e["title"])
+        t.setAttribute(Qt.WA_TransparentForMouseEvents)
+        f.setAccessibleName("Открыть мероприятие: " + e["title"])
+    else:
+        t.setMaximumHeight(44)
     lay.addWidget(t)
     vb = venue_button(screen, e)
     lay.addWidget(vb)
-    lay.addWidget(lbl(fmt.long(e["starts_at"]), "small"))
+    lay.addWidget(lbl(db.event_date(e) if "_api" in e else fmt.long(e["starts_at"]), "small", wrap=True))
     txt, kind = availability(db, e)
     heart = heart_button(screen, e) if show_heart else None
     lay.addWidget(row(Stars(e["rating"], 13), lbl(fmt.rating(e["rating"]) if e["rating"] else "новое", "small"), STRETCH, heart, spacing=5))
@@ -117,7 +134,8 @@ def event_card(screen, e, tid_open, tid_venue=None, tid_fav=None, extra=None, wh
         screen.bind(tid_venue, vb)
     if tid_fav:
         screen.bind(tid_fav, heart)
-    f.setMinimumHeight(f.sizeHint().height())
+    if not getattr(screen.ctx, "live", False):
+        f.setMinimumHeight(f.sizeHint().height())
     return f
 
 

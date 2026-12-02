@@ -101,6 +101,15 @@ class ClickableFrame(QFrame):
         self.setCursor(QCursor(Qt.PointingHandCursor))
         self.setFocusPolicy(Qt.StrongFocus)
 
+    def hasHeightForWidth(self):
+        return bool(self.layout() and self.layout().hasHeightForWidth())
+
+    def heightForWidth(self, width):
+        if self.layout():
+            height = self.layout().totalHeightForWidth(max(1, width))
+            if height >= 0: return height
+        return super().heightForWidth(width)
+
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.LeftButton and self.rect().contains(e.position().toPoint()):
             self.clicked.emit()

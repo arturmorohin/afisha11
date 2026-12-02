@@ -128,9 +128,10 @@ class EventsScreen(Screen):
         self.search = search_edit("Название, площадка или категория (Ctrl+F)")
         self.search.setText(p.get("q", ""))
         self.search.setObjectName("events_search")
-        self.f_cat = combo([(0, "Все категории")] + mock.CATEGORIES, p.get("category_id", 0))
-        self.f_city = combo([(0, "Все города")] + mock.CITIES, p.get("city_id", 0))
-        self.f_int = combo([(0, "Любой интерес")] + [(i, n) for i, n, _ in mock.INTERESTS], p.get("interest_id", 0))
+        live = getattr(self.ctx, "live", False)
+        self.f_cat = combo([(None if live else 0, "Все категории")] + ([] if live else mock.CATEGORIES), p.get("category_id"))
+        self.f_city = combo([(None if live else 0, "Все города")] + ([] if live else mock.CITIES), p.get("city_id"))
+        self.f_int = combo([(None if live else 0, "Любой интерес")] + ([] if live else [(i, n) for i, n, _ in mock.INTERESTS]), p.get("interest_id"))
         self.f_from, self.f_to = date_filter("Дата с"), date_filter("Дата по")
         self.f_pfrom, self.f_pto = QSpinBox(), QSpinBox()
         for sp, tip in ((self.f_pfrom, "Цена от"), (self.f_pto, "Цена до")):
@@ -276,13 +277,13 @@ class EventsScreen(Screen):
     def render(self):
         from ..screen import clear_layout
         clear_layout(self.box.layout())
-        page = paginate(self.results, self.pager.page, self.pager.size)
+        page = self.results if getattr(self.ctx, "live", False) else paginate(self.results, self.pager.page, self.pager.size)
         if not self.results:
             self.box.layout().addWidget(empty_state("Ничего не найдено", "Измените условия поиска или сбросьте фильтры.",
                                                     "search", btn("Сбросить фильтры", on=self.reset)))
             return
         if self.mode == "cards":
-            cards = [event_card(self, e, "events.open", "events.venue", "events.favorite") for e in page]
+            cards = [event_card(self, e, "events.open", "events.venue", "events.favorite", show_heart=not getattr(self.ctx, "live", False)) for e in page]
             self.box.layout().addWidget(card_grid(cards, min_w=250))
         else:
             rows = [dict(id=e["id"], title=e["title"], cat=self.db.category(e["category_id"]), at=e["starts_at"],
@@ -290,13 +291,15 @@ class EventsScreen(Screen):
                          price=self.db.min_price(e), rating=e["rating"], left=self.db.stock(e)) for e in page]
             self.table = DataTable([Col("title", "Название", 0, link=True), Col("cat", "Категория", 120),
                                     Col("at", "Начало", 140, fmt=fmt.dt), Col("venue", "Площадка", 160),
-                                    Col("city", "Город", 110), Col("price", "Цена от", 90, "r", fmt=fmt.money),
+                                    Col("city", "Город", 110), Col("price", "Цена от", 90, "r", fmt=self.db.format_price if getattr(self.ctx, "live", False) else fmt.money),
                                     Col("rating", "Рейтинг", 80, "r", fmt=fmt.rating), Col("left", "Билетов", 80, "r")],
                                    activate="double")
             self.table.set_rows(rows)
             self.table.row_activated.connect(lambda r: self.go("event_details", event_id=r["id"]))
             self.bind("events.open", self.table)
-            exp = btn("Экспорт выделенных строк", "secondary", icon="download", on=lambda: self.table.export_selected_dialog())
+            if getattr(self.ctx, "live", False):
+                self.ctx.controller.configure_live_event_table(self.table)
+            exp = btn("Экспорт выделенных строк", "secondary", icon="download", on=(lambda: self.ctx.controller.export_selected_events()) if getattr(self.ctx, "live", False) else (lambda: self.table.export_selected_dialog()))
             self.box.layout().addWidget(row((lbl("Shift+щелчок по заголовку — сортировка по нескольким столбцам; столбцы можно "
                                                  "перетаскивать и менять по ширине.", "small", wrap=True), 1), exp))
             self.box.layout().addWidget(self.table)
@@ -309,7 +312,8 @@ class EventsScreen(Screen):
 def save_filter_dialog(ctx, params):
     d = Dialog(ctx.shell, "Сохранить фильтр", "Фильтр будет доступен в списке «Мои фильтры».", width=440, name="save_filter")
     name = line_edit("Например: Джаз в Москве", max_len=40)
-    existing = {f["name"].lower() for f in ctx.db.saved_filters.get(ctx.session.uid, [])}
+    existing = ({str(ctx.controller.saved_filters.itemText(i)).lower() for i in range(1, ctx.controller.saved_filters.count())}
+                if getattr(ctx, "live", False) else {f["name"].lower() for f in ctx.db.saved_filters.get(ctx.session.uid, [])})
     fld = Field("Название", name, rule=lambda: "Введите название" if not name.text().strip() else
                 ("Фильтр с таким названием уже есть" if name.text().strip().lower() in existing else ""))
     f = params["filters"]
@@ -328,6 +332,9 @@ def save_filter_dialog(ctx, params):
 
     def save():
         if not fld.check():
+            return
+        if getattr(ctx, "live", False):
+            ctx.controller.save_filter(name.text().strip(), on_saved=d.accept)
             return
         ctx.db.saved_filters.setdefault(ctx.session.uid, []).append(dict(name=name.text().strip(), **f))
         d.accept()

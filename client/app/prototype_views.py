@@ -206,93 +206,35 @@ class TicketTable(DataTable):
 
 
 class LiveEventsScreen(EventsScreen):
-    """Адаптация EventsScreen.build к контроллеру и данным API.
-
-    Сохранены порядок и композиция секций прототипа; только модель/действия
-    заменены на Window, а гибкая компоновка защищает длинные подписи.
-    """
+    """Исходный EventsScreen.build/render; операции принадлежат контроллеру."""
     def __init__(self, controller):
-        super().__init__(live_context(controller))
+        from .catalog_adapter import CatalogData
+        ctx = SimpleNamespace(live=True, controller=controller, session=controller.shell_context.session,
+                              db=CatalogData(controller), router=controller.shell_context.router, shell=controller.shell)
+        self.results = []
+        super().__init__(ctx)
+        self.search.setAccessibleName('Поиск мероприятий')
+        self.f_cat.setAccessibleName('Категория'); self.f_city.setAccessibleName('Город')
+        self.f_int.setAccessibleName('Интерес'); self.f_age.setAccessibleName('Возраст')
+        self.f_sort.setAccessibleName('Сортировка')
+        self.f_from.setAccessibleName('Дата с'); self.f_to.setAccessibleName('Дата по')
+        self.f_pfrom.setAccessibleName('Цена от'); self.f_pto.setAccessibleName('Цена до')
+        controller.search = self.search
+        controller.filters = {'city_id': self.f_city, 'category_id': self.f_cat, 'interest_id': self.f_int}
+        controller.has_tickets, controller.sort, controller.saved_filters = self.f_free, self.f_sort, self.saved
+        controller.pager, controller.result_info, controller.search_timer = self.pager, self.result_info, self.timer
+        self.f_sort.currentIndexChanged.connect(lambda _: setattr(controller, 'table_sort', []))
 
-    def build(self):
-        from .window import button, edit, label
+    def saved_list(self): return []
+    def apply(self, reset=False):
         c = self.ctx.controller
-        l = self.outer; l.setContentsMargins(0, 0, 0, 0); l.setSpacing(14)
-        # EventsScreen.build: Screen.header, группа режима и действие справа.
-        c.catalog_view = QComboBox(self); c.catalog_view.setAccessibleName('Вид каталога')
-        c.catalog_view.addItems(['Карточки', 'Таблица']); c.catalog_view.hide()
-        cards_button = button('Карточки', lambda: c.catalog_view.setCurrentIndex(0), 'chip')
-        table_button = button('Таблица', lambda: c.catalog_view.setCurrentIndex(1), 'chip')
-        for control in (cards_button, table_button): control.setCheckable(True)
-        def sync_view(index):
-            cards_button.setChecked(index == 0); table_button.setChecked(index == 1)
-        c.catalog_view.currentIndexChanged.connect(sync_view); sync_view(0)
-        save_toggle = button('Сохранить фильтр', lambda: c.filter_save_panel.setVisible(not c.filter_save_panel.isVisible()), 'secondary')
-        self.header('Каталог мероприятий', '', row(cards_button, table_button, spacing=4), save_toggle)
-        self.bind('events.save_filter', save_toggle)
-
-        c.search = edit('search'); c.search.setPlaceholderText('Название, площадка или категория (Ctrl+F)')
-        c.search.setMinimumWidth(200)
-        filters_box = QWidget(); grid = FlowLayout(filters_box, margin=0, hspacing=8, vspacing=8)
-        grid.addWidget(c.search); c.filters = {}
-        for key, title in [('category_id','Категория'),('city_id','Город'),('interest_id','Интерес')]:
-            combo = QComboBox(); combo.setObjectName(key); combo.setAccessibleName(title)
-            combo.addItem({'category_id':'Все категории','city_id':'Все города','interest_id':'Любой интерес'}[key], None)
-            combo.setMinimumWidth(140); c.filters[key] = combo; grid.addWidget(combo)
-        filters_extra = QWidget(); grid2 = FlowLayout(filters_extra, margin=0, hspacing=8, vspacing=8)
-        c.filter_edits = {}; c.filter_errors = {}
-        for key, title in [('date_from','Дата с'),('date_to','Дата по'),('price_min','Цена от'),('price_max','Цена до'),('age_max','Возраст до')]:
-            field = edit(key); field.setMinimumWidth(130); error = label('', 'error')
-            if key.startswith('date_'): field.setPlaceholderText('ГГГГ-ММ-ДД')
-            grid2.addWidget(api_field(title, field, error)); c.filter_edits[key] = field; c.filter_errors[key] = error
-        tools = QWidget(); toolrow = FlowLayout(tools, margin=0, hspacing=8, vspacing=8)
-        c.has_tickets = QCheckBox('Только с билетами'); toolrow.addWidget(c.has_tickets)
-        c.sort = QComboBox(); c.sort.setAccessibleName('Сортировка')
-        for title, value in [('По дате','start_at'),('По названию','title'),('По цене','price_min'),('По рейтингу','-rating_avg')]: c.sort.addItem(title,value)
-        toolrow.addWidget(label('Сортировка', 'small')); toolrow.addWidget(c.sort)
-        c.saved_filters = QComboBox(); c.saved_filters.setAccessibleName('Сохранённые фильтры')
-        c.saved_filters.addItem('Мои фильтры', None); toolrow.addWidget(c.saved_filters)
-        toolrow.addWidget(button('Применить', c.apply_filter, 'secondary'))
-        toolrow.addWidget(button('Сбросить', c.reset_filters, 'ghost'))
-        c.filter_save_panel = QWidget(); save_row = FlowLayout(c.filter_save_panel, margin=0, hspacing=8, vspacing=8)
-        c.saved_name = edit('saved_filter_name'); c.saved_name.setPlaceholderText('Название фильтра'); c.saved_name.setMaxLength(80)
-        save_row.addWidget(c.saved_name); save_row.addWidget(button('Сохранить', c.save_filter, 'secondary'))
-        save_row.addWidget(button('Удалить фильтр', c.delete_filter, 'ghost')); c.filter_save_panel.hide()
-        l.addWidget(card(filters_box, filters_extra, tools, c.filter_save_panel, spacing=10, margins=14))
-
-        c.search_timer = QTimer(self); c.search_timer.setSingleShot(True); c.search_timer.setInterval(300)
-        c.search_timer.timeout.connect(lambda: c.load_events(1, focus_errors=False) if c.stack.currentWidget() is c.catalog_page and c.api else None)
-        c.search.textEdited.connect(lambda _: c.search_timer.start())
-        for field in c.filter_edits.values(): field.textEdited.connect(lambda _: c.search_timer.start())
-        for combo in c.filters.values(): combo.activated.connect(lambda _: c.search_timer.start())
-        c.has_tickets.clicked.connect(lambda _: c.search_timer.start())
-        c.search.returnPressed.connect(lambda: c.load_events(1))
-        c.sort.activated.connect(c.catalog_sort_changed)
-        c.export_button = button('Экспорт в CSV', c.export_selected_events, 'secondary')
-        c.export_button.setEnabled(False); c.export_button.hide(); l.addWidget(c.export_button, 0, Qt.AlignLeft)
-        c.result_info = label('', 'muted'); l.addWidget(c.result_info)
-        scroll = QScrollArea(); scroll.setFrameShape(QFrame.NoFrame); scroll.setWidgetResizable(True)
-        c.results = QWidget()
-        result_policy = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred); result_policy.setHeightForWidth(True)
-        c.results.setSizePolicy(result_policy); c.result_layout = CardGrid(c.results, min_w=240, gap=14, max_cols=3)
-        scroll.setWidget(c.results); scroll.setMinimumHeight(300)
-        c.event_table = QTableWidget(0, 5); c.event_table.setAccessibleName('Таблица мероприятий')
-        c.event_table.setHorizontalHeaderLabels(['Мероприятие', 'Дата', 'Город', 'Цена', 'Рейтинг'])
-        c.event_table.setWordWrap(True)
-        c.event_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        c.event_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        c.event_table.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        c.event_table.horizontalHeader().setSectionsMovable(True)
-        c.event_table.horizontalHeader().sectionResized.connect(lambda *_: c.event_table.resizeRowsToContents())
-        c.event_table.horizontalHeader().sectionClicked.connect(c.sort_event_column)
-        c.event_table.cellActivated.connect(c.open_event_row)
-        c.result_views = QStackedWidget(); c.result_views.addWidget(scroll); c.result_views.addWidget(c.event_table)
-        c.catalog_view.currentIndexChanged.connect(c.result_views.setCurrentIndex)
-        c.catalog_view.currentIndexChanged.connect(lambda index: c.export_button.setVisible(index == 1))
-        c.catalog_view.currentIndexChanged.connect(lambda index: c.export_button.setEnabled(index == 1 and c.results_current))
-        l.addWidget(c.result_views, 1)
-        c.pager = LivePageBar(); c.pager.page_changed.connect(c.load_events); l.addWidget(c.pager)
-
+        if getattr(c, 'catalog_page', None) is self and c.api:
+            c.load_events(1 if reset else self.pager.page, focus_errors=False)
+    def on_page(self, page): self.ctx.controller.load_events(page)
+    def save_filter(self): self.ctx.controller.open_save_filter_dialog()
+    def use_saved(self, idx): self.ctx.controller.apply_filter()
+    def reset(self): self.ctx.controller.reset_filters()
+    def go(self, rid, **params): return self.ctx.router.go(rid, **params)
 
 
 class LiveEventDetailsScreen(EventDetailsScreen):

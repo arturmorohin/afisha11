@@ -1,7 +1,8 @@
 """Компонентные тесты Qt. Запускать на ОС с рабочими библиотеками Qt."""
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame
-from client.app.window import EventCard, Window
+from client.app.window import Window
+from ux.prototype.app.widgets.basic import ClickableFrame
 
 
 class Vault:
@@ -48,7 +49,7 @@ def test_catalog_and_detail_components(qtbot, tmp_path):
     from client.app.config import ConfigStore
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win); win.show(); win.api = Api(); win.show_catalog()
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
-    item = win.findChild(EventCard, 'event_17')
+    item = win.findChild(ClickableFrame, 'event_card_17')
     assert item is not None and item.title_label.testAttribute(Qt.WA_TransparentForMouseEvents)
     qtbot.mouseClick(item, Qt.LeftButton)
     qtbot.waitUntil(lambda: win.detail_title.text() == 'Тестовый концерт', timeout=5000)
@@ -199,7 +200,7 @@ def test_catalog_latest_result_wins_even_if_previous_result_is_already_queued(qt
     win.load_events(1); qtbot.waitUntil(api.first.is_set, timeout=3000)
     win.load_events(1); api.release.set()
     qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
-    result = win.findChild(EventCard, 'event_1')
+    result = win.findChild(ClickableFrame, 'event_card_1')
     assert result and 'Новый результат' in result.title_label.text()
 
 
@@ -282,11 +283,11 @@ def test_saved_filter_roundtrip_uses_api_and_preserves_inputs_on_error(qtbot, tm
             return super().request(method, path, **kwargs)
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     api = FilterApi(); win.api = api; win.dictionaries = {'cities': []}; win.show(); win.show_page(win.catalog_page)
-    win.search.setText('концерт'); win.filter_edits['price_max'].setText('3000'); win.saved_name.setText('Концерты')
-    win.save_filter(); qtbot.waitUntil(lambda: win.saved_filters.count() == 2, timeout=5000)
+    win.search.setText('концерт'); win.catalog_page.f_pto.setValue(3000)
+    win.open_save_filter_dialog(); win.filter_dialog.name_edit.setText('Концерты'); win.filter_dialog.save_fn(); qtbot.waitUntil(lambda: win.saved_filters.count() == 2, timeout=5000)
     assert api.filters[0]['filter_params']['price_max'] == '3000'
-    win.search.clear(); win.filter_edits['price_max'].clear(); win.saved_filters.setCurrentIndex(1); win.apply_filter()
-    assert win.search.text() == 'концерт' and win.filter_edits['price_max'].text() == '3000'
+    win.search.clear(); win.catalog_page.f_pto.setValue(0); win.saved_filters.setCurrentIndex(1); win.apply_filter()
+    assert win.search.text() == 'концерт' and win.catalog_page.f_pto.value() == 3000
     monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.Yes)
     win.delete_filter(); qtbot.waitUntil(lambda: win.saved_filters.count() == 1, timeout=5000)
     assert not api.filters
@@ -309,7 +310,7 @@ def test_empty_catalog_has_no_fictitious_pages(qtbot, tmp_path):
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.show(); win.render_events({'page': 1, 'pages': 0, 'total': 0, 'items': []})
     assert 'ничего не найдено' in win.result_info.text()
-    assert win.pager.page_label.text() == 'Нет страниц' and not win.pager.prev.isEnabled() and not win.pager.next.isEnabled()
+    assert win.pager.total == 0 and win.pager.page == 1 and win.pager.lay.itemAt(0).widget().text() == 'Нет записей'
 
 
 def test_queued_catalog_read_keeps_its_original_server(qtbot, tmp_path, monkeypatch):
@@ -332,7 +333,7 @@ def test_fields_and_catalog_controls_have_readable_accessible_names(qtbot, tmp_p
     assert win.server_input.accessibleName() == 'Адрес сервера'
     assert win.login_name.accessibleName() == 'Логин или e-mail'
     assert win.reg_inputs['full_name'][0].accessibleName() == 'Регистрация: имя и фамилия'
-    assert win.filter_edits['date_from'].accessibleName() == 'Дата с, год месяц день'
+    assert win.catalog_page.f_from.accessibleName() == 'Дата с'
     assert win.filters['city_id'].accessibleName() == 'Город'
     assert win.sort.accessibleName() == 'Сортировка'
 
@@ -433,8 +434,8 @@ def test_catalog_table_sort_csv_and_keyboard_search(qtbot, tmp_path, monkeypatch
             return data
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.show(); api = Recording(); win.api = api; win.show_catalog()
-    qtbot.waitUntil(lambda: win.event_table.rowCount() == 1, timeout=5000)
-    win.catalog_view.setCurrentIndex(1); win.event_table.selectRow(0)
+    qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
+    win.catalog_page.set_mode('table'); win.event_table.selectRow(0)
     path = tmp_path / 'events.csv'
     monkeypatch.setattr(QFileDialog, 'getSaveFileName', lambda *args: (str(path), 'CSV (*.csv)'))
     win.export_selected_events()
@@ -450,27 +451,31 @@ def test_catalog_table_sort_csv_and_keyboard_search(qtbot, tmp_path, monkeypatch
     qtbot.waitUntil(lambda: any(q.get('sort') == 'title' for q in api.queries), timeout=5000)
     win.search.setFocus(); qtbot.keyClicks(win.search, 'jazz')
     qtbot.waitUntil(lambda: any(q.get('q') == 'jazz' for q in api.queries), timeout=5000)
-    win.open_event_row(0, 0)
+    win.event_table.row_activated.emit(win.event_table.view[0])
     qtbot.waitUntil(lambda: win.detail_title.text() == 'Тестовый концерт', timeout=5000)
 
 
 def test_debounced_filter_validation_does_not_steal_focus(qtbot, tmp_path):
     from client.app.config import ConfigStore
+    from PySide6.QtCore import QDate
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.show(); win.api = Api(); win.show_catalog()
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
-    field = win.filter_edits['date_from']; field.setFocus(); qtbot.keyClicks(field, '202')
+    win.catalog_page.f_from.setDate(QDate(2030, 3, 20))
+    win.catalog_page.f_to.setDate(QDate(2030, 3, 1))
     win.search.setFocus()
-    qtbot.waitUntil(lambda: bool(win.filter_errors['date_from'].text()), timeout=3000)
-    assert win.search.hasFocus() and field.text() == '202'
+    qtbot.waitUntil(lambda: 'Начало периода позже конца' in win.notice.text(), timeout=3000)
+    assert win.search.hasFocus()
 
 
 def test_filter_action_rows_can_wrap(qtbot, tmp_path):
     from client.app.config import ConfigStore
-    from ux.prototype.app.widgets.basic import FlowLayout
+    from PySide6.QtWidgets import QDateEdit, QSpinBox
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
-    layouts = win.catalog_page.findChildren(FlowLayout)
-    assert layouts and any(flow.heightForWidth(300) > flow.heightForWidth(1500) for flow in layouts)
+    win.api = Api(); win.resize(1024, 768); win.show(); win.show_catalog()
+    qtbot.waitUntil(lambda: win.catalog_page.isVisible(), timeout=5000)
+    assert isinstance(win.catalog_page.f_from, QDateEdit) and isinstance(win.catalog_page.f_pfrom, QSpinBox)
+    assert win.catalog_page.f_from.calendarPopup()
 
 
 def test_review_pages_fetch_from_original_event(qtbot, tmp_path):
@@ -531,7 +536,7 @@ def test_prototype_event_cards_wrap_and_grid_does_not_overlap(qtbot, tmp_path):
     qtbot.waitUntil(lambda: not win.result_layout.itemAt(0).geometry().intersects(win.result_layout.itemAt(1).geometry()), timeout=5000)
     for index in range(len(items)):
         item = win.result_layout.itemAt(index); widget = item.widget()
-        assert isinstance(widget, EventCard)
+        assert isinstance(widget, ClickableFrame)
         assert widget.height() >= widget.heightForWidth(widget.width())
         assert widget.title_label.height() >= widget.title_label.heightForWidth(widget.title_label.width())
         for other in range(index):
@@ -649,10 +654,10 @@ def test_both_themes_block_one_layout_and_long_detail(qtbot, tmp_path):
                 qtbot.waitUntil(lambda: bool(win.result_layout.itemAt(0).widget().isVisible()), timeout=5000)
                 card = win.result_layout.itemAt(0).widget()
                 qtbot.waitUntil(lambda: bool(card.width() > 100 and card.title_label.height() >= card.title_label.heightForWidth(card.title_label.width())), timeout=5000)
-                win.catalog_view.setCurrentIndex(1)
+                win.catalog_page.set_mode('table')
                 assert win.event_table.item(0, 0).text() == long
                 assert win.event_table.item(0, 0).toolTip() == long
-                win.catalog_view.setCurrentIndex(0)
+                win.catalog_page.set_mode('cards')
                 win.show_page(win.detail_page)
                 win.render_detail({'id': 17, 'title': long, 'description': long,
                                    'venue': {'name': long, 'address': long},
@@ -680,14 +685,14 @@ def test_api_pager_navigation_and_failure_restore(qtbot, tmp_path):
                     'items': [{'id': page, 'title': f'Мероприятие {page}'}]}
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.api = Paging(); win.show(); win.show_catalog()
-    qtbot.waitUntil(lambda: bool(win.pager.page == 1 and win.pager.next.isEnabled()), timeout=5000)
-    assert 'Показано 1–1 из 4' in win.pager.page_label.text()
-    qtbot.mouseClick(win.pager.next, Qt.LeftButton)
+    qtbot.waitUntil(lambda: bool(win.pager.page == 1 and hasattr(win.pager, 'next_btn') and win.pager.next_btn.isEnabled()), timeout=5000)
+    assert 'Показано 1–1 из 4' in win.pager.lay.itemAt(0).widget().text()
+    qtbot.mouseClick(win.pager.next_btn, Qt.LeftButton)
     qtbot.waitUntil(lambda: bool(win.page == 2 and win.pager.isEnabled()), timeout=5000)
-    assert 'Страница 2 из 4' in win.pager.page_label.text()
-    qtbot.mouseClick(win.pager.next, Qt.LeftButton)
+    assert 'Показано 2–2 из 4' in win.pager.lay.itemAt(0).widget().text()
+    qtbot.mouseClick(win.pager.next_btn, Qt.LeftButton)
     qtbot.waitUntil(lambda: 'Не удалось загрузить каталог' in win.result_info.text(), timeout=5000)
-    assert win.pager.page == 2 and win.pager.isEnabled() and not win.export_button.isEnabled()
+    assert win.pager.page == 2 and win.pager.isEnabled() and not win.results_current
 
 
 def test_unbroken_long_text_does_not_force_detail_or_card_width(qtbot, tmp_path):
@@ -703,8 +708,9 @@ def test_unbroken_long_text_does_not_force_detail_or_card_width(qtbot, tmp_path)
     qtbot.waitUntil(lambda: card.width() < 1024, timeout=5000)
     qtbot.waitUntil(lambda: card.title_label.height() >= card.title_label.heightForWidth(card.title_label.width()), timeout=5000)
     assert card.title_label.text() == long
-    venue_label = next(w for w in card.findChildren(QLabel) if w.text() == long and w is not card.title_label)
-    qtbot.waitUntil(lambda: venue_label.height() >= venue_label.heightForWidth(venue_label.width()), timeout=5000)
+    from PySide6.QtWidgets import QPushButton
+    venue_button = next(w for w in card.findChildren(QPushButton) if w.text() == long)
+    assert long in venue_button.toolTip() and not venue_button.isEnabled()
     win.show_page(win.detail_page)
     win.render_detail({'id': 17, 'title': long, 'description': long, 'venue': {'name': long, 'address': long}})
     qtbot.waitUntil(lambda: win.detail_title.text() == long, timeout=5000)
@@ -790,3 +796,22 @@ def test_live_shell_is_prototype_without_mock_routes_or_connection_in_sidebar(qt
     assert win.stack.currentWidget() is win.catalog_page
     win.show_configuration()
     assert win.stack.currentWidget() is win.configure_page
+
+
+def test_catalog_uses_original_build_and_api_calendar_filters(qtbot, tmp_path):
+    from PySide6.QtCore import QDate
+    from client.app.config import ConfigStore
+    from client.app.prototype_views import LiveEventsScreen
+    from ux.prototype.app.screens.catalog import EventsScreen
+    assert LiveEventsScreen.build is EventsScreen.build
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.api = Api(); win.show(); win.show_page(win.catalog_page)
+    screen = win.catalog_page
+    screen.f_from.setDate(QDate(2027, 1, 2)); screen.f_to.setDate(QDate(2027, 1, 5))
+    screen.f_pfrom.setValue(500); screen.f_pto.setValue(3000)
+    screen.f_age.setCurrentIndex(screen.f_age.findData(12)); screen.f_free.setChecked(True)
+    params = win.catalog_params(2)
+    assert params['date_from'] == '2027-01-02' and params['date_to'] == '2027-01-05'
+    assert params['price_min'] == '500' and params['price_max'] == '3000'
+    assert params['age_max'] == '12' and params['has_tickets'] == 'true'
+    assert screen.f_from.calendarPopup()

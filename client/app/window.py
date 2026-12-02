@@ -630,51 +630,39 @@ class Window(QMainWindow):
         idx = self.reg_city.findData(current_city)
         if idx >= 0: self.reg_city.setCurrentIndex(idx)
         for key, name in [('city_id','cities'),('category_id','categories'),('interest_id','interests')]:
-            combo = self.filters[key]; combo.clear(); combo.addItem({'category_id':'Все категории','city_id':'Все города','interest_id':'Любой интерес'}[key], None)
+            combo = self.filters[key]; combo.blockSignals(True)
+            combo.clear(); combo.addItem({'category_id':'Все категории','city_id':'Все города','interest_id':'Любой интерес'}[key], None)
             for item in data.get(name, []): combo.addItem(item['name'], item['id'])
+            combo.blockSignals(False)
         self.load_events(1)
         self.load_saved_filters()
 
     def reset_filters(self):
-        self.search.clear()
-        for c in self.filters.values(): c.setCurrentIndex(0)
-        for field in self.filter_edits.values(): field.clear()
-        self.has_tickets.setChecked(False)
-        self.table_sort = []; self.sort.setCurrentIndex(0); self.load_events(1)
+        self.catalog_page.write_filters({})
+        self.saved_filters.setCurrentIndex(0)
+        self.table_sort = []
+        self.load_events(1)
 
     def catalog_params(self, page, *, focus_errors=True):
         if page < 1: return None
-        from datetime import date
-        from decimal import Decimal, InvalidOperation
-        errors = {}
-        values = {key: field.text().strip() for key, field in self.filter_edits.items()}
-        for key in ('date_from', 'date_to'):
-            if values[key]:
-                try: date.fromisoformat(values[key])
-                except ValueError: errors[key] = 'Введите дату ГГГГ-ММ-ДД'
-        if not errors and values['date_from'] and values['date_to'] and values['date_from'] > values['date_to']:
-            errors['date_from'] = 'Начало позже конца'
-        for key in ('price_min', 'price_max'):
-            if values[key]:
-                try:
-                    value = Decimal(values[key])
-                    if not value.is_finite() or value < 0: raise InvalidOperation
-                except InvalidOperation: errors[key] = 'Укажите неотрицательную цену'
-        if not errors and values['price_min'] and values['price_max'] and Decimal(values['price_min']) > Decimal(values['price_max']):
-            errors['price_min'] = 'Цена от больше цены до'
-        if values['age_max'] and (not values['age_max'].isascii() or not values['age_max'].isdigit() or int(values['age_max']) > 21):
-            errors['age_max'] = 'Возраст от 0 до 21'
-        for key, error in self.filter_errors.items(): error.setText(errors.get(key, ''))
-        if errors:
-            if focus_errors: next(self.filter_edits[key] for key in self.filter_edits if key in errors).setFocus()
+        f = self.catalog_page.read_filters()
+        if f['date_from'] and f['date_to'] and f['date_from'] > f['date_to']:
+            self.notice.setText('Начало периода позже конца.')
+            if focus_errors: self.catalog_page.f_from.setFocus()
             return None
-        params = {'page': page, 'sort': ','.join(self.table_sort) if self.table_sort else self.sort.currentData()}
-        if self.has_tickets.isChecked(): params['has_tickets'] = 'true'
-        if self.search.text().strip(): params['q'] = self.search.text().strip()
-        for key, combo in self.filters.items():
-            if combo.currentData() is not None: params[key] = combo.currentData()
-        for key, field in self.filter_edits.items():
-            if field.text().strip(): params[key] = field.text().strip()
+        if f['price_from'] is not None and f['price_to'] is not None and f['price_from'] > f['price_to']:
+            self.notice.setText('Цена от больше цены до.')
+            if focus_errors: self.catalog_page.f_pfrom.setFocus()
+            return None
+        sort = {'date':'start_at', 'rating':'-rating_avg', 'price':'price_min'}[f['sort']]
+        params = {'page': page, 'sort': ','.join(self.table_sort) if self.table_sort else sort}
+        for key in ('q', 'category_id', 'city_id', 'interest_id', 'venue_id', 'organizer_id'):
+            if f.get(key): params[key] = f[key]
+        for key in ('date_from','date_to'):
+            if f[key]: params[key] = f[key].isoformat()
+        for source, target in (('price_from','price_min'), ('price_to','price_max'), ('age','age_max')):
+            if f[source] is not None: params[target] = str(f[source])
+        if f['only_free']: params['has_tickets'] = 'true'
         return params
 
     def load_events(self, page, *, focus_errors=True):
@@ -682,18 +670,19 @@ class Window(QMainWindow):
         params = self.catalog_params(page, focus_errors=focus_errors)
         if params is None: return
         if self.catalog_task: self.catalog_task.cancel()
-        self.results_current = False; self.export_button.setEnabled(False); self.pager.setEnabled(False)
-        self.result_info.setText('Загрузка…')
+        self.results_current = False
+        self.pager.setEnabled(False); self.result_info.setText('Загрузка…')
         def failed(problem):
             self.result_info.setText('Не удалось загрузить каталог. Если ниже есть результаты, это прежний список; повторите поиск.')
-            self.pager._apply_confirmed(); self.pager.setEnabled(True)
-            for key, error in self.filter_errors.items(): error.setText(problem.fields.get(key, ''))
+            self.pager.set_total(self.pager.total, self.page); self.pager.setEnabled(True)
         api = self.api
         self.catalog_task = self.run_async(lambda: api.request('GET','/events',params=params), self.render_events, failure=failed)
 
     def load_saved_filters(self):
         if self.saved_filters_task: self.saved_filters_task.cancel()
+        self.saved_filters.blockSignals(True)
         self.saved_filters.clear(); self.saved_filters.addItem('Мои фильтры', None)
+        self.saved_filters.blockSignals(False)
         if not self.api or not self.api.tokens: return
         def loaded(items):
             for item in items:
@@ -704,103 +693,99 @@ class Window(QMainWindow):
             lambda: api.request('GET', '/me/filters', params={'screen': 'events'}, authenticated=True),
             loaded, message='Загрузка сохранённых фильтров…')
 
-    def save_filter(self):
+    def open_save_filter_dialog(self):
         if not self.api or not self.api.tokens:
             self.notice.setText('Для сохранения фильтра войдите в аккаунт.'); return
-        name = self.saved_name.text().strip()
+        if self.catalog_params(1) is None: return
+        from ux.prototype.app.screens.catalog import save_filter_dialog
+        dlg = save_filter_dialog(self.catalog_page.ctx, {'filters': self.catalog_page.read_filters()})
+        self.filter_dialog = dlg
+        dlg.show_modal()
+
+    def save_filter(self, name, on_saved=None):
+        if not self.api or not self.api.tokens:
+            self.notice.setText('Для сохранения фильтра войдите в аккаунт.'); return
+        name = name.strip()
         if not name:
-            self.notice.setText('Введите название фильтра.'); self.saved_name.setFocus(); return
+            self.notice.setText('Введите название фильтра.'); return
         params = self.catalog_params(1)
         if params is None: return
-        params.pop('page'); params.pop('page_size', None)
+        params.pop('page')
         payload = {'name': name, 'screen': 'events', 'filter_params': params, 'is_default': False}
         def saved(_):
-            self.saved_name.clear(); self.load_saved_filters()
+            if on_saved: on_saved()
+            self.load_saved_filters()
         self.run_async(lambda: self.api.request('POST', '/me/filters', payload=payload, authenticated=True),
                        saved, message='Сохранение фильтра…', exclusive=True)
 
     def apply_filter(self):
+        from datetime import date
         item = self.saved_filters.currentData()
-        if not isinstance(item, dict) or not isinstance(item.get('filter_params'), dict):
-            self.notice.setText('Выберите сохранённый фильтр.'); return
-        params = item['filter_params']
-        self.search.setText(str(params.get('q') or ''))
-        for key, combo in self.filters.items():
-            target = params.get(key)
-            index = next((i for i in range(combo.count()) if str(combo.itemData(i)) == str(target)), 0)
-            combo.setCurrentIndex(index)
-        for key, field in self.filter_edits.items():
-            value = params.get(key); field.setText('' if value is None else str(value))
-        self.has_tickets.setChecked(str(params.get('has_tickets', '')).lower() == 'true')
-        sort = params.get('sort') or 'start_at'
-        index = self.sort.findData(sort)
-        self.table_sort = [] if index >= 0 else [x for x in str(sort).split(',') if x.lstrip('-') in ('title', 'start_at', 'price_min', 'rating_avg')]
-        self.sort.setCurrentIndex(max(0, index)); self.load_events(1)
+        if not isinstance(item, dict) or not isinstance(item.get('filter_params'), dict): return
+        p = item['filter_params']
+        def parsed_date(key):
+            try: return date.fromisoformat(str(p[key])) if p.get(key) else None
+            except ValueError: return None
+        f = {'q': p.get('q', ''), 'category_id': p.get('category_id'), 'city_id': p.get('city_id'),
+             'interest_id': p.get('interest_id'), 'date_from': parsed_date('date_from'), 'date_to': parsed_date('date_to'),
+             'price_from': int(p.get('price_min') or 0), 'price_to': int(p.get('price_max') or 0),
+             'age': int(p['age_max']) if p.get('age_max') is not None else None,
+             'only_free': str(p.get('has_tickets', '')).lower() == 'true',
+             'sort': {'start_at':'date','-rating_avg':'rating','price_min':'price'}.get(p.get('sort'), 'date')}
+        self.catalog_page.write_filters(f)
+        self.table_sort = []
+        self.load_events(1)
 
     def delete_filter(self):
         item = self.saved_filters.currentData()
-        if not self.api or not self.api.tokens:
-            self.notice.setText('Для удаления фильтра войдите в аккаунт.'); return
-        if not isinstance(item, dict) or not isinstance(item.get('id'), int):
-            self.notice.setText('Выберите сохранённый фильтр.'); return
-        if QMessageBox.question(self, 'Удалить фильтр', 'Удалить выбранный сохранённый фильтр?') != QMessageBox.Yes:
-            return
+        if not self.api or not self.api.tokens or not isinstance(item, dict) or not isinstance(item.get('id'), int): return
+        if QMessageBox.question(self, 'Удалить фильтр', 'Удалить выбранный сохранённый фильтр?') != QMessageBox.Yes: return
         self.run_async(lambda: self.api.request('DELETE', f"/me/filters/{item['id']}", authenticated=True),
                        lambda _: self.load_saved_filters(), message='Удаление фильтра…', exclusive=True)
 
     def render_events(self, data):
-        while self.result_layout.count():
-            item = self.result_layout.takeAt(0)
-            if item.widget(): item.widget().deleteLater()
-        self.results_current = True; self.export_button.setEnabled(self.catalog_view.currentIndex() == 1 and bool(data['items']))
-        self.page = data['page']; self.pages = data['pages']
-        self.pager.set_data(data['total'], self.pages, self.page, data.get('page_size')); self.pager.setEnabled(True)
+        self.results_current = True
+        self.page, self.pages = data['page'], data['pages']
+        self.pager.size = data.get('page_size') or self.pager.size
+        self.pager.set_total(data['total'], self.page); self.pager.setEnabled(True)
         self.result_info.setText(f"Найдено: {data['total']}" if data['total'] else 'По вашему запросу ничего не найдено.')
-        zones = {x['id']: x.get('timezone') for x in self.dictionaries.get('cities', [])}
-        self.event_table.setRowCount(0)
-        if not data['items']:
-            self.result_layout.addWidget(empty_state('Ничего не найдено',
-                                                      'Измените условия поиска или сбросьте фильтры.',
-                                                      action=button('Сбросить фильтры', self.reset_filters, 'secondary')))
-        for item in data['items']:
-            title = item.get('title') or 'Без названия'
-            event_card = EventCard(item, zones.get(item.get('city_id')), self.open_event)
-            self.result_layout.addWidget(event_card)
-            row = self.event_table.rowCount(); self.event_table.insertRow(row)
-            values = [title, moment(item.get('start_at'), zones.get(item.get('city_id'))), item.get('city_name') or 'Не указан',
-                      price(item.get('price_min'), item.get('price_max')), str(item.get('rating_avg') if item.get('rating_avg') is not None else 'Нет оценок')]
-            for column, value in enumerate(values):
-                cell = QTableWidgetItem(str(value)); cell.setToolTip(str(value))
-                cell.setData(Qt.UserRole, item['id']); self.event_table.setItem(row, column, cell)
-        self.event_table.resizeRowsToContents()
-        self.result_layout.invalidate(); self.results.updateGeometry()
+        screen = self.catalog_page
+        screen.results = [screen.db.event(x) for x in data['items']]
+        screen.render()
+        if screen.mode == 'cards' and screen.results:
+            self.results = screen.box.layout().itemAt(0).widget()
+            self.result_layout = self.results.layout()
 
-    def catalog_sort_changed(self, _index):
-        self.table_sort = []
-        self.load_events(1)
+    def configure_live_event_table(self, table):
+        self.event_table = table
+        table.horizontalHeader().sectionClicked.disconnect(table._on_header)
+        table.horizontalHeader().sectionClicked.connect(self.sort_event_column)
+        table.setContextMenuPolicy(Qt.NoContextMenu)  # встроенный прототипный CSV не защищает от формул
+        table.setWordWrap(True)
+        table.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        table.horizontalHeader().sectionResized.connect(lambda *_: table.resizeRowsToContents())
+        table.resizeRowsToContents()
 
     def sort_event_column(self, column):
-        keys = {0: 'title', 1: 'start_at', 3: 'price_min', 4: 'rating_avg'}
+        keys = {0: 'title', 2: 'start_at', 5: 'price_min', 6: 'rating_avg'}
         key = keys.get(column)
         if key is None: return
         shift = bool(QGuiApplication.keyboardModifiers() & Qt.ShiftModifier)
-        active = self.table_sort or ([self.sort.currentData()] if shift and self.sort.currentData() else [])
+        active = self.table_sort
         current = next((s for s in active if s.lstrip('-') == key), None)
         reverse = current is not None and not current.startswith('-')
         remaining = [s for s in active if s.lstrip('-') != key] if shift else []
         self.table_sort = remaining + [('-' if reverse else '') + key]
         self.load_events(1)
 
-    def open_event_row(self, row, _column):
-        cell = self.event_table.item(row, 0)
-        if cell is not None: self.open_event(cell.data(Qt.UserRole))
-
     def export_selected_events(self):
         import csv
         if not self.results_current:
             self.notice.setText('Обновите каталог перед экспортом.'); return
-        rows = sorted({index.row() for index in self.event_table.selectionModel().selectedRows()})
-        if not rows: rows = list(range(self.event_table.rowCount()))
+        table = getattr(self, 'event_table', None)
+        if table is None: return
+        rows = sorted({index.row() for index in table.selectionModel().selectedRows()})
+        if not rows: rows = list(range(table.rowCount()))
         if not rows:
             self.notice.setText('Нет строк для экспорта.'); return
         path, _ = QFileDialog.getSaveFileName(self, 'Экспорт выбранных строк', '', 'CSV (*.csv)')
@@ -808,10 +793,9 @@ class Window(QMainWindow):
         try:
             with open(path, 'w', encoding='utf-8-sig', newline='') as stream:
                 writer = csv.writer(stream)
-                writer.writerow([self.event_table.horizontalHeaderItem(c).text() for c in range(self.event_table.columnCount())])
+                writer.writerow([table.horizontalHeaderItem(c).text() for c in range(table.columnCount())])
                 for row in rows:
-                    values = [self.event_table.item(row, c).text() for c in range(self.event_table.columnCount())]
-                    # Не исполнять формулы, начинающиеся с небезопасных символов, в таблицах.
+                    values = [table.item(row, c).text() for c in range(table.columnCount())]
                     writer.writerow([("'" + x) if x.lstrip().startswith(('=', '+', '-', '@')) else x for x in values])
             self.notice.setText('Строки текущей страницы сохранены в CSV.')
         except OSError:
