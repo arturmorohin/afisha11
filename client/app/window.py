@@ -42,6 +42,7 @@ def edit(name, password=False):
         'server_url': 'Адрес сервера', 'login': 'Логин или e-mail', 'password': 'Пароль',
         'register_login': 'Регистрация: логин', 'register_email': 'Регистрация: e-mail',
         'register_full_name': 'Регистрация: имя и фамилия', 'register_password': 'Регистрация: пароль',
+        'register_confirm': 'Регистрация: повтор пароля', 'confirm_password': 'Повтор нового пароля',
         'totp_code': 'Код двухфакторной проверки', 'setup_code': 'Код подключения двухфакторной проверки',
         'current_password': 'Текущий пароль', 'new_password': 'Новый пароль', 'search': 'Поиск мероприятий',
         'date_from': 'Дата с, год месяц день', 'date_to': 'Дата по, год месяц день',
@@ -459,7 +460,7 @@ class Window(QMainWindow):
     def authenticated(self, data):
         self.challenge = ''
         self.login_password.clear()
-        self.reg_password.clear()
+        self.reg_password.clear(); self.reg_confirm.clear()
         user = data.get('user') or {}
         self.identity.setText(str(user.get('full_name') or user.get('login') or 'Пользователь'))
         self.login_button.hide(); self.logout_button.show()
@@ -486,7 +487,10 @@ class Window(QMainWindow):
         data = {name: widgets[0].text() for name, widgets in self.reg_inputs.items()}
         errors = register_errors(data)
         self.set_field_errors(self.reg_inputs, errors)
+        mismatch = not self.reg_confirm.text() or self.reg_confirm.text() != data['password']
+        self.reg_confirm_error.setText('Пароли не совпадают' if mismatch else '')
         if errors: return
+        if mismatch: self.reg_confirm.setFocus(); return
         self.run_async(lambda: self.api.register(data), self.authenticated,
                        failure=lambda problem: self.set_field_errors(self.reg_inputs, problem.fields), message='Регистрация…', exclusive=True)
 
@@ -516,14 +520,17 @@ class Window(QMainWindow):
         error = password_error(new)
         self.current_password_error.setText('' if old else 'Введите текущий пароль.')
         self.new_password_error.setText(error)
+        mismatch = not self.confirm_password.text() or self.confirm_password.text() != new
+        self.confirm_password_error.setText('Пароли не совпадают' if mismatch else '')
         if not old or error: return
+        if mismatch: self.confirm_password.setFocus(); return
         def field_errors(problem):
             self.current_password_error.setText(problem.fields.get('current_password', ''))
             self.new_password_error.setText(problem.fields.get('new_password', ''))
             if problem.fields.get('current_password'): self.current_password.setFocus()
             elif problem.fields.get('new_password'): self.new_password.setFocus()
         def done(_):
-            self.current_password.clear(); self.new_password.clear()
+            self.current_password.clear(); self.new_password.clear(); self.confirm_password.clear()
             if self.pending_setup:
                 self.restricted = 'setup'; self.begin_setup()
             else:
@@ -564,7 +571,7 @@ class Window(QMainWindow):
         self.identity.setText('Гость'); self.logout_button.hide(); self.login_button.show(); self.restricted = ''
         self.challenge = ''; self.pending_setup = False
         self.code_input.clear(); self.setup_code.clear(); self.setup_secret.clear()
-        self.current_password.clear(); self.new_password.clear()
+        self.current_password.clear(); self.new_password.clear(); self.confirm_password.clear()
         self.saved_filters.clear(); self.saved_filters.addItem('Мои фильтры', None)
 
     def logout(self):

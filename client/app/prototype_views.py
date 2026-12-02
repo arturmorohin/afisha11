@@ -80,9 +80,11 @@ class LiveRegisterScreen(RegisterScreen):
             c.reg_inputs[name] = (field, error); fields.append(api_field(caption, field, error, hint))
         c.reg_password = c.reg_inputs['password'][0]
         strength = StrengthBar(); c.reg_password.textChanged.connect(strength.set_password)
+        c.reg_confirm = edit('register_confirm', True); c.reg_confirm_error = label('', 'error')
+        confirm = api_field('Повтор пароля *', c.reg_confirm, c.reg_confirm_error)
         submit = button('Создать аккаунт', c.submit_register); submit.setMinimumHeight(38); submit.setObjectName('btn_create')
         to_login = button('Уже есть аккаунт? Войти', c.show_login, 'link'); to_login.setObjectName('btn_to_login')
-        form = card(*fields, strength, submit, row(STRETCH, to_login, STRETCH), spacing=10, margins=24)
+        form = card(*fields, strength, confirm, submit, row(STRETCH, to_login, STRETCH), spacing=10, margins=24)
         self.outer.addWidget(col(lbl('АФИША 11', 'brand', align=Qt.AlignCenter),
                                  lbl('Создание аккаунта', 'h2', align=Qt.AlignCenter), 8, form, spacing=4))
         self.outer.addStretch(1)
@@ -124,14 +126,16 @@ class LivePasswordChangeScreen(PasswordChangeScreen):
         c = self.ctx.controller
         self.outer.setContentsMargins(24, 40, 24, 24)
         c.current_password = edit('current_password', True); c.new_password = edit('new_password', True)
+        c.confirm_password = edit('confirm_password', True); c.confirm_password_error = label('', 'error')
         c.current_password_error = label('', 'error'); c.new_password_error = label('', 'error')
         current = api_field('Текущий пароль', c.current_password, c.current_password_error)
         new = api_field('Новый пароль', c.new_password, c.new_password_error,
                         'Минимум 8 символов, заглавные и строчные буквы, цифра')
         strength = StrengthBar(); c.new_password.textChanged.connect(strength.set_password)
+        confirm = api_field('Повтор пароля', c.confirm_password, c.confirm_password_error)
         save = button('Сохранить пароль', c.submit_password); save.setMinimumHeight(38); save.setObjectName('btn_save_password')
         form = card(note('Для продолжения необходимо сменить временный пароль.', 'warning'),
-                    current, new, strength, row(save, STRETCH), spacing=10, margins=24)
+                    current, new, strength, confirm, row(save, STRETCH), spacing=10, margins=24)
         self.outer.addWidget(col(lbl('АФИША 11', 'brand', align=Qt.AlignCenter),
                                  lbl('Смена пароля', 'h2', align=Qt.AlignCenter), 8, form, spacing=4))
         self.outer.addStretch(1); self.bind('password_change.save', save)

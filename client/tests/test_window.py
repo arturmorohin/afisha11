@@ -128,6 +128,7 @@ def test_server_422_fields_preserve_registration_input(qtbot, tmp_path):
     win.api = Reject(); win.show(); win.show_register()
     values = {'login': 'sample_user', 'email': 'sample@example.test', 'full_name': 'Имя Фамилия', 'password': 'Пароль123'}
     for name, value in values.items(): win.reg_inputs[name][0].setText(value)
+    win.reg_confirm.setText(values['password'])
     win.submit_register()
     qtbot.waitUntil(lambda: win.reg_inputs['email'][1].text() == 'Адрес занят', timeout=5000)
     assert {name: widgets[0].text() for name, widgets in win.reg_inputs.items()} == values
@@ -568,7 +569,7 @@ def test_auth_views_derive_from_prototype_and_use_live_navigation(qtbot, tmp_pat
     assert all((login, register, code, password))
     assert all(screen.maximumWidth() == 560 for screen in (login, register, code, password))
     assert len(login.findChildren(Field)) == 2
-    assert len(register.findChildren(Field)) == 4 and register.findChild(StrengthBar)
+    assert len(register.findChildren(Field)) == 5 and register.findChild(StrengthBar)
     assert code.findChild(Field) and password.findChild(StrengthBar)
     qtbot.mouseClick(login.binds['login.register'], Qt.LeftButton)
     assert win.stack.currentWidget() is win.register_page
@@ -705,4 +706,36 @@ def test_unbroken_long_text_does_not_force_detail_or_card_width(qtbot, tmp_path)
     qtbot.waitUntil(lambda: win.detail_title.height() >= win.detail_title.heightForWidth(win.detail_title.width()), timeout=5000)
     qtbot.waitUntil(lambda: win.detail_description.height() >= win.detail_description.heightForWidth(win.detail_description.width()), timeout=5000)
     assert win.detail_description.text() == long
+    qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
+
+
+def test_password_confirmations_are_local_and_preserve_api_payload(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    class Capture(Api):
+        def __init__(self): self.sent = []
+        def register(self, data):
+            self.sent.append(('register', dict(data)))
+            return {'user': {'login': data['login']}}
+        def request(self, method, path, **kwargs):
+            if path == '/auth/password':
+                self.sent.append(('password', kwargs['payload']))
+                return {}
+            return super().request(method, path, **kwargs)
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.show(); api = Capture(); win.api = api; win.show_register()
+    values = {'login': 'sample_user', 'email': 'sample@example.test', 'full_name': 'Имя Фамилия', 'password': 'Пароль123'}
+    for name, value in values.items(): win.reg_inputs[name][0].setText(value)
+    win.reg_confirm.setText('Не совпадает'); win.submit_register()
+    assert win.reg_confirm_error.text() and api.sent == []
+    win.reg_confirm.setText(values['password']); win.submit_register()
+    qtbot.waitUntil(lambda: bool(api.sent), timeout=5000)
+    assert api.sent[0] == ('register', values)
+    qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
+    win.show_page(win.password_page)
+    win.current_password.setText('Старый123'); win.new_password.setText('Новый123')
+    win.confirm_password.setText('Другой123'); win.submit_password()
+    assert win.confirm_password_error.text() and len(api.sent) == 1
+    win.confirm_password.setText('Новый123'); win.submit_password()
+    qtbot.waitUntil(lambda: len(api.sent) == 2, timeout=5000)
+    assert api.sent[1] == ('password', {'current_password': 'Старый123', 'new_password': 'Новый123'})
     qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
