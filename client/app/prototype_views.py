@@ -5,6 +5,8 @@
 рабочем пути не используются. API/сессия принадлежат контроллеру.
 """
 from types import SimpleNamespace
+from decimal import Decimal, InvalidOperation
+import re
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFormLayout, QFrame, QHBoxLayout,
@@ -183,6 +185,15 @@ class LivePageBar(PageBar):
         self.next.setEnabled(self.api_pages > 0 and self.page < self.api_pages); self.lay.addWidget(self.next)
 
 
+def numeric_table_key(text):
+    """Числа, отформатированные для экрана, сортируются численно, не по строкам."""
+    match = re.match(r'^\d+(?:\.\d+)?', str(text))
+    if match:
+        try: return (False, Decimal(match.group()))
+        except InvalidOperation: pass
+    return (True, Decimal(0))
+
+
 class TicketTable(DataTable):
     """DataTable F07: перенос длинных ячеек и прокрутка вместо обрезания.
 
@@ -190,8 +201,8 @@ class TicketTable(DataTable):
     поскольку он не защищён от формул CSV. Сортировка остаётся локальной.
     """
     def __init__(self):
-        super().__init__([Col('name', 'Тип билета', 0), Col('price', 'Цена', 110, 'r'),
-                          Col('left', 'Осталось', 100, 'r'), Col('state', 'Статус', 150)],
+        super().__init__([Col('name', 'Тип билета', 0), Col('price', 'Цена', 110, 'r', sort=numeric_table_key),
+                          Col('left', 'Осталось', 100, 'r', sort=numeric_table_key), Col('state', 'Статус', 150)],
                          multi_sort=False, min_stretch=190)
         self.setWordWrap(True)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)

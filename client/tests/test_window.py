@@ -614,6 +614,11 @@ def test_ticket_table_long_content_wraps_and_can_scroll(qtbot):
     table.set_ticket_rows([(str(i) + long, '12.00 ₽', '1', 'В продаже') for i in range(40)])
     qtbot.waitUntil(lambda: table.height() == 720, timeout=5000)
     assert table.verticalScrollBar().maximum() > 0
+    table.set_ticket_rows([('A', '300.00 ₽', '11', 'В продаже'), ('B', '12.00 ₽', '3', 'В продаже')])
+    table.sort_by(1)
+    assert table.item(0, 0).text() == 'B'
+    table.sort_by(2)
+    assert table.item(0, 0).text() == 'B'
 
 
 def test_both_themes_block_one_layout_and_long_detail(qtbot, tmp_path):
