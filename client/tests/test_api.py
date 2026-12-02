@@ -107,3 +107,36 @@ def test_logout_surfaces_keyring_delete_failure():
     with pytest.raises(Problem) as caught:
         api.logout()
     assert api.tokens is None and 'хранилищ' in caught.value.detail
+
+
+def test_mutation_does_not_retry_after_refresh():
+    v = Vault()
+    t = Transport([Reply(401, {}), Reply(200, pair('new-a', 'new-r'))])
+    api = ApiClient('https://example.test', vault=v, transport=t)
+    api.tokens = pair()
+    with pytest.raises(Problem) as caught:
+        api.request('POST', '/auth/password', payload={'current_password': 'old', 'new_password': 'new'}, authenticated=True)
+    assert caught.value.code == 'manual_retry_required'
+    assert len(t.calls) == 2 and t.calls[1][1].endswith('/auth/refresh')
+    assert api.tokens['access_token'] == 'new-a'
+
+
+def test_problem_cannot_echo_password_tokens_and_totp():
+    supplied = {'password': 'secret-sample-unique', 'code': '328173'}
+    t = Transport([Reply(422, {'title': 'secret-sample-unique', 'detail': 'secret-sample-unique 328173',
+                               'request_id': '328173', 'errors': [{'field': 'password', 'message': 'secret-sample-unique'}]})])
+    api = ApiClient('https://example.test', vault=Vault(), transport=t)
+    with pytest.raises(Problem) as caught:
+        api.request('POST', '/x', payload=supplied)
+    result = repr(caught.value) + str(caught.value) + str(caught.value.fields)
+    assert 'secret-sample-unique' not in result and '328173' not in result
+
+
+def test_problem_cannot_echo_bearer_token():
+    token = 'unique-access-token-example'
+    t = Transport([Reply(403, {'detail': f'Bearer {token}'})])
+    api = ApiClient('https://example.test', vault=Vault(), transport=t)
+    api.tokens = pair(access=token)
+    with pytest.raises(Problem) as caught:
+        api.request('GET', '/x')
+    assert token not in repr(caught.value) and token not in str(caught.value)

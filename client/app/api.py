@@ -112,19 +112,25 @@ class ApiClient:
         self.user = None
 
     @staticmethod
-    def _problem(response):
+    def _problem(response, secrets=()):
         try:
             data = response.json()
         except (ValueError, requests.exceptions.JSONDecodeError):
             data = {}
         if not isinstance(data, dict):
             data = {}
+        def safe(value):
+            result = str(value or '')
+            for secret in secrets:
+                if secret:
+                    result = result.replace(secret, '[скрыто]')
+            return result
         errors = data.get('errors') or []
-        fields = {str(e.get('field')): str(e.get('message', 'Ошибка')) for e in errors
+        fields = {safe(e.get('field')): safe(e.get('message', 'Ошибка')) for e in errors
                   if isinstance(e, dict) and e.get('field')}
-        return Problem(response.status_code, str(data.get('title') or 'Ошибка сервера'),
-                       str(data.get('detail') or ''), str(data.get('request_id') or response.headers.get('X-Request-ID') or ''),
-                       str(data.get('code') or ''), fields)
+        return Problem(response.status_code, safe(data.get('title') or 'Ошибка сервера'),
+                       safe(data.get('detail') or ''), safe(data.get('request_id') or response.headers.get('X-Request-ID') or ''),
+                       safe(data.get('code') or ''), fields)
 
     def _send(self, method, path, *, payload=None, params=None, token=None):
         if not path.startswith('/') or path.startswith('//'):
@@ -141,7 +147,19 @@ class ApiClient:
         except requests.RequestException:
             raise Problem(detail='Не удалось подключиться к серверу или проверить его сертификат.') from None
         if not 200 <= response.status_code < 300:
-            raise self._problem(response)
+            sensitive = {'password', 'current_password', 'new_password', 'refresh_token', 'access_token', 'challenge_token', 'code'}
+            secrets = [token] if token else []
+            def collect(value):
+                if isinstance(value, dict):
+                    for key, item in value.items():
+                        if key in sensitive and isinstance(item, str):
+                            secrets.append(item)
+                        else:
+                            collect(item)
+                elif isinstance(value, list):
+                    for item in value: collect(item)
+            collect(payload)
+            raise self._problem(response, secrets)
         if response.status_code == 204:
             return None
         try:
@@ -198,6 +216,9 @@ class ApiClient:
                 if exc.status != 401 or not token:
                     raise
             self._refresh()
+            if method.upper() not in {'GET', 'HEAD', 'OPTIONS'}:
+                raise Problem(401, 'Сеанс обновлён', 'Действие автоматически не повторялось. Проверьте состояние и повторите вручную.',
+                              code='manual_retry_required')
             return self._send(method, path, payload=payload, params=params, token=self.tokens['access_token'])
 
     def clear(self):
