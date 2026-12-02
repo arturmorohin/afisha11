@@ -18,7 +18,7 @@ class Api:
             return {'page': 1, 'pages': 1, 'total': 1, 'items': [{'id': 17, 'title': 'Тестовый концерт',
                 'start_at': '2026-12-15T14:00:00Z', 'city_id': 1, 'city_name': 'Город', 'price_min': '300.00'}]}
         if path == '/events/17/ticket-types':
-            return {'event_id': 17, 'items': [{'name': 'Стандарт', 'price': '300', 'quantity_available': 3, 'sale_status': 'on_sale'}]}
+            return {'event_id': 17, 'items': [{'name': 'Стандарт', 'price': '300', 'quantity_total': 10, 'quantity_available': 3, 'sale_status': 'on_sale'}]}
         if path == '/events/17/reviews':
             return {'items': [], 'page': 1, 'pages': 0, 'total': 0}
         if path == '/events/17/weather':
@@ -56,6 +56,7 @@ def test_catalog_and_detail_components(qtbot, tmp_path):
     assert 'состояние неизвестно' in win.detail_text.text()
     qtbot.waitUntil(lambda: 'Стандарт' in win.detail_tickets.text(), timeout=5000)
     assert '300.00 ₽' in win.detail_tickets.text() and 'Пока нет опубликованных отзывов' in win.detail_reviews.text()
+    assert 'Доступно 3 из 10' in win.ticket_stock_text.text() and win.ticket_stock_bar.value() == 3
     qtbot.waitUntil(lambda: 'Прогноз пока недоступен' in win.detail_weather.text(), timeout=5000)
 
 

@@ -45,3 +45,11 @@ def test_event_status_does_not_infer_purchase_or_missing_state():
     assert 'Мероприятие отменено' in event_detail({'status': 'cancelled', 'can_buy': False})
     assert 'Покупка: недоступна' in event_detail({'can_buy': False})
     assert 'Покупка: неизвестно' in event_detail({})
+
+
+def test_stock_does_not_confuse_reservations_with_sold_tickets():
+    from client.app.formatting import ticket_stock
+    assert ticket_stock({'items': [{'quantity_total': 10, 'quantity_available': 4}, {'quantity_total': 2, 'quantity_available': 0}]}) == (4, 12)
+    assert ticket_stock({'items': []}) is None
+    assert ticket_stock({'items': [{'quantity_total': 10, 'quantity_available': 11}]}) is None
+    assert ticket_stock({'items': [{'quantity_total': True, 'quantity_available': 1}]}) is None

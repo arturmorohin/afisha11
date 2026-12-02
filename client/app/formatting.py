@@ -95,6 +95,20 @@ def ticket_details(data):
     return '\n'.join(lines) if lines else 'Сведения о билетах недоступны.'
 
 
+
+def ticket_stock(data):
+    """Остаток с учётом резерва, а не число продаж."""
+    if not isinstance(data, dict) or not isinstance(data.get('items'), list) or not data['items']:
+        return None
+    total = available = 0
+    for item in data['items']:
+        if not isinstance(item, dict): return None
+        t, a = item.get('quantity_total'), item.get('quantity_available')
+        if type(t) is not int or type(a) is not int or not 0 <= a <= t:
+            return None
+        total += t; available += a
+    return available, total
+
 def review_details(data, zone=None):
     if not isinstance(data, dict) or not isinstance(data.get('items'), list):
         return 'Отзывы недоступны.'

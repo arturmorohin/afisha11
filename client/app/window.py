@@ -10,7 +10,7 @@ from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
 from .operations import Operations
 from .media import external_https, fetch_poster, map_tile, map_url
-from .formatting import moment, price, event_detail, ticket_details, review_details, reviews_summary, weather_details, pagination_text
+from .formatting import moment, price, event_detail, ticket_details, ticket_stock, review_details, reviews_summary, weather_details, pagination_text
 from .validation import password_error, register_errors
 from .worker import start
 
@@ -775,6 +775,9 @@ class Window(QMainWindow):
         self.detail_text = label(''); self.detail_text.setObjectName('event_detail'); details.addWidget(self.detail_text)
         self.source_button = button('Открыть источник в браузере', self.open_event_source, 'secondary'); details.addWidget(self.source_button)
         details.addWidget(label('Билеты', 'h2')); self.detail_tickets = label(''); details.addWidget(self.detail_tickets)
+        self.ticket_stock_text = label(''); details.addWidget(self.ticket_stock_text)
+        self.ticket_stock_bar = QProgressBar(); self.ticket_stock_bar.setAccessibleName('Доступный остаток билетов с учётом резерва')
+        self.ticket_stock_bar.setTextVisible(False); self.ticket_stock_bar.hide(); details.addWidget(self.ticket_stock_bar)
         details.addWidget(label('Отзывы', 'h2')); self.detail_review_summary = label(''); details.addWidget(self.detail_review_summary)
         self.review_histogram = QWidget(); histogram = QFormLayout(self.review_histogram); self.review_bars = {}
         for stars in range(5, 0, -1):
@@ -816,6 +819,7 @@ class Window(QMainWindow):
         self.review_page = 1; self.review_pages = 0; self.review_page_label.clear()
         self.review_prev.setEnabled(False); self.review_next.setEnabled(False)
         self.detail_title.setText('Загрузка…'); self.detail_text.clear()
+        self.ticket_stock_text.clear(); self.ticket_stock_bar.hide()
         self.detail_tickets.setText('Загрузка…'); self.detail_reviews.setText('Загрузка…'); self.detail_weather.setText('Загрузка…')
         api = self.api
         def failed(problem):
@@ -868,6 +872,15 @@ class Window(QMainWindow):
                 if problem.request_id: text += ' Номер запроса: ' + problem.request_id
                 return text
             self.detail_tickets.setText(unavailable(tickets) if isinstance(tickets, Problem) else ticket_details(tickets))
+            stock = None if isinstance(tickets, Problem) else ticket_stock(tickets)
+            if stock is None:
+                self.ticket_stock_text.setText('Общий остаток неизвестен.'); self.ticket_stock_bar.hide()
+            else:
+                available, total = stock
+                self.ticket_stock_text.setText(f'Доступно {available} из {total} билетов активных типов (с учётом резерва).')
+                self.ticket_stock_bar.setRange(0, max(1, min(total, 2147483647)))
+                self.ticket_stock_bar.setValue(min(available, self.ticket_stock_bar.maximum()))
+                self.ticket_stock_bar.show()
             if isinstance(reviews, Problem):
                 self.detail_reviews.setText(unavailable(reviews))
             else:
