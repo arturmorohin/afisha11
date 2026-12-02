@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridL
                                QAbstractItemView, QFileDialog, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ux.prototype.app import theme
-from ux.prototype.app.widgets.basic import FlowLayout, CardGrid, ClickableFrame, Poster, card, col, row, line_edit
+from ux.prototype.app.widgets.basic import FlowLayout, CardGrid, ClickableFrame, Poster, STRETCH, card, col, row, line_edit
 from ux.prototype.app.screens.common import TwoCol
 from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
@@ -435,7 +435,7 @@ class Window(QMainWindow):
         self.login_name = edit('login'); self.login_name.setPlaceholderText('Логин или e-mail')
         self.login_password = edit('password', True); self.login_password.setPlaceholderText('Пароль')
         self.login_name_error = label('', 'error'); self.login_password_error = label('', 'error')
-        actions = row(button('Регистрация', self.show_register, 'accent'),
+        actions = row(button('Регистрация', self.show_register, 'accent'), STRETCH,
                       button('Войти как гость', self.show_catalog, 'secondary'), spacing=8)
         form = card(form_field('Логин', self.login_name, self.login_name_error),
                     form_field('Пароль', self.login_password, self.login_password_error),
