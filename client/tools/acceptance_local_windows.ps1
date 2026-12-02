@@ -13,6 +13,9 @@ $report = [ordered]@{ kind='local'; head=$ExpectedHead; python=$VenvPython; unit
 $stage = 'REVISION'; $reason = 'NOT_RUN'
 $oldAuto=$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD; $oldOpts=$env:PYTEST_ADDOPTS; $oldCounts=$env:AFISHA_TEST_COUNTS_PATH; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG; $oldQtApi=$env:PYTEST_QT_API
 function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
+    # PS 5.1 может превращать stderr native-процесса в PowerShell error.
+    # Не прерывать чтение JUnit/counts; решение принимается по exit code.
+    $ErrorActionPreference = 'Continue'
     $counts = Join-Path $work "$Name-counts.json"; $junit = Join-Path $work "$Name.xml"; $summary = Join-Path $work "$Name-summary.json"
     $env:AFISHA_TEST_COUNTS_PATH = $counts
     $argsTest = @('-m','pytest','-q','-ra','-p','client.tools.pytest_counts')
