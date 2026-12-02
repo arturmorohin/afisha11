@@ -448,7 +448,8 @@ class Window(QMainWindow):
             return
         if not self.show_page(self.catalog_page): return
         if not self.dictionaries:
-            self.run_async(lambda: self.api.request('GET','/dictionaries'), self.set_dictionaries)
+            api = self.api
+            self.run_async(lambda: api.request('GET','/dictionaries'), self.set_dictionaries)
         else:
             self.load_events(1)
             self.load_saved_filters()
@@ -511,7 +512,8 @@ class Window(QMainWindow):
         def failed(problem):
             self.result_info.setText('Не удалось загрузить каталог. Если ниже есть результаты, это прежний список; повторите поиск.')
             for key, error in self.filter_errors.items(): error.setText(problem.fields.get(key, ''))
-        self.catalog_task = self.run_async(lambda: self.api.request('GET','/events',params=params), self.render_events, failure=failed)
+        api = self.api
+        self.catalog_task = self.run_async(lambda: api.request('GET','/events',params=params), self.render_events, failure=failed)
 
     def load_saved_filters(self):
         if self.saved_filters_task: self.saved_filters_task.cancel()
@@ -521,8 +523,9 @@ class Window(QMainWindow):
             for item in items:
                 if isinstance(item, dict) and item.get('id') is not None:
                     self.saved_filters.addItem(str(item.get('name') or 'Без названия'), item)
+        api = self.api
         self.saved_filters_task = self.run_async(
-            lambda: self.api.request('GET', '/me/filters', params={'screen': 'events'}, authenticated=True),
+            lambda: api.request('GET', '/me/filters', params={'screen': 'events'}, authenticated=True),
             loaded, message='Загрузка сохранённых фильтров…')
 
     def save_filter(self):
@@ -603,19 +606,20 @@ class Window(QMainWindow):
         self.current_event_id = event_id
         self.detail_title.setText('Загрузка…'); self.detail_text.clear()
         self.detail_tickets.setText('Загрузка…'); self.detail_reviews.setText('Загрузка…'); self.detail_weather.setText('Загрузка…')
-        self.detail_task = self.run_async(lambda: self.api.request('GET', f'/events/{event_id}'), self.render_detail,
+        api = self.api
+        self.detail_task = self.run_async(lambda: api.request('GET', f'/events/{event_id}'), self.render_detail,
                        failure=lambda _: self.detail_title.setText('Не удалось загрузить мероприятие'))
 
     def render_detail(self, data):
         zone = next((c.get('timezone') for c in self.dictionaries.get('cities', []) if c['id'] == data.get('city_id')), None)
         self.detail_title.setText(data.get('title') or 'Без названия')
         self.detail_text.setText(event_detail(data, zone))
-        event_id = data['id']
+        event_id = data['id']; api = self.api
         def related():
             result = []
             for suffix in ('ticket-types', 'reviews'):
                 try:
-                    result.append(self.api.request('GET', f'/events/{event_id}/{suffix}'))
+                    result.append(api.request('GET', f'/events/{event_id}/{suffix}'))
                 except Problem as problem:
                     result.append(problem)
             return result
@@ -633,7 +637,7 @@ class Window(QMainWindow):
             if problem.request_id: text += ' Номер запроса: ' + problem.request_id
             self.detail_weather.setText(text)
         self.weather_task = self.run_async(
-            lambda: self.api.request('GET', f'/events/{event_id}/weather'),
+            lambda: api.request('GET', f'/events/{event_id}/weather'),
             lambda result: self.detail_weather.setText(weather_details(result, zone)),
             failure=weather_failed, message='Загрузка прогноза…')
 

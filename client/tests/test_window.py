@@ -298,3 +298,17 @@ def test_empty_catalog_has_no_fictitious_pages(qtbot, tmp_path):
     win.show(); win.render_events({'page': 1, 'pages': 0, 'total': 0, 'items': []})
     assert 'ничего не найдено' in win.result_info.text()
     assert win.page_label.text() == 'Нет страниц' and not win.prev.isEnabled() and not win.next.isEnabled()
+
+
+def test_queued_catalog_read_keeps_its_original_server(qtbot, tmp_path, monkeypatch):
+    from client.app.config import ConfigStore
+    class NamedApi(Api):
+        def __init__(self, name): self.name = name; self.calls = []
+        def request(self, method, path, **kwargs): self.calls.append(path); return {'source': self.name}
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    first, second = NamedApi('first'), NamedApi('second')
+    win.api = first; pending = []
+    monkeypatch.setattr(win, 'run_async', lambda action, *args, **kwargs: pending.append(action))
+    win.load_events(1); win.api = second
+    assert pending[0]() == {'source': 'first'}
+    assert first.calls == ['/events'] and not second.calls
