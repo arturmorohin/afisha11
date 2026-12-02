@@ -8,13 +8,25 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $work = Join-Path $env:TEMP ('afisha11-check-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
 $reportPath = Join-Path $env:TEMP ('afisha11-REPORT-' + [guid]::NewGuid().ToString('N') + '.json')
-$report = [ordered]@{ expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; test_url='NOT_RUN'; retained_work='NOT_RUN'; unit='NOT_RUN'; api='NOT_RUN'; component_qt='NOT_RUN'; manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; screenshots='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; overall='INCOMPLETE'; stage='START'; failed_stage='NOT_RUN' }
+$report = [ordered]@{ expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; test_url='NOT_RUN'; retained_work='NOT_RUN'; unit='NOT_RUN'; unit_count=0; api='NOT_RUN'; component_qt='NOT_RUN'; component_count=0; manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; screenshots='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; overall='INCOMPLETE'; stage='START'; failed_stage='NOT_RUN' }
 $ssh = $null; $py = $null; $url = $null; $namespace = $null; $serverSeen = $false; $vaultResult = 'NOT_RUN'
 function Native-Check([string]$what) { if ($LASTEXITCODE -ne 0) { throw "$what exit=$LASTEXITCODE" } }
 function Answer([string]$question) {
     $answer = (Read-Host "$question [PASS/FAIL/NOT_RUN]").Trim().ToUpperInvariant()
     if ($answer -in @('PASS','FAIL','NOT_RUN')) { return $answer }
     return 'NOT_RUN'
+}
+function Check-Junit([string]$path) {
+    [xml]$xml = Get-Content -Raw -LiteralPath $path
+    $suites = @($xml.SelectNodes('//testsuite'))
+    if ($suites.Count -eq 0) { throw 'JUnit report has no suite' }
+    $total = 0; $incomplete = 0
+    foreach ($suite in $suites) {
+        $total += [int]$suite.tests
+        $incomplete += [int]$suite.failures + [int]$suite.errors + [int]$suite.skipped
+    }
+    if ($total -le 0 -or $incomplete -ne 0) { throw 'JUnit tests incomplete or skipped' }
+    return $total
 }
 try {
     Set-Location $Repo
@@ -42,16 +54,16 @@ try {
     Native-Check 'Python version'
     & py -3 -m venv (Join-Path $work 'venv'); Native-Check 'venv'
     $py = Join-Path $work 'venv\Scripts\python.exe'
-    & $py -m pip install --no-deps --only-binary=:all: -r client\requirements-windows-acceptance.txt; Native-Check 'pip install'
+    & $py -m pip install --no-deps '--only-binary=:all:' -r client\requirements-windows-acceptance.txt; Native-Check 'pip install'
     & $py -m pip check; Native-Check 'pip check'
     $report.stage = 'UNIT'
-    & $py -m pytest -q -ra client\tests\test_api.py client\tests\test_config.py client\tests\test_operations.py
+    & $py -m pytest -q -ra --junitxml (Join-Path $work 'unit.xml') client\tests\test_api.py client\tests\test_config.py client\tests\test_operations.py
     if ($LASTEXITCODE -ne 0) { $report.unit = 'FAIL'; Native-Check 'unit pytest' }
-    $report.unit = 'PASS'
+    $report.unit_count = Check-Junit (Join-Path $work 'unit.xml'); $report.unit = 'PASS'
     $report.stage = 'COMPONENT_QT'
-    & $py -m pytest -q -ra client\tests\test_window.py
+    & $py -m pytest -q -ra --junitxml (Join-Path $work 'qt.xml') client\tests\test_window.py
     if ($LASTEXITCODE -ne 0) { $report.component_qt = 'FAIL'; Native-Check 'Qt pytest' }
-    $report.component_qt = 'PASS'
+    $report.component_count = Check-Junit (Join-Path $work 'qt.xml'); $report.component_qt = 'PASS'
     $report.stage = 'SSH_TUNNEL'
     $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
     $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
