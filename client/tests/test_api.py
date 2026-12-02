@@ -280,3 +280,10 @@ def test_pagination_does_not_invent_a_page_for_empty_results():
     from client.app.formatting import pagination_text
     assert pagination_text(1, 0) == 'Нет страниц'
     assert pagination_text(2, 3) == 'Страница 2 из 3'
+
+
+def test_ticket_table_rows_keep_actual_status_and_unknown_values():
+    from client.app.formatting import ticket_rows
+    assert ticket_rows(None) is None and ticket_rows({'items': []}) == []
+    assert ticket_rows({'items': [{'name': 'Стандарт', 'price': '100', 'quantity_available': 0, 'sale_status': 'sold_out'}]}) == [('Стандарт', '100.00 ₽', '0', 'Распродано')]
+    assert ticket_rows({'items': [{}]}) == [('Тип не указан', 'Цена не указана', 'неизвестно', 'статус неизвестен')]

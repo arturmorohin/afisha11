@@ -57,6 +57,7 @@ def test_catalog_and_detail_components(qtbot, tmp_path):
     assert 'состояние неизвестно' in win.detail_source.text()
     qtbot.waitUntil(lambda: 'Стандарт' in win.detail_tickets.text(), timeout=5000)
     assert '300.00 ₽' in win.detail_tickets.text() and 'Пока нет опубликованных отзывов' in win.detail_reviews.text()
+    assert win.ticket_table.isVisible() and win.ticket_table_layout.rowCount() == 2
     assert 'Доступно 3 из 10' in win.ticket_stock_text.text() and win.ticket_stock_bar.value() == 3
     qtbot.waitUntil(lambda: 'Прогноз пока недоступен' in win.detail_weather.text(), timeout=5000)
 

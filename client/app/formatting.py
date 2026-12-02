@@ -83,22 +83,30 @@ def event_detail_sections(data, zone=None):
     return event_detail(data, zone, _sections=True)
 
 
-def ticket_details(data):
+def ticket_rows(data):
+    """Строки F07, без додумывания статусов или остатка."""
     if not isinstance(data, dict) or not isinstance(data.get('items'), list):
-        return 'Сведения о билетах недоступны.'
-    if not data['items']:
-        return 'Информация о типах билетов отсутствует.'
-    lines = []
+        return None
+    rows = []
     for item in data['items']:
         if not isinstance(item, dict):
             continue
         quantity = item.get('quantity_available')
-        lines.append('{} · {} · Осталось: {} · {}'.format(
-            item.get('name') or 'Тип не указан', price(item.get('price'), None),
-            quantity if quantity is not None else 'неизвестно',
-            {'on_sale': 'В продаже', 'not_started': 'Продажа не началась', 'ended': 'Продажа завершена',
-             'sold_out': 'Распродано'}.get(item.get('sale_status'), 'статус неизвестен')))
-    return '\n'.join(lines) if lines else 'Сведения о билетах недоступны.'
+        rows.append((str(item.get('name') or 'Тип не указан'), price(item.get('price'), None),
+                     str(quantity if quantity is not None else 'неизвестно'),
+                     {'on_sale': 'В продаже', 'not_started': 'Продажа не началась', 'ended': 'Продажа завершена',
+                      'sold_out': 'Распродано'}.get(item.get('sale_status'), 'статус неизвестен')))
+    return rows
+
+
+def ticket_details(data):
+    rows = ticket_rows(data)
+    if rows is None:
+        return 'Сведения о билетах недоступны.'
+    if not rows:
+        return ('Информация о типах билетов отсутствует.' if not data['items']
+                else 'Сведения о билетах недоступны.')
+    return '\n'.join('{} · {} · Осталось: {} · {}'.format(*values) for values in rows)
 
 
 

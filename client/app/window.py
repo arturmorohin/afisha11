@@ -11,7 +11,7 @@ from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
 from .operations import Operations
 from .media import external_https, fetch_poster, map_tile, map_url
-from .formatting import moment, price, event_detail_sections, ticket_details, ticket_stock, review_details, reviews_summary, weather_details, pagination_text
+from .formatting import moment, price, event_detail_sections, ticket_details, ticket_rows, ticket_stock, review_details, reviews_summary, weather_details, pagination_text
 from .validation import password_error, register_errors
 from .worker import start
 
@@ -906,6 +906,11 @@ class Window(QMainWindow):
         self.detail_description = label(''); self.detail_source = label('', 'small')
         self.source_button = button('Открыть источник в браузере', self.open_event_source, 'secondary')
         self.detail_tickets = label('')
+        self.ticket_table = QWidget(); self.ticket_table.setAccessibleName('Типы билетов')
+        self.ticket_table_layout = QGridLayout(self.ticket_table); self.ticket_table_layout.setContentsMargins(0, 0, 0, 0)
+        self.ticket_table_layout.setHorizontalSpacing(12); self.ticket_table_layout.setVerticalSpacing(8)
+        for index, stretch in enumerate((4, 2, 2, 2)): self.ticket_table_layout.setColumnStretch(index, stretch)
+        self.ticket_table.hide()
         self.detail_review_summary = label('')
         self.review_histogram = QWidget(); histogram = QFormLayout(self.review_histogram); self.review_bars = {}
         for stars in range(5, 0, -1):
@@ -919,7 +924,7 @@ class Window(QMainWindow):
         left = col(self.event_banner, self.poster, self.poster_button, self.detail_title,
                    card(self.detail_text, margins=16),
                    card(label('О мероприятии', 'h3'), self.detail_description, margins=16),
-                   card(label('Билеты', 'h3'), self.detail_tickets, margins=16),
+                   card(label('Билеты', 'h3'), self.detail_tickets, self.ticket_table, margins=16),
                    card(label('Рейтинг и отзывы', 'h3'), self.detail_review_summary, self.review_histogram,
                         self.detail_reviews, reviews_nav, margins=16),
                    card(label('Источник данных', 'h3'), self.detail_source, self.source_button, margins=16), spacing=14)
@@ -958,7 +963,8 @@ class Window(QMainWindow):
         self.detail_title.setText('Загрузка…'); self.detail_text.clear(); self.detail_description.clear(); self.detail_source.clear(); self.detail_price.clear()
         self.event_banner.title = ''; self.event_banner.cid = None; self.event_banner.cname = ''; self.event_banner.starts_at = None; self.event_banner.update()
         self.ticket_stock_text.clear(); self.ticket_stock_bar.hide()
-        self.detail_tickets.setText('Загрузка…'); self.detail_reviews.setText('Загрузка…'); self.detail_weather.setText('Загрузка…')
+        self.detail_tickets.setText('Загрузка…'); self.detail_tickets.show(); self.ticket_table.hide()
+        self.detail_reviews.setText('Загрузка…'); self.detail_weather.setText('Загрузка…')
         api = self.api
         def failed(problem):
             self.detail_title.setText('Мероприятие не найдено' if problem.status == 404 else 'Не удалось загрузить мероприятие')
@@ -1015,6 +1021,7 @@ class Window(QMainWindow):
                 if problem.request_id: text += ' Номер запроса: ' + problem.request_id
                 return text
             self.detail_tickets.setText(unavailable(tickets) if isinstance(tickets, Problem) else ticket_details(tickets))
+            self.render_ticket_table(None if isinstance(tickets, Problem) else ticket_rows(tickets))
             stock = None if isinstance(tickets, Problem) else ticket_stock(tickets)
             if stock is None:
                 self.ticket_stock_text.setText('Общий остаток неизвестен.'); self.ticket_stock_bar.hide()
@@ -1037,6 +1044,22 @@ class Window(QMainWindow):
             lambda: api.request('GET', f'/events/{event_id}/weather'),
             lambda result: self.detail_weather.setText(weather_details(result, zone)),
             failure=weather_failed, message='Загрузка прогноза…')
+
+    def render_ticket_table(self, rows):
+        while self.ticket_table_layout.count():
+            item = self.ticket_table_layout.takeAt(0)
+            if item.widget(): item.widget().deleteLater()
+        if not rows:
+            self.ticket_table.hide(); self.detail_tickets.show(); return
+        for column, text in enumerate(('Тип билета', 'Цена', 'Осталось', 'Статус')):
+            self.ticket_table_layout.addWidget(label(text, 'small'), 0, column)
+        for row_no, values in enumerate(rows, 1):
+            for column, value in enumerate(values):
+                cell = label(str(value)); policy = cell.sizePolicy()
+                policy.setHorizontalPolicy(QSizePolicy.Ignored); policy.setHeightForWidth(True); cell.setSizePolicy(policy)
+                self.ticket_table_layout.addWidget(cell, row_no, column)
+        self.ticket_table.setAccessibleDescription(self.detail_tickets.text())
+        self.detail_tickets.hide(); self.ticket_table.show()
 
     def render_reviews(self, data):
         self.detail_reviews.setText(review_details(data, self.review_zone))
