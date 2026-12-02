@@ -108,6 +108,7 @@ class Window(QMainWindow):
         self.dictionaries = {}
         self.page = 1
         self.table_sort = []
+        self.results_current = False
         self.pages = 1
         self.challenge = ''
         self.pending_setup = False
@@ -513,7 +514,7 @@ class Window(QMainWindow):
         view = QHBoxLayout(); view.addWidget(label('Вид'))
         self.catalog_view = QComboBox(); self.catalog_view.setAccessibleName('Вид каталога')
         self.catalog_view.addItems(['Карточки', 'Таблица']); view.addWidget(self.catalog_view)
-        self.export_button = button('Экспорт выделенных строк в CSV', self.export_selected_events, 'secondary')
+        self.export_button = button('Экспорт страницы или выделенных строк в CSV', self.export_selected_events, 'secondary')
         view.addWidget(self.export_button); view.addStretch(); l.addLayout(view)
         self.result_info = label('', 'muted'); l.addWidget(self.result_info)
         scroll = QScrollArea(); scroll.setWidgetResizable(True); self.results = QWidget(); self.result_layout = QVBoxLayout(self.results)
@@ -528,7 +529,7 @@ class Window(QMainWindow):
         self.event_table.cellActivated.connect(self.open_event_row)
         self.result_views = QStackedWidget(); self.result_views.addWidget(scroll); self.result_views.addWidget(self.event_table)
         self.catalog_view.currentIndexChanged.connect(self.result_views.setCurrentIndex)
-        self.catalog_view.currentIndexChanged.connect(lambda index: self.export_button.setEnabled(index == 1))
+        self.catalog_view.currentIndexChanged.connect(lambda index: self.export_button.setEnabled(index == 1 and self.results_current))
         self.export_button.setEnabled(False); l.addWidget(self.result_views,1)
         pag = QHBoxLayout(); self.prev = button('← Назад', lambda: self.load_events(self.page-1), 'secondary'); self.next = button('Вперёд →', lambda: self.load_events(self.page+1), 'secondary')
         pag.addWidget(self.prev); self.page_label = label(''); pag.addWidget(self.page_label); pag.addWidget(self.next); pag.addStretch(); l.addLayout(pag)
@@ -603,6 +604,7 @@ class Window(QMainWindow):
         params = self.catalog_params(page, focus_errors=focus_errors)
         if params is None: return
         if self.catalog_task: self.catalog_task.cancel()
+        self.results_current = False; self.export_button.setEnabled(False)
         self.result_info.setText('Загрузка…')
         def failed(problem):
             self.result_info.setText('Не удалось загрузить каталог. Если ниже есть результаты, это прежний список; повторите поиск.')
@@ -671,6 +673,7 @@ class Window(QMainWindow):
         while self.result_layout.count():
             item = self.result_layout.takeAt(0)
             if item.widget(): item.widget().deleteLater()
+        self.results_current = True; self.export_button.setEnabled(self.catalog_view.currentIndex() == 1 and bool(data['items']))
         self.page = data['page']; self.pages = data['pages']; self.page_label.setText(pagination_text(self.page, self.pages))
         self.prev.setEnabled(self.page > 1); self.next.setEnabled(self.page < self.pages)
         self.result_info.setText(f"Найдено: {data['total']}" if data['total'] else 'По вашему запросу ничего не найдено.')
@@ -709,9 +712,12 @@ class Window(QMainWindow):
 
     def export_selected_events(self):
         import csv
+        if not self.results_current:
+            self.notice.setText('Обновите каталог перед экспортом.'); return
         rows = sorted({index.row() for index in self.event_table.selectionModel().selectedRows()})
+        if not rows: rows = list(range(self.event_table.rowCount()))
         if not rows:
-            self.notice.setText('Выберите строки таблицы для экспорта.'); return
+            self.notice.setText('Нет строк для экспорта.'); return
         path, _ = QFileDialog.getSaveFileName(self, 'Экспорт выбранных строк', '', 'CSV (*.csv)')
         if not path: return
         try:
@@ -722,7 +728,7 @@ class Window(QMainWindow):
                     values = [self.event_table.item(row, c).text() for c in range(self.event_table.columnCount())]
                     # Не исполнять формулы, начинающиеся с небезопасных символов, в таблицах.
                     writer.writerow([("'" + x) if x.lstrip().startswith(('=', '+', '-', '@')) else x for x in values])
-            self.notice.setText('Выбранные строки сохранены в CSV.')
+            self.notice.setText('Строки текущей страницы сохранены в CSV.')
         except OSError:
             self.notice.setText('Не удалось сохранить CSV. Проверьте путь и права доступа.')
 

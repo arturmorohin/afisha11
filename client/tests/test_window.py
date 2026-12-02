@@ -426,6 +426,11 @@ def test_catalog_table_sort_csv_and_keyboard_search(qtbot, tmp_path, monkeypatch
     win.export_selected_events()
     with path.open(encoding='utf-8-sig', newline='') as stream: rows = list(csv.reader(stream))
     assert rows[1][0] == "'=1+2"
+    win.event_table.clearSelection(); win.export_selected_events()
+    assert path.is_file()
+    win.results_current = False; win.export_selected_events()
+    assert 'Обновите каталог' in win.notice.text()
+    win.results_current = True
     assert 'page_size' not in api.queries[-1]  # значение по умолчанию выбирает сервер
     win.sort_event_column(0)
     qtbot.waitUntil(lambda: any(q.get('sort') == 'title' for q in api.queries), timeout=5000)
