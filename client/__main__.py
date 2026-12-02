@@ -3,6 +3,7 @@ import argparse
 import os
 import sys
 
+from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 from ux.prototype.app import theme
 from .app.window import Window
@@ -25,7 +26,8 @@ def main():
     theme.apply(app, 'light')
     window = Window(args.server, ca_bundle=args.ca_bundle or True,
                     config_store=ConfigStore(args.config_file) if args.config_file else None,
-                    vault_namespace=args.vault_namespace)
+                    vault_namespace=args.vault_namespace,
+                    geometry_settings=QSettings('Afisha11', 'Acceptance-' + args.vault_namespace if args.vault_namespace else 'Desktop'))
     window.show()
     return app.exec()
 

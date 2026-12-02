@@ -1,5 +1,5 @@
 """Доступная оболочка и первые экраны реального API (без демо-подмены)."""
-from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QSettings, QTimer, Qt, QUrl
+from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImageReader, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QAbstractItemView, QFileDialog, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
@@ -84,7 +84,7 @@ class Window(QMainWindow):
         self.setWindowTitle('Афиша 11')
         self.setMinimumSize(1024, 768)
         self.resize(1280, 800)
-        self.geometry_settings = geometry_settings if geometry_settings is not None else QSettings('Afisha11', 'Desktop')
+        self.geometry_settings = geometry_settings
         self.api = None
         self.vault_namespace = vault_namespace
         self.acceptance_url = server_url(server) if vault_namespace else None
@@ -162,6 +162,7 @@ class Window(QMainWindow):
             self.connect_server()
 
     def restore_window_geometry(self):
+        if self.geometry_settings is None: return
         try:
             value = self.geometry_settings.value('window/geometry')
             if not isinstance(value, QByteArray) or value.isEmpty() or value.size() > 8192:
@@ -887,8 +888,9 @@ class Window(QMainWindow):
             return
         for task in list(self.tasks): task.cancel()
         try:
-            self.geometry_settings.setValue('window/geometry', self.saveGeometry())
-            self.geometry_settings.sync()
+            if self.geometry_settings is not None:
+                self.geometry_settings.setValue('window/geometry', self.saveGeometry())
+                self.geometry_settings.sync()
         except (RuntimeError, TypeError, ValueError):
             pass
         super().closeEvent(event)

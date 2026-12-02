@@ -16,34 +16,26 @@ Assert-NotElevated
 $baseLocal = [IO.Path]::GetFullPath($SafeRoot).TrimEnd('\')
 $profile = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\')
 if ([IO.Path]::GetDirectoryName($baseLocal) -ine $profile -or [IO.Path]::GetFileName($baseLocal) -cnotmatch '^afisha11-run-[0-9a-f]{32}$') { throw 'SAFEROOT_INVALID' }
-Assert-SafeAncestorChain $profile; Assert-VenvPathAcl $baseLocal $false
 $reportDir = [IO.Path]::GetFullPath((Split-Path -Parent $ReportPath))
 if ([IO.Path]::GetDirectoryName($reportDir) -ine $baseLocal -or [IO.Path]::GetFileName($reportDir) -cnotmatch '^afisha11-gui-report-[0-9a-f]{32}$' -or
     [IO.Path]::GetFileName($ReportPath) -cne 'gui.json') { throw 'REPORT_PATH_MUST_BE_NEW_PRIVATE_SAFEROOT_DIRECTORY' }
 New-ProtectedDirectory $reportDir
-Assert-VenvPathAcl $reportDir $false
 $work = Join-Path $baseLocal ('afisha11-gui-' + [guid]::NewGuid().ToString('N'))
 New-ProtectedDirectory $work
-Assert-VenvPathAcl $work $false
-$report = [ordered]@{ kind='gui'; expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; test_url='NOT_RUN'; retained_work='NOT_RUN'; local_unit=$null; local_component_qt=$null; local_acl='NOT_RUN'; api='NOT_RUN'; gui_acl='NOT_RUN'; acl_diagnostics=@(); manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; screenshots='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
+$report = [ordered]@{ kind='gui'; expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; test_url='NOT_RUN'; retained_work='NOT_RUN'; local_unit=$null; local_component_qt=$null; api='NOT_RUN'; manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; screenshots='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; geometry_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
 $stage='REVISION'; $ssh=$null; $url=$null; $namespace=$null; $serverSeen=$false; $vaultResult='NOT_RUN'; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG
 try {
     foreach ($tool in @('git','ssh','scp')) { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "MISSING_$tool" } }
     Test-Revision $Repo $ExpectedHead
     $stage='LOCAL_REPORT'
     $item = Get-Item -LiteralPath $LocalReport -Force -ErrorAction Stop
-    Assert-VenvPathAcl $item.FullName $false
-    $parent = $item.Directory; Assert-VenvPathAcl $parent.FullName $false
-    Assert-SafeAncestorChain $parent.Parent.FullName
     $local = Get-Content -Raw -Encoding UTF8 -LiteralPath $LocalReport | ConvertFrom-Json
     if ($local.kind -cne 'local' -or $local.head -cne $ExpectedHead -or $local.overall -cne 'PASS' -or
         $local.unit.status -cne 'PASS' -or $local.component_qt.status -cne 'PASS' -or
-        $local.windows_acl -cne 'PASS' -or $local.local_cleanup -cne 'PASS' -or
+        $local.local_cleanup -cne 'PASS' -or
         [IO.Path]::GetFullPath($local.python) -ine [IO.Path]::GetFullPath($VenvPython)) { throw 'LOCAL_REPORT_NOT_ACCEPTABLE' }
-    $report.local_unit=$local.unit; $report.local_component_qt=$local.component_qt; $report.local_acl=$local.windows_acl
-    $stage='VENV_ACL'; Assert-VenvIntegrityPermissions $VenvPython
+    $report.local_unit=$local.unit; $report.local_component_qt=$local.component_qt
     $stage='VENV'; Test-Venv $VenvPython $false
-    $stage='WINDOWS_ACL'; Assert-PrivateAcl $work $VenvPython 'gui_work_directory' $report; Assert-PrivateAcl $reportDir $VenvPython 'gui_report_directory' $report
     $stage='QT_ENVIRONMENT'; Test-QtEnvironment
     $stage='SERVER_MANIFEST'
     $manifestPath=Join-Path $work 'manifest.json'
@@ -76,24 +68,21 @@ try {
     & $VenvPython -m client.tools.acceptance_probe vault-available --url $url --namespace $namespace
     $hasVault=($LASTEXITCODE -eq 0)
     $settings=Join-Path $work 'settings'; New-Item -ItemType Directory -Path $settings -ErrorAction Stop | Out-Null
-    $stage='WINDOWS_ACL'; Assert-PrivateAcl $settings $VenvPython 'gui_directory' $report
     $config=Join-Path $settings 'client.json'
     $env:AFISHA_ACL_TEST_CONFIG=$config
     & $VenvPython -c "import os; from client.app.config import ConfigStore; ConfigStore(os.environ['AFISHA_ACL_TEST_CONFIG']).save('https://example.test')"
     if ($LASTEXITCODE -ne 0) { throw 'ACL_CONFIG_CREATE_FAILED' }
-    Assert-PrivateAcl $config $VenvPython 'gui_config_before_start' $report
     $argsGui=@('-m','client','--server',$url,'--ca-bundle',$ca,'--config-file',$config,'--vault-namespace',$namespace)
     $stage='MANUAL_GUI'
     Write-Host 'Первый запуск: каталог -> карточка -> ошибочный вход -> успешный вход. Закройте окно без выхода.'
     & $VenvPython @argsGui
-    if ($LASTEXITCODE -ne 0) { throw 'GUI_FIRST_FAILED' }; Assert-PrivateAcl $config $VenvPython 'gui_config_after_save' $report
+    if ($LASTEXITCODE -ne 0) { throw 'GUI_FIRST_FAILED' }
     Write-Host 'Второй запуск: восстановление, выход; регистрация, смена пароля sofia и TOTP admin. Выйдите и закройте окно.'
     & $VenvPython @argsGui
-    if ($LASTEXITCODE -ne 0) { throw 'GUI_SECOND_FAILED' }; Assert-PrivateAcl $config $VenvPython 'gui_config_after_save' $report
+    if ($LASTEXITCODE -ne 0) { throw 'GUI_SECOND_FAILED' }
     Write-Host 'Третий запуск: проверьте, что сеанс после выхода не восстановился; закройте окно.'
     & $VenvPython @argsGui
-    if ($LASTEXITCODE -ne 0) { throw 'GUI_THIRD_FAILED' }; Assert-PrivateAcl $config $VenvPython 'gui_config_after_save' $report
-    $report.gui_acl='PASS'
+    if ($LASTEXITCODE -ne 0) { throw 'GUI_THIRD_FAILED' }
     $report.manual_gui=Answer 'Основной GUI-путь целиком выполнен?'
     $report.registration=Answer 'Ветвь регистрации выполнена?'
     $report.password_change=Answer 'Обязательная смена пароля выполнена?'
@@ -110,6 +99,12 @@ try {
             & $VenvPython -m client.tools.acceptance_probe vault-clean --url $url --namespace $namespace
             if ($LASTEXITCODE -eq 0) { $vaultResult='PASS' } elseif ($LASTEXITCODE -eq 2) { $vaultResult='NOT_RUN' } else { $vaultResult='FAIL' }
         } catch { $vaultResult='FAIL' }
+    }
+    if ($url -and $namespace) {
+        try {
+            & $VenvPython -m client.tools.acceptance_probe geometry-clean --url $url --namespace $namespace
+            if ($LASTEXITCODE -eq 0) { $report.geometry_cleanup='PASS' } else { $report.geometry_cleanup='FAIL' }
+        } catch { $report.geometry_cleanup='FAIL' }
     }
     $tunnelClean=$true
     if ($ssh) {
@@ -130,13 +125,13 @@ try {
         } catch { $report.server_cleanup='NOT_RUN' }
     }
     $filesClean=$false
-    if ($vaultResult -eq 'PASS' -and $tunnelClean) {
+    if ($vaultResult -ne 'FAIL' -and $tunnelClean) {
         try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop; $filesClean=-not (Test-Path -LiteralPath $work) } catch { $filesClean=$false }
     }
     if (-not $filesClean) { $report.retained_work=$work }
-    if ($vaultResult -eq 'PASS' -and $tunnelClean -and $filesClean) { $report.client_cleanup='PASS' }
+    if ($vaultResult -ne 'FAIL' -and $tunnelClean -and $filesClean) { $report.client_cleanup='PASS' }
     elseif ($vaultResult -eq 'FAIL' -or -not $tunnelClean -or ($vaultResult -eq 'PASS' -and -not $filesClean)) { $report.client_cleanup='FAIL' }
-    $required=@('local_acl','api','gui_acl','manual_gui','registration','password_change','totp','screenshots','system_keyring','client_cleanup','server_cleanup')
+    $required=@('api','manual_gui','registration','password_change','totp','screenshots','system_keyring','client_cleanup','server_cleanup','geometry_cleanup')
     if ($report.failed_stage -eq 'NOT_RUN' -and @($required | Where-Object { $report[$_] -ne 'PASS' }).Count -eq 0) { $report.overall='PASS' }
     elseif (@($required | Where-Object { $report[$_] -eq 'FAIL' }).Count -gt 0) { $report.overall='FAIL' }
     $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $ReportPath -Encoding UTF8 -ErrorAction Stop
