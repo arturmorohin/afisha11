@@ -2,10 +2,11 @@
 from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImage, QImageReader, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QAbstractItemView, QFileDialog, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QAbstractItemView, QFileDialog, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ux.prototype.app import theme
-from ux.prototype.app.widgets.basic import FlowLayout
+from ux.prototype.app.widgets.basic import FlowLayout, CardGrid, ClickableFrame, Poster, card, col, row, line_edit
+from ux.prototype.app.screens.common import TwoCol
 from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
 from .operations import Operations
@@ -15,8 +16,19 @@ from .validation import password_error, register_errors
 from .worker import start
 
 
+class FeedbackLabel(QLabel):
+    """Строка ошибки не оставляет пустое место, когда ошибки нет."""
+    def setText(self, text):
+        super().setText(text)
+        self.setVisible(bool(text))
+
+    def clear(self):
+        self.setText('')
+
+
 def label(text, role=None):
-    w = QLabel(text)
+    w = FeedbackLabel(text) if role == 'error' else QLabel(text)
+    if role == 'error': w.setVisible(bool(text))
     w.setWordWrap(True)
     w.setTextFormat(Qt.PlainText)
     w.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -25,7 +37,7 @@ def label(text, role=None):
 
 
 def edit(name, password=False):
-    w = QLineEdit()
+    w = line_edit(password=password)
     w.setObjectName(name)
     names = {
         'server_url': 'Адрес сервера', 'login': 'Логин или e-mail', 'password': 'Пароль',
@@ -47,6 +59,28 @@ def button(text, callback, variant=None):
     if variant: w.setProperty('variant', variant)
     w.clicked.connect(callback)
     return w
+
+
+def auth_page(title, subtitle, form):
+    """Композиция auth F01–F04: бренд и карточка по центру, без бокового меню."""
+    page = QWidget(); outer = QVBoxLayout(page); outer.setContentsMargins(0, 10, 0, 24)
+    container = QWidget(); container.setMaximumWidth(560)
+    body = QVBoxLayout(container); body.setContentsMargins(0, 0, 0, 0); body.setSpacing(6)
+    for text, role in (('АФИША 11', 'brand'), (title, 'h2'), (subtitle, 'muted')):
+        if text:
+            caption = label(text, role); caption.setAlignment(Qt.AlignCenter); body.addWidget(caption)
+    body.addSpacing(8); body.addWidget(form)
+    line = QHBoxLayout(); line.addStretch(1); line.addWidget(container, 1000); line.addStretch(1)
+    outer.addLayout(line); outer.addStretch(1)
+    return page
+
+
+def form_field(title, field, error=None, hint=''):
+    """Вертикальные поля как в прототипе, без фиксированной высоты текста."""
+    parts = [label(title, 'small'), field]
+    if hint: parts.append(label(hint, 'small'))
+    if error: parts.append(error)
+    return col(*parts, spacing=4)
 
 
 class PosterLabel(QLabel):
@@ -128,25 +162,33 @@ class Window(QMainWindow):
         layout = QHBoxLayout(root)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        side = QFrame(); side.setObjectName('sidebar'); side.setFixedWidth(220)
-        sl = QVBoxLayout(side); sl.setContentsMargins(20, 24, 20, 24); sl.setSpacing(12)
+        self.side = QFrame(); self.side.setObjectName('sidebar'); self.side.setFixedWidth(theme.SIDEBAR_W)
+        sl = QVBoxLayout(self.side); sl.setContentsMargins(10, 12, 10, 10); sl.setSpacing(6)
         sl.addWidget(label('АФИША 11', 'brand'))
-        sl.addWidget(label('Мероприятия рядом', 'muted'))
+        sl.addWidget(label('Мероприятия и билеты', 'small'))
         sl.addSpacing(18)
-        sl.addWidget(button('Каталог', self.show_catalog, 'secondary'))
+        sl.addWidget(label('АФИША', 'small'))
+        sl.addWidget(button('Каталог мероприятий', self.show_catalog, 'nav'))
         sl.addWidget(button('Подключение', self.show_configuration, 'secondary'))
         self.login_button = button('Вход', self.show_login, 'secondary'); sl.addWidget(self.login_button)
         self.logout_button = button('Выйти', self.logout, 'secondary'); sl.addWidget(self.logout_button)
         sl.addStretch()
-        self.identity = label('Гость', 'muted'); sl.addWidget(self.identity)
         sl.addWidget(button('Светлая / тёмная тема', self.toggle_theme, 'ghost'))
-        layout.addWidget(side)
-        main = QWidget(); ml = QVBoxLayout(main); ml.setContentsMargins(28, 22, 28, 18)
+        layout.addWidget(self.side)
+        main = QWidget(); main.setObjectName('screenHost')
+        main_outer = QVBoxLayout(main); main_outer.setContentsMargins(0, 0, 0, 0); main_outer.setSpacing(0)
+        self.topbar = QFrame(); self.topbar.setObjectName('topbar')
+        top = QHBoxLayout(self.topbar); top.setContentsMargins(24, 8, 24, 8)
+        self.breadcrumb = label('Афиша 11', 'small'); top.addWidget(self.breadcrumb); top.addStretch(1)
+        self.identity = label('Гость', 'muted'); top.addWidget(self.identity)
+        main_outer.addWidget(self.topbar)
+        main_body = QWidget(); ml = QVBoxLayout(main_body); ml.setContentsMargins(28, 18, 28, 18); ml.setSpacing(10)
+        main_outer.addWidget(main_body, 1)
         self.storage_notice = label('', 'muted'); self.storage_notice.setObjectName('storage_notice'); ml.addWidget(self.storage_notice)
         self.notice = label('', 'muted'); self.notice.setObjectName('notice'); ml.addWidget(self.notice)
         self.stack = QStackedWidget()
         self.page_scroll = QScrollArea(); self.page_scroll.setObjectName('page_scroll')
-        self.page_scroll.setWidgetResizable(True); self.page_scroll.setWidget(self.stack); ml.addWidget(self.page_scroll, 1)
+        self.page_scroll.setWidgetResizable(True); self.page_scroll.setFrameShape(QFrame.NoFrame); self.page_scroll.setWidget(self.stack); ml.addWidget(self.page_scroll, 1)
         layout.addWidget(main, 1)
         self.configure_page = self.create_configure()
         self.login_page = self.create_login()
@@ -215,6 +257,9 @@ class Window(QMainWindow):
                 self.notice.setText('Дождитесь завершения текущего действия.')
                 return False
             self.stack.setCurrentWidget(page)
+        auth = page in (self.configure_page, self.login_page, self.register_page, self.code_page, self.password_page, self.setup_page)
+        self.side.setVisible(not auth); self.topbar.setVisible(not auth)
+        self.breadcrumb.setText('Каталог мероприятий  ›  Карточка мероприятия' if page is self.detail_page else 'Афиша  ›  Каталог мероприятий')
         return True
 
     def show_configuration(self):
@@ -284,11 +329,12 @@ class Window(QMainWindow):
         self.notice.setText(text)
 
     def create_configure(self):
-        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Подключение к серверу', 'h1'))
-        l.addWidget(label('Укажите HTTPS-адрес. Сертификат проверяется; пароли и токены в настройках не сохраняются.', 'muted'))
         self.server_input = edit('server_url'); self.server_input.setPlaceholderText('https://адрес-сервера')
-        l.addWidget(self.server_input); l.addWidget(button('Подключиться', self.connect_server)); l.addStretch()
-        return w
+        form = card(label('Сертификат HTTPS проверяется. Пароли и токены в настройках не сохраняются.', 'muted'),
+                    form_field('Адрес сервера', self.server_input),
+                    button('Подключиться', self.connect_server), spacing=12, margins=24)
+        self.server_input.returnPressed.connect(self.connect_server)
+        return auth_page('Подключение к серверу', 'Укажите адрес для этого подключения', form)
 
     def connect_server(self):
         if self.operations.exclusive is not None:
@@ -340,15 +386,17 @@ class Window(QMainWindow):
             self.identity.setText('Гость'); self.show_catalog()
 
     def create_login(self):
-        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Вход', 'h1'))
-        form = QFormLayout(); self.login_name = edit('login'); self.login_password = edit('password', True)
+        self.login_name = edit('login'); self.login_name.setPlaceholderText('Логин или e-mail')
+        self.login_password = edit('password', True); self.login_password.setPlaceholderText('Пароль')
         self.login_name_error = label('', 'error'); self.login_password_error = label('', 'error')
-        form.addRow('Логин или e-mail', self.login_name); form.addRow('', self.login_name_error)
-        form.addRow('Пароль', self.login_password); form.addRow('', self.login_password_error); l.addLayout(form)
-        l.addWidget(button('Войти', self.submit_login)); l.addWidget(button('Регистрация', self.show_register, 'secondary'))
-        l.addWidget(button('Продолжить как гость', self.show_catalog, 'ghost')); l.addStretch()
+        actions = row(button('Регистрация', self.show_register, 'accent'),
+                      button('Войти как гость', self.show_catalog, 'secondary'), spacing=8)
+        form = card(form_field('Логин', self.login_name, self.login_name_error),
+                    form_field('Пароль', self.login_password, self.login_password_error),
+                    button('Войти', self.submit_login), actions, spacing=12, margins=24)
+        self.login_name.returnPressed.connect(self.submit_login)
         self.login_password.returnPressed.connect(self.submit_login)
-        return w
+        return auth_page('Вход в систему', 'Афиша мероприятий и билеты', form)
 
     def show_login(self):
         if not self.api: self.show_page(self.configure_page); return
@@ -392,16 +440,17 @@ class Window(QMainWindow):
             self.show_catalog()
 
     def create_register(self):
-        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Регистрация', 'h1'))
-        f = QFormLayout(); self.reg_inputs = {}
-        for name, caption, secret in [('login', 'Логин', False), ('email', 'E-mail', False),
-                                      ('full_name', 'Имя и фамилия', False), ('password', 'Пароль', True)]:
+        self.reg_inputs = {}; fields = []
+        for name, caption, secret, hint in [
+            ('login', 'Логин *', False, '3–20 символов: латинские буквы, цифры, подчёркивание'),
+            ('email', 'E-mail *', False, ''), ('full_name', 'Имя и фамилия *', False, ''),
+            ('password', 'Пароль *', True, 'Минимум 8 символов, заглавные и строчные буквы, цифра')]:
             field = edit('register_' + name, secret); error = label('', 'error')
-            box = QWidget(); box_l = QVBoxLayout(box); box_l.setContentsMargins(0,0,0,0); box_l.addWidget(field); box_l.addWidget(error)
-            f.addRow(caption, box); self.reg_inputs[name] = (field, error)
+            self.reg_inputs[name] = (field, error); fields.append(form_field(caption, field, error, hint))
         self.reg_password = self.reg_inputs['password'][0]
-        l.addLayout(f); l.addWidget(button('Зарегистрироваться', self.submit_register)); l.addWidget(button('Назад ко входу', self.show_login, 'ghost')); l.addStretch()
-        return w
+        form = card(*fields, button('Создать аккаунт', self.submit_register),
+                    button('Уже есть аккаунт? Войти', self.show_login, 'link'), spacing=10, margins=24)
+        return auth_page('Создание аккаунта', '', form)
 
     def show_register(self):
         if self.show_page(self.register_page): self.reg_inputs['login'][0].setFocus()
@@ -421,12 +470,13 @@ class Window(QMainWindow):
             if name in errors: field.setFocus(); break
 
     def create_code(self):
-        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Двухфакторная проверка', 'h1'))
-        l.addWidget(label('Введите шесть цифр из приложения-аутентификатора.'))
-        self.code_input = edit('totp_code'); self.code_input.setMaxLength(6); l.addWidget(self.code_input)
-        self.code_error = label('', 'error'); l.addWidget(self.code_error)
-        l.addWidget(button('Подтвердить', self.submit_code)); l.addWidget(button('Назад', self.show_login, 'ghost')); l.addStretch()
-        return w
+        self.code_input = edit('totp_code'); self.code_input.setMaxLength(6)
+        self.code_error = label('', 'error')
+        form = card(label('Введите шесть цифр из приложения-аутентификатора.', 'muted'),
+                    form_field('Код подтверждения', self.code_input, self.code_error),
+                    button('Подтвердить', self.submit_code), button('Назад', self.show_login, 'link'), spacing=12, margins=24)
+        self.code_input.returnPressed.connect(self.submit_code)
+        return auth_page('Подтверждение входа', '', form)
 
     def submit_code(self):
         code = self.code_input.text()
@@ -436,12 +486,14 @@ class Window(QMainWindow):
                        failure=lambda problem: self.code_error.setText(problem.fields.get('code', '')), exclusive=True)
 
     def create_password(self):
-        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Смена временного пароля', 'h1'))
-        f = QFormLayout(); self.current_password = edit('current_password', True); self.new_password = edit('new_password', True)
+        self.current_password = edit('current_password', True); self.new_password = edit('new_password', True)
         self.current_password_error = label('', 'error'); self.new_password_error = label('', 'error')
-        f.addRow('Текущий пароль', self.current_password); f.addRow('', self.current_password_error)
-        f.addRow('Новый пароль', self.new_password); f.addRow('', self.new_password_error); l.addLayout(f)
-        l.addWidget(button('Сменить пароль', self.submit_password)); l.addStretch(); return w
+        form = card(label('Для продолжения необходимо сменить временный пароль.', 'muted'),
+                    form_field('Текущий пароль', self.current_password, self.current_password_error),
+                    form_field('Новый пароль', self.new_password, self.new_password_error,
+                               'Минимум 8 символов, заглавные и строчные буквы, цифра'),
+                    button('Сохранить пароль', self.submit_password), spacing=12, margins=24)
+        return auth_page('Смена пароля', '', form)
 
     def submit_password(self):
         old, new = self.current_password.text(), self.new_password.text()
@@ -463,14 +515,13 @@ class Window(QMainWindow):
         self.run_async(lambda: self.api.request('POST', '/auth/password', payload={'current_password': old, 'new_password': new}, authenticated=True), done, failure=field_errors, exclusive=True)
 
     def create_setup(self):
-        w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Подключение 2FA', 'h1'))
-        l.addWidget(label('Добавьте секрет в приложение-аутентификатор и введите код. Не передавайте секрет другим.'))
-        self.setup_secret = label(''); l.addWidget(self.setup_secret)
-        self.setup_code = edit('setup_code'); self.setup_code.setMaxLength(6); l.addWidget(self.setup_code)
-        self.setup_code_error = label('', 'error'); l.addWidget(self.setup_code_error)
-        l.addWidget(button('Включить двухфакторную проверку', self.enable_setup))
-        l.addWidget(button('Получить новый секрет', self.retry_setup, 'secondary'))
-        l.addStretch(); return w
+        self.setup_secret = label(''); self.setup_code = edit('setup_code'); self.setup_code.setMaxLength(6)
+        self.setup_code_error = label('', 'error')
+        form = card(label('Добавьте секрет в приложение-аутентификатор и введите код. Не передавайте секрет другим.', 'muted'),
+                    self.setup_secret, form_field('Код подтверждения', self.setup_code, self.setup_code_error),
+                    button('Включить двухфакторную проверку', self.enable_setup),
+                    button('Получить новый секрет', self.retry_setup, 'secondary'), spacing=12, margins=24)
+        return auth_page('Подключение 2FA', '', form)
 
     def begin_setup(self):
         if not self.show_page(self.setup_page): return
