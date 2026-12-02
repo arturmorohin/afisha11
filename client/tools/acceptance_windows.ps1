@@ -11,22 +11,35 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 . (Join-Path $PSScriptRoot 'acceptance_common.ps1')
 if ($Vm -cne 'serv@192.168.1.60') { throw 'UNEXPECTED_VM' }
 if ($Base -ceq '/home/serv/a11ui.t9yHbmXz') { throw 'OLD_SERVER_BASE_REJECTED' }
-if (Test-Path -LiteralPath $ReportPath) { throw 'REPORT_ALREADY_EXISTS' }
-$work = Join-Path $env:TEMP ('afisha11-gui-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
+Assert-NotElevated
+$baseLocal = [IO.Path]::GetFullPath($env:LOCALAPPDATA).TrimEnd('\')
+$parent = Get-Item -LiteralPath $baseLocal -ErrorAction Stop
+while ($parent) { Assert-VenvPathAcl $parent.FullName $true; $parent = $parent.Parent }
+$reportDir = [IO.Path]::GetFullPath((Split-Path -Parent $ReportPath))
+if ([IO.Path]::GetDirectoryName($reportDir) -ine $baseLocal -or [IO.Path]::GetFileName($reportDir) -cnotmatch '^afisha11-gui-report-[0-9a-f]{32}$' -or
+    [IO.Path]::GetFileName($ReportPath) -cne 'gui.json') { throw 'REPORT_PATH_MUST_BE_NEW_PRIVATE_LOCALAPPDATA_DIRECTORY' }
+New-ProtectedDirectory $reportDir
+$work = Join-Path $baseLocal ('afisha11-gui-' + [guid]::NewGuid().ToString('N'))
+New-ProtectedDirectory $work
 $report = [ordered]@{ kind='gui'; expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; test_url='NOT_RUN'; retained_work='NOT_RUN'; local_unit=$null; local_component_qt=$null; local_acl='NOT_RUN'; api='NOT_RUN'; gui_acl='NOT_RUN'; acl_diagnostics=@(); manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; screenshots='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
 $stage='REVISION'; $ssh=$null; $url=$null; $namespace=$null; $serverSeen=$false; $vaultResult='NOT_RUN'; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG
 try {
     foreach ($tool in @('git','ssh','scp')) { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "MISSING_$tool" } }
     Test-Revision $Repo $ExpectedHead
     $stage='LOCAL_REPORT'
+    $item = Get-Item -LiteralPath $LocalReport -Force -ErrorAction Stop
+    Assert-VenvPathAcl $item.FullName $false
+    $parent = $item.Directory; Assert-VenvPathAcl $parent.FullName $false; $parent = $parent.Parent
+    while ($parent) { Assert-VenvPathAcl $parent.FullName $true; $parent = $parent.Parent }
     $local = Get-Content -Raw -Encoding UTF8 -LiteralPath $LocalReport | ConvertFrom-Json
     if ($local.kind -cne 'local' -or $local.head -cne $ExpectedHead -or $local.overall -cne 'PASS' -or
         $local.unit.status -cne 'PASS' -or $local.component_qt.status -cne 'PASS' -or
         $local.windows_acl -cne 'PASS' -or $local.local_cleanup -cne 'PASS' -or
         [IO.Path]::GetFullPath($local.python) -ine [IO.Path]::GetFullPath($VenvPython)) { throw 'LOCAL_REPORT_NOT_ACCEPTABLE' }
     $report.local_unit=$local.unit; $report.local_component_qt=$local.component_qt; $report.local_acl=$local.windows_acl
+    $stage='VENV_ACL'; Assert-VenvIntegrityPermissions $VenvPython
     $stage='VENV'; Test-Venv $VenvPython $false
+    $stage='WINDOWS_ACL'; Assert-PrivateAcl $work $VenvPython 'gui_work_directory' $report; Assert-PrivateAcl $reportDir $VenvPython 'gui_report_directory' $report
     $stage='QT_ENVIRONMENT'; Test-QtEnvironment
     $stage='SERVER_MANIFEST'
     $manifestPath=Join-Path $work 'manifest.json'

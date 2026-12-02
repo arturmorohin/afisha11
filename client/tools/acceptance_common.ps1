@@ -70,3 +70,80 @@ function Answer([string]$Question) {
     if ($answer -in @('PASS','FAIL','NOT_RUN')) { return $answer }
     return 'NOT_RUN'
 }
+
+# CreateDirectoryW с заданным security descriptor создаёт каталог сразу с
+# защищённой DACL; существующие объекты никогда не изменяются.
+function Initialize-WindowsPrimitives {
+    if ('AfishaAcceptanceNative' -as [type]) { return }
+    Add-Type -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+public static class AfishaAcceptanceNative {
+    [StructLayout(LayoutKind.Sequential)] struct SA { public int size; public IntPtr descriptor; public int inherit; }
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    [DllImport("advapi32.dll", SetLastError=true)] static extern bool OpenProcessToken(IntPtr p, int a, out IntPtr t);
+    [DllImport("advapi32.dll", SetLastError=true)] static extern bool GetTokenInformation(IntPtr t, int c, out int v, int n, out int r);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("advapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(string s, int revision, out IntPtr sd, IntPtr size);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateDirectory(string name, ref SA attr);
+    [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
+    public static bool Elevated() {
+        IntPtr token; int value, size;
+        if (!OpenProcessToken(GetCurrentProcess(), 8, out token)) throw new Win32Exception(Marshal.GetLastWin32Error());
+        try { if (!GetTokenInformation(token, 20, out value, 4, out size)) throw new Win32Exception(Marshal.GetLastWin32Error());
+            if (value != 0 && value != 1) throw new Exception("Invalid TokenElevation"); return value == 1;
+        } finally { CloseHandle(token); }
+    }
+    public static void CreatePrivate(string path, string sid) {
+        IntPtr sd;
+        string sddl = "D:P(A;OICI;FA;;;" + sid + ")(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptor(sddl, 1, out sd, IntPtr.Zero)) throw new Win32Exception(Marshal.GetLastWin32Error());
+        try { SA a = new SA(); a.size = Marshal.SizeOf(typeof(SA)); a.descriptor = sd;
+            if (!CreateDirectory(path, ref a)) throw new Win32Exception(Marshal.GetLastWin32Error());
+        } finally { LocalFree(sd); }
+    }
+}
+'@
+}
+function Assert-NotElevated {
+    Initialize-WindowsPrimitives
+    if ([AfishaAcceptanceNative]::Elevated()) { throw 'ELEVATED: откройте обычный PowerShell без запуска от администратора; автоматического повышения нет' }
+}
+function New-ProtectedDirectory([string]$Path) {
+    Initialize-WindowsPrimitives
+    $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    [AfishaAcceptanceNative]::CreatePrivate($Path, $sid)
+}
+
+# До запуска Python: прочитать ACL существующего venv и предков; ничего не менять.
+function Assert-VenvPathAcl([string]$Path, [bool]$Ancestor) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "VENV_REPARSE_POINT: $Path" }
+    $raw = [System.Security.AccessControl.RawSecurityDescriptor]::new((Get-Acl -LiteralPath $Path -ErrorAction Stop).GetSecurityDescriptorBinaryForm(), 0)
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $trusted = @($user, 'S-1-5-18', 'S-1-5-32-544', 'S-1-3-4')
+    if ($null -eq $raw.Owner -or $raw.Owner.Value -notin @($user, 'S-1-5-18', 'S-1-5-32-544')) { throw "VENV_UNTRUSTED_OWNER: $Path" }
+    if (($null -eq $raw.DiscretionaryAcl) -or (([int]$raw.ControlFlags -band [int][System.Security.AccessControl.ControlFlags]::DiscretionaryAclPresent) -eq 0)) { throw "VENV_NULL_DACL: $Path" }
+    foreach ($ace in $raw.DiscretionaryAcl) {
+        if ($ace -isnot [System.Security.AccessControl.CommonAce] -or $ace.IsCallback) { throw "VENV_UNSUPPORTED_ACE: $Path" }
+        if ($ace.AceQualifier -eq [System.Security.AccessControl.AceQualifier]::AccessDenied) { continue }
+        if ($ace.AceQualifier -ne [System.Security.AccessControl.AceQualifier]::AccessAllowed) { throw "VENV_UNSUPPORTED_ACE: $Path" }
+        $sid = $ace.SecurityIdentifier.Value; $flags = [int]$ace.AceFlags
+        if ($sid -in $trusted) { continue }
+        if (($flags -band 8) -and $sid -eq 'S-1-3-0') { continue }
+        if ($Ancestor -and ($flags -band 8)) { continue }
+        $mask = [long]$ace.AccessMask -band [long]4294967295
+        if ($Ancestor) { $danger = [long]268435456 -bor 64 -bor 65536 -bor 262144 -bor 524288 }
+        else { $danger = [long]268435456 -bor 1073741824 -bor 2 -bor 4 -bor 16 -bor 64 -bor 256 -bor 65536 -bor 262144 -bor 524288 }
+        if (($mask -band $danger) -ne 0) { throw "VENV_UNTRUSTED_WRITE_OR_CONTROL: $Path; SID=$sid" }
+    }
+}
+function Assert-VenvIntegrityPermissions([string]$Python) {
+    if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) { throw 'VENV_MISSING_USE_EXPLICIT_FALLBACK' }
+    $root = (Get-Item -LiteralPath $Python).Directory.Parent.FullName
+    $parent = (Get-Item -LiteralPath $root).Parent
+    while ($parent) { Assert-VenvPathAcl $parent.FullName $true; $parent = $parent.Parent }
+    Assert-VenvPathAcl $root $false
+    Get-ChildItem -LiteralPath $root -Recurse -Force -ErrorAction Stop | ForEach-Object { Assert-VenvPathAcl $_.FullName $false }
+}

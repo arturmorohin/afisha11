@@ -6,10 +6,18 @@
 $ErrorActionPreference = 'Stop'
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 . (Join-Path $PSScriptRoot 'acceptance_common.ps1')
-if (Test-Path -LiteralPath $ReportPath) { throw 'REPORT_ALREADY_EXISTS: не перезаписываем пользовательский файл' }
-$work = Join-Path $env:TEMP ('afisha11-local-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
-$report = [ordered]@{ kind='local'; head=$ExpectedHead; python=$VenvPython; unit=$null; component_qt=$null; windows_acl='NOT_RUN'; acl_diagnostics=@(); symlink_capability='NOT_RUN'; local_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
+# Отказ до запуска Git/Python или записи данных при повышенном токене.
+Assert-NotElevated
+$base = [IO.Path]::GetFullPath($env:LOCALAPPDATA).TrimEnd('\')
+$parent = Get-Item -LiteralPath $base -ErrorAction Stop
+while ($parent) { Assert-VenvPathAcl $parent.FullName $true; $parent = $parent.Parent }
+$reportDir = [IO.Path]::GetFullPath((Split-Path -Parent $ReportPath))
+if ([IO.Path]::GetDirectoryName($reportDir) -ine $base -or [IO.Path]::GetFileName($reportDir) -cnotmatch '^afisha11-report-[0-9a-f]{32}$' -or
+    [IO.Path]::GetFileName($ReportPath) -cne 'local.json') { throw 'REPORT_PATH_MUST_BE_NEW_PRIVATE_LOCALAPPDATA_DIRECTORY' }
+New-ProtectedDirectory $reportDir
+$work = Join-Path $base ('afisha11-local-' + [guid]::NewGuid().ToString('N'))
+$workCreated = $false
+$report = [ordered]@{ kind='local'; head=$ExpectedHead; python=$VenvPython; unit=$null; component_qt=$null; venv_acl='NOT_RUN'; windows_acl='NOT_RUN'; acl_diagnostics=@(); symlink_capability='NOT_RUN'; local_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
 $stage = 'REVISION'; $reason = 'NOT_RUN'
 $oldAuto=$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD; $oldOpts=$env:PYTEST_ADDOPTS; $oldCounts=$env:AFISHA_TEST_COUNTS_PATH; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG; $oldQtApi=$env:PYTEST_QT_API
 function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
@@ -42,9 +50,13 @@ function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
     return [pscustomobject]$result
 }
 try {
+    $stage = 'WORK_DIRECTORY'; New-ProtectedDirectory $work; $workCreated = $true
+    $stage = 'REVISION'
     foreach ($tool in @('git')) { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "MISSING_$tool" } }
     Test-Revision $Repo $ExpectedHead
+    $stage = 'VENV_ACL'; Assert-VenvIntegrityPermissions $VenvPython; $report.venv_acl = 'PASS'
     $stage = 'VENV'; Test-Venv $VenvPython $true
+    $stage = 'WINDOWS_ACL'; Assert-PrivateAcl $reportDir $VenvPython 'report_directory' $report; Assert-PrivateAcl $work $VenvPython 'work_directory' $report
     $stage = 'WINDOWS_ACL'
     $settings = Join-Path $work 'settings'
     New-Item -ItemType Directory -Path $settings -ErrorAction Stop | Out-Null
@@ -61,7 +73,7 @@ try {
     else { $report.symlink_capability = 'ERROR' }
     $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'; $env:PYTEST_ADDOPTS = ''
     $stage = 'UNIT'
-    $report.unit = Run-Test 'unit' @('client/tests/test_api.py','client/tests/test_config.py','client/tests/test_operations.py','client/tests/test_formatting_timezones.py','client/tests/test_acceptance_reporting.py','client/tests/test_acl_policy.py') $false
+    $report.unit = Run-Test 'unit' @('client/tests/test_api.py','client/tests/test_config.py','client/tests/test_operations.py','client/tests/test_formatting_timezones.py','client/tests/test_acceptance_reporting.py','client/tests/test_acl_policy.py','client/tests/test_windows_security.py') $false
     if ($report.unit.status -ne 'PASS') { throw "UNIT_$($report.unit.reason)" }
     $stage = 'COMPONENT_QT'; Test-QtEnvironment
     $env:PYTEST_QT_API = 'pyside6'
@@ -76,7 +88,7 @@ try {
 } finally {
     $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD=$oldAuto; $env:PYTEST_ADDOPTS=$oldOpts; $env:AFISHA_TEST_COUNTS_PATH=$oldCounts
     $env:PYTEST_QT_API=$oldQtApi; $env:AFISHA_ACL_TEST_CONFIG=$oldAcl
-    try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop; $report.local_cleanup = 'PASS' }
+    try { if ($workCreated) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop }; $report.local_cleanup = 'PASS' }
     catch { $report.local_cleanup = 'FAIL'; $report.overall = 'INCOMPLETE' }
     $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $ReportPath -Encoding UTF8 -ErrorAction Stop
     Write-Host "LOCAL_REPORT=$ReportPath"
