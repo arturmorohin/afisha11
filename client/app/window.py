@@ -1,6 +1,6 @@
 """Доступная оболочка и первые экраны реального API (без демо-подмены)."""
 from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QTimer, Qt, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImageReader, QKeySequence, QPainter, QPen, QPixmap, QShortcut
+from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImage, QImageReader, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QAbstractItemView, QFileDialog, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -874,6 +874,7 @@ class Window(QMainWindow):
                 self.map_image.clear_image('Фрагмент карты имеет неподдерживаемый размер.'); return
             image = reader.read()
             if image.isNull(): self.map_image.clear_image('Не удалось прочитать карту.'); return
+            image = image.convertToFormat(QImage.Format_ARGB32)
             painter = QPainter(image); painter.setRenderHint(QPainter.Antialiasing)
             painter.setPen(QPen(QColor('white'), 3)); painter.setBrush(QColor('#b91c1c'))
             painter.drawEllipse(round(tile[1][0] * 255) - 6, round(tile[1][1] * 255) - 6, 12, 12)

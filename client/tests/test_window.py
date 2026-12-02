@@ -441,5 +441,6 @@ def test_debounced_filter_validation_does_not_steal_focus(qtbot, tmp_path):
     win.show(); win.api = Api(); win.show_catalog()
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
     field = win.filter_edits['date_from']; field.setFocus(); qtbot.keyClicks(field, '202')
+    win.search.setFocus()
     qtbot.waitUntil(lambda: bool(win.filter_errors['date_from'].text()), timeout=3000)
-    assert field.hasFocus() and field.text() == '202'
+    assert win.search.hasFocus() and field.text() == '202'
