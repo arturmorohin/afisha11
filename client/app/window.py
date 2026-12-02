@@ -184,6 +184,8 @@ class Window(QMainWindow):
     def connect_server(self):
         if self.operations.exclusive is not None:
             self.notice.setText('Дождитесь завершения текущего действия.'); return
+        if self.api and self.api.tokens:
+            self.notice.setText('Чтобы сменить сервер, сначала выйдите из сеанса.'); return
         try:
             url = server_url(self.server_input.text())
             if self.acceptance_url and url != self.acceptance_url:
@@ -191,9 +193,6 @@ class Window(QMainWindow):
             candidate = ApiClient(url, ca_bundle=self.ca_bundle, vault=Vault(url, self.vault_namespace))
         except ValueError as exc:
             self.notice.setText(str(exc)); return
-        self.api = candidate
-        self.dictionaries = {}
-        self.update_storage_notice()
         def connect():
             health = candidate.request('GET', '/health')
             if not isinstance(health, dict) or health.get('status') != 'ok':
@@ -203,10 +202,22 @@ class Window(QMainWindow):
                 self.config.save(candidate.url)
             except OSError:
                 saved = False
-            return candidate.restore(), saved
+            expired = False
+            try:
+                restored = candidate.restore()
+            except Problem as problem:
+                if problem.status != 401:
+                    raise
+                restored, expired = None, True
+            return restored, saved, expired
         def connected(result):
-            data, saved = result
-            self.config_warning = '' if saved else 'Адрес сервера не удалось безопасно сохранить.'
+            data, saved, expired = result
+            self.api = candidate
+            self.dictionaries = {}
+            notes = []
+            if not saved: notes.append('Адрес сервера не удалось безопасно сохранить.')
+            if expired: notes.append('Сохранённый сеанс истёк или отозван. Войдите снова.')
+            self.config_warning = ' '.join(notes)
             self.update_storage_notice()
             self.restored(data)
         self.run_async(connect, connected, message='Подключение и восстановление сеанса…', exclusive=True)
@@ -360,7 +371,11 @@ class Window(QMainWindow):
 
     def logout(self):
         def finish(_=None):
-            self.identity.setText('Гость'); self.logout_button.hide(); self.login_button.show(); self.restricted = ''; self.show_catalog()
+            self.identity.setText('Гость'); self.logout_button.hide(); self.login_button.show(); self.restricted = ''
+            self.challenge = ''; self.pending_setup = False
+            self.code_input.clear(); self.setup_code.clear(); self.setup_secret.clear()
+            self.current_password.clear(); self.new_password.clear()
+            self.show_catalog()
         def failed(problem):
             finish()
             message = 'Локальный выход выполнен, но серверный сеанс не подтверждён как завершённый. Проверьте сеть и завершите сеанс в профиле.'
@@ -493,7 +508,12 @@ class Window(QMainWindow):
                    (data.get('city_name') or 'Город не указан') + ' · ' + (venue.get('name') or data.get('venue_name') or 'Площадка не указана'),
                    venue.get('address') or data.get('venue_address') or 'Адрес не указан',
                    price(data.get('price_min'), data.get('price_max')),
-                   'Возраст: ' + str(data.get('age_limit', 'не указан')),
+                   'Возраст: ' + (str(data['age_limit']) + '+' if data.get('age_limit') is not None else 'не указан'),
+                   'Категория: ' + str(data.get('category_name') or 'не указана'),
+                   'Организатор: ' + str((data.get('organizer') or {}).get('name') or (data.get('organizer') or {}).get('full_name') or 'не указан'),
+                   'Интересы: ' + (', '.join(str(i.get('name', '')) for i in data.get('interests', []) if isinstance(i, dict) and i.get('name')) or 'не указаны'),
+                   'Рейтинг: ' + (str(data['rating_avg']) if data.get('rating_avg') is not None else 'нет оценок'),
+                   'Доступно билетов: ' + (str(data['tickets_available']) if data.get('tickets_available') is not None else 'неизвестно'),
                    'Статус: ' + str(data.get('status') or 'не указан'),
                    data.get('description') or 'Описание не указано', source_text(data.get('source'), zone)]
         self.detail_text.setText('\n\n'.join(details))

@@ -123,3 +123,16 @@ def test_mandatory_password_change_on_real_server(api):
     api.logout()
     assert api.login(login, replacement)['user']['login'] == login
     api.logout()
+
+
+
+def test_real_event_related_resources(api):
+    page = api.request('GET', '/events', params={'page_size': 1})
+    event_id = page['items'][0]['id']
+    event = api.request('GET', f'/events/{event_id}')
+    tickets = api.request('GET', f'/events/{event_id}/ticket-types')
+    reviews = api.request('GET', f'/events/{event_id}/reviews')
+    assert event['id'] == event_id and isinstance(event['interests'], list)
+    assert 'organizer' in event and 'reviews' in event and 'source' in event
+    assert tickets['event_id'] == event_id and isinstance(tickets['items'], list)
+    assert isinstance(reviews['items'], list) and reviews['page'] == 1

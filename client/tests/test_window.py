@@ -163,3 +163,85 @@ def test_cancelled_queued_delivery_never_updates_widgets(qtbot):
     delivery.deliver_error('old error')
     delivery.deliver_finished()
     assert called == [('finished', None)]
+
+
+def test_catalog_latest_result_wins_even_if_previous_result_is_already_queued(qtbot, tmp_path):
+    import threading
+    from client.app.config import ConfigStore
+    class SlowCatalog(Api):
+        def __init__(self): self.first = threading.Event(); self.release = threading.Event(); self.calls = 0
+        def request(self, method, path, **kwargs):
+            if path == '/events':
+                self.calls += 1
+                if self.calls == 1:
+                    self.first.set(); self.release.wait(5)
+                    title = 'Старый результат'
+                else:
+                    title = 'Новый результат'
+                return {'page': 1, 'pages': 1, 'total': 1, 'items': [{'id': 1, 'title': title}]}
+            return super().request(method, path, **kwargs)
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    api = SlowCatalog(); win.api = api; win.dictionaries = {'cities': []}; win.show(); win.show_page(win.catalog_page)
+    win.load_events(1); qtbot.waitUntil(api.first.is_set, timeout=3000)
+    win.load_events(1); api.release.set()
+    qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
+    result = win.findChild(type(win.prev), 'event_1')
+    assert result and 'Новый результат' in result.text()
+
+
+def test_gui_responsive_and_close_during_read(qtbot, tmp_path):
+    import threading
+    from PySide6.QtCore import QTimer
+    from client.app.config import ConfigStore
+    started, release, heartbeat = threading.Event(), threading.Event(), []
+    class SlowApi(Api):
+        def request(self, method, path, **kwargs):
+            started.set(); release.wait(5)
+            return super().request(method, path, **kwargs)
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.api = SlowApi(); win.show(); win.show_catalog()
+    try:
+        qtbot.waitUntil(started.is_set, timeout=3000)
+        QTimer.singleShot(0, lambda: heartbeat.append(True))
+        qtbot.waitUntil(lambda: heartbeat, timeout=1000)
+        assert win.close() and not win.isVisible()
+    finally:
+        release.set()
+        qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
+
+
+def test_login_network_errors_preserve_form_and_request_id(qtbot, tmp_path):
+    from client.app.api import Problem
+    from client.app.config import ConfigStore
+    class Reject(Api):
+        def __init__(self, status): self.status = status
+        def login(self, name, password):
+            fields = {'login': 'Проверьте логин'} if self.status == 422 else {}
+            raise Problem(self.status, 'Ошибка', 'Попробуйте снова', 'test-request', fields=fields)
+    for status in (401, 403, 422, 500, 0):
+        win = Window(config_store=ConfigStore(tmp_path / f'{status}.json')); qtbot.addWidget(win)
+        win.api = Reject(status); win.show(); win.show_login()
+        win.login_name.setText('sample'); win.login_password.setText('sample-password')
+        win.submit_login()
+        qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
+        assert win.login_name.text() == 'sample' and win.login_password.text() == 'sample-password'
+        assert win.stack.currentWidget() is win.login_page and 'test-request' in win.notice.text()
+        if status == 422: assert win.login_name_error.text() == 'Проверьте логин'
+        win.close()
+
+
+def test_revoked_restore_continues_as_guest_without_discarding_catalog(qtbot, tmp_path, monkeypatch):
+    from client.app.api import Problem
+    from client.app.config import ConfigStore
+    class Expired(Api):
+        url = 'https://example.test'
+        def request(self, method, path, **kwargs):
+            if path == '/health': return {'status': 'ok'}
+            return super().request(method, path, **kwargs)
+        def restore(self): raise Problem(401, 'Сеанс завершён', 'Войдите снова')
+    monkeypatch.setattr('client.app.window.Vault', lambda *args: Vault())
+    monkeypatch.setattr('client.app.window.ApiClient', lambda *args, **kwargs: Expired())
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.show(); win.server_input.setText('https://example.test'); win.connect_server()
+    qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
+    assert win.identity.text() == 'Гость' and 'отозван' in win.storage_notice.text()
