@@ -133,6 +133,11 @@ def dictionary():
                 cols.append(dict(name=c.name, type=typ.replace("TIMESTAMP WITH TIME ZONE", "TIMESTAMPTZ"),
                                  null=c.null, key=", ".join(key), default=d or "",
                                  comment=c.comment, secret=c.secret))
+            if t.name == "event":
+                cols.extend([
+                    dict(name="source_fetched_at", type="TIMESTAMPTZ", null=True, key="", default="", comment="Время получения ответа поставщика; NULL если неизвестно", secret=False),
+                    dict(name="source_stale", type="BOOLEAN", null=True, key="", default="", comment="Устаревание сведений источника; NULL если неизвестно", secret=False),
+                ])
             out.append(dict(table=t.name, module=mod, module_name=mname, comment=t.comment, columns=cols,
                             fks=[dict(column=k, ref=v[0], on_delete=v[1]) for k, v in fks.items()],
                             checks=[dict(name=n, sql=s) for n, s in t.cons if n.startswith("chk_")],
@@ -199,7 +204,7 @@ def build():
                 down += f"DROP TYPE IF EXISTS {en};\n"
         migrations.append((ver, name, up, down))
 
-    # ---- V007..V018 (ручные файлы src/)
+    # ---- V007..V019 (ручные файлы src/)
     for ver, name, upf, downf in [
         ("V007", "functions_triggers", "V007_functions_triggers.up.sql", "V007_functions_triggers.down.sql"),
         ("V008", "views", "V008_views.up.sql", "V008_views.down.sql"),
@@ -213,6 +218,7 @@ def build():
         ("V016", "payment_idempotency", "V016_payment_idempotency.up.sql", "V016_payment_idempotency.down.sql"),
         ("V017", "order_creation_idempotency", "V017_order_creation_idempotency.up.sql", "V017_order_creation_idempotency.down.sql"),
         ("V018", "event_text_contract", "V018_event_text_contract.pg_attver.up.sql", "V018_event_text_contract.down.sql"),
+        ("V019", "event_source_freshness", "V019_event_source_freshness.up.sql", "V019_event_source_freshness.down.sql"),
     ]:
         up = read_src(upf)
         down = read_src(downf)
@@ -236,7 +242,7 @@ def build():
     for f in os.listdir(MIG) if os.path.isdir(MIG) else []:
         os.remove(os.path.join(MIG, f))
     full = ("-- ====================================================================================\n"
-            "-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V018\n"
+            "-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V019\n"
             "-- Выполнять от имени владельца (afisha_owner) в базе afisha11 после 00_init_database.sql.\n"
             "-- Скрипт создан автоматически из миграций; редактировать миграции, а не этот файл.\n"
             "-- ====================================================================================\n\n")

@@ -33,6 +33,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError
 
+from ..core.applog import mask_secrets
 from ..core.errors import ApiError, HTTP_TITLES, conflict
 from ..db import sql as q
 from ..db.session import get_engine, run_tx
@@ -81,6 +82,8 @@ class SyncRun:
     _forbidden: bool = field(default=False, repr=False)
 
     def error(self, text: str) -> None:
+        # Ошибка сохраняется и возвращается через API статуса, не только пишется в JSON-журнал.
+        text = mask_secrets(text)
         log.warning("Загрузка %s #%d: %s", self.source, self.id, text)
         if len(self.errors) < MAX_NOTES:
             self.errors.append(text)
@@ -315,24 +318,34 @@ def upsert_venue(conn: Connection, source_id: int, city_id: int, place: kudago.E
     return {"id": new_id, "action": "created"}
 
 
-def upsert_event(conn: Connection, source_id: int, venue_id: int, category_id: int, ev: kudago.ExtEvent) -> Dict[str, Any]:
+def upsert_event(conn: Connection, source_id: int, venue_id: int, category_id: int, ev: kudago.ExtEvent,
+                 page: kudago.Page) -> Dict[str, Any]:
     """{"action"}: created | updated | unchanged | skipped (в корзине). Статус существующего мероприятия не меняется."""
     params = {"s": source_id, "e": ev.external_id, "v": venue_id, "cat": category_id, "t": ev.title, "d": ev.description,
               "st": ev.start_at, "en": ev.end_at, "age": ev.age_limit, "img": ev.image_url, "url": ev.source_url}
-    row = q.one(conn, "SELECT id, deleted_at FROM event WHERE api_source_id = :s AND external_id = :e FOR UPDATE", params)
+    row = q.one(conn, "SELECT id, deleted_at, source_fetched_at, source_stale FROM event WHERE api_source_id = :s AND external_id = :e FOR UPDATE", params)
     if row is not None:
         if row["deleted_at"] is not None:
             return {"action": "skipped", "reason": "мероприятие в корзине"}
+        # Нельзя перезаписать более новый применённый ответ старой страницей кеша.
+        if row["source_fetched_at"] is not None and (page.fetched_at is None or page.fetched_at < row["source_fetched_at"]):
+            return {"action": "unchanged"}
         changed = q.scalar(conn, """
             UPDATE event SET title = :t, description = :d, start_at = :st, end_at = :en, age_limit = :age, image_url = :img,
                    source_url = :url, venue_id = :v, category_id = :cat
              WHERE id = :id AND (title, description, start_at, end_at, age_limit, image_url, source_url, venue_id, category_id)
                    IS DISTINCT FROM (:t, :d, :st, :en, :age, :img, :url, :v, :cat) RETURNING id""", dict(params, id=row["id"]))
+        # Cache hit не доказывает восстановление источника после предыдущего отказа.
+        stale = True if page.stale else row["source_stale"] if page.from_cache else False if page.fetched_at else None
+        q.execute(conn, "UPDATE event SET source_fetched_at = :at, source_stale = :stale WHERE id = :id "
+                        "AND (source_fetched_at, source_stale) IS DISTINCT FROM (:at, :stale)",
+                  {"at": page.fetched_at, "stale": stale, "id": row["id"]})
         return {"action": "updated" if changed else "unchanged"}
     q.execute(conn, """
         INSERT INTO event (venue_id, category_id, api_source_id, external_id, source_url, title, description, start_at, end_at,
-                           age_limit, image_url, status)
-        VALUES (:v, :cat, :s, :e, :url, :t, :d, :st, :en, :age, :img, 'published')""", params)
+                           age_limit, image_url, status, source_fetched_at, source_stale)
+        VALUES (:v, :cat, :s, :e, :url, :t, :d, :st, :en, :age, :img, 'published', :fetched, :stale)""",
+        dict(params, fetched=page.fetched_at, stale=True if page.stale else None if page.from_cache or not page.fetched_at else False))
     return {"action": "created"}
 
 
@@ -362,7 +375,7 @@ def _safely(conn: Connection, run: SyncRun, what: str, fn):
         with conn.begin_nested():
             return fn()
     except DBAPIError as exc:
-        text = str(getattr(exc, "orig", exc)).strip().splitlines()[0][:200]
+        text = mask_secrets(str(getattr(exc, "orig", exc)).strip().splitlines()[0])[:200]
         run.skip("не записано: ошибка БД")
         run.error("%s: %s" % (what, text))
         return None
@@ -420,7 +433,7 @@ def _sync_events(run: SyncRun, source_id: int, city: Dict[str, Any], venue_ids: 
                 if category_id is None:
                     unknown.update(s for s in ev.category_slugs if s not in cats["by_external"])
                     category_id = cats["fallback"]
-                res = _safely(conn, run, "мероприятие %s" % ev.external_id, lambda: upsert_event(conn, source_id, venue_id, category_id, ev))
+                res = _safely(conn, run, "мероприятие %s" % ev.external_id, lambda: upsert_event(conn, source_id, venue_id, category_id, ev, page))
                 if res is None:
                     continue
                 if res["action"] == "skipped":
@@ -473,7 +486,7 @@ def execute(run_id: int) -> None:
                         ):
                             begin = staged.tell()
                             for page in pages:
-                                line = json.dumps([page.items, page.has_next, page.from_cache, page.stale], ensure_ascii=False).encode("utf-8") + b"\n"
+                                line = json.dumps([page.items, page.has_next, page.from_cache, page.stale, page.fetched_at.isoformat() if page.fetched_at else None], ensure_ascii=False).encode("utf-8") + b"\n"
                                 if category_size + staged.tell() + len(line) > MAX_STAGED_BYTES:
                                     raise _Stop("превышен общий предел данных загрузки")
                                 staged.write(line)
@@ -487,7 +500,9 @@ def execute(run_id: int) -> None:
                     begin, end = index[(city["slug"], kind)]
                     staged.seek(begin)
                     while staged.tell() < end:
-                        yield kudago.Page(*json.loads(staged.readline()))
+                        items, has_next, from_cache, stale, fetched_at = json.loads(staged.readline())
+                        yield kudago.Page(items, has_next, from_cache, stale,
+                                          datetime.fromisoformat(fetched_at) if fetched_at else None)
 
                 for city in info["cities"]:
                     venue_ids: Dict[str, int] = {}
@@ -500,7 +515,7 @@ def execute(run_id: int) -> None:
         except Exception as exc:  # noqa: BLE001 - загрузка не должна ронять поток пула
             failed = True
             log.exception("Загрузка %s #%d завершилась сбоем", run.source, run.id)
-            run.error("непредвиденная ошибка: %s" % (str(exc).strip().splitlines()[0][:200] if str(exc).strip() else type(exc).__name__))
+            run.error("непредвиденная ошибка: %s" % (mask_secrets(str(exc).strip().splitlines()[0])[:200] if str(exc).strip() else type(exc).__name__))
         _finish(run, failed)
 
     finally:
@@ -525,6 +540,11 @@ def _finish(run: SyncRun, failed: bool) -> None:
             row = q.one(conn, "SELECT id FROM api_source WHERE code = :c", {"c": run.source})
             q.execute(conn, "UPDATE api_source SET last_sync_at = CURRENT_TIMESTAMP, last_status = :s WHERE id = :id",
                       {"s": "error" if unhealthy else "ok", "id": row["id"]})
+            if unhealthy:
+                # Сбой относится только к выбранным городам и источнику; время получения не меняется.
+                q.execute(conn, """UPDATE event e SET source_stale = true FROM venue v JOIN city ci ON ci.id = v.city_id
+                    WHERE e.venue_id = v.id AND e.api_source_id = :source AND ci.slug = ANY(:cities)
+                      AND e.source_stale IS DISTINCT FROM true""", {"source": row["id"], "cities": run.cities})
             audit.write(conn, run.requested_by, "sync", "api_source", row["id"], "warning" if unhealthy else "info", None,
                         {"mode": run.mode, "venues": summary["venues"], "events": summary["events"],
                          "unknown_categories_count": len(run.unknown_categories), "warnings_count": len(run.warnings),

@@ -1,5 +1,5 @@
 -- ====================================================================================
--- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V018
+-- Афиша 11 · полный скрипт схемы БД (PostgreSQL 15+): V000 … V019
 -- Выполнять от имени владельца (afisha_owner) в базе afisha11 после 00_init_database.sql.
 -- Скрипт создан автоматически из миграций; редактировать миграции, а не этот файл.
 -- ====================================================================================
@@ -2918,4 +2918,18 @@ END
 $migration$;
 
 INSERT INTO schema_migration (version, name, checksum) VALUES ('V018', 'event_text_contract', 'eb318bad54c9992c0ed5cd39ec4f27116f76127b131007c2173fcf2a8ec8164d') ON CONFLICT DO NOTHING;
+
+-- >>>>>>>>>> V019 event_source_freshness
+-- Афиша 11 · миграция V019 «event_source_freshness» · up
+-- СУБД: PostgreSQL 15+. Все объекты создаются в схеме afisha (search_path = afisha, public).
+
+SET search_path = afisha, public;
+
+-- Только проверенные сведения о конкретном ответе. Старые строки остаются NULL.
+ALTER TABLE event ADD COLUMN source_fetched_at timestamptz;
+ALTER TABLE event ADD COLUMN source_stale boolean;
+COMMENT ON COLUMN event.source_fetched_at IS 'Время получения ответа поставщика, из которого применены данные события; NULL если неизвестно';
+COMMENT ON COLUMN event.source_stale IS 'true: последняя попытка обновления области события завершилась ошибкой; false: событие заново получено; NULL: неизвестно';
+
+INSERT INTO schema_migration (version, name, checksum) VALUES ('V019', 'event_source_freshness', '5ad433b211ac4bb3927ca390bff99ce4368ff97e0d636761f7c36689b76337c7') ON CONFLICT DO NOTHING;
 

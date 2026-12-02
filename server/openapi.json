@@ -9892,12 +9892,37 @@
             "title": "Code",
             "type": "string"
           },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Время получения ответа поставщика для данных события; null если неизвестно",
+            "title": "Fetched At"
+          },
           "name": {
             "examples": [
               "KudaGo"
             ],
             "title": "Name",
             "type": "string"
+          },
+          "stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true: попытка обновления области события не удалась; false: событие заново получено; null: неизвестно",
+            "title": "Stale"
           },
           "synced_at": {
             "anyOf": [
@@ -9909,7 +9934,7 @@
                 "type": "null"
               }
             ],
-            "description": "Когда данные последний раз получены от источника",
+            "description": "Время последней попытки синхронизации источника (не время получения события)",
             "title": "Synced At"
           },
           "url": {
