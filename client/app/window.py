@@ -616,7 +616,7 @@ class Window(QMainWindow):
         # F06: заголовок, переключатель вида и сохранение фильтра.
         heading = QWidget(); header = FlowLayout(heading, margin=0, hspacing=8, vspacing=8)
         header.addWidget(label('Каталог мероприятий', 'h1'))
-        self.catalog_view = QComboBox(); self.catalog_view.setAccessibleName('Вид каталога')
+        self.catalog_view = QComboBox(w); self.catalog_view.setAccessibleName('Вид каталога')
         self.catalog_view.addItems(['Карточки', 'Таблица']); self.catalog_view.hide()
         cards_button = button('Карточки', lambda: self.catalog_view.setCurrentIndex(0), 'chip')
         table_button = button('Таблица', lambda: self.catalog_view.setCurrentIndex(1), 'chip')
