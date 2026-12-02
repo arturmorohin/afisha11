@@ -38,6 +38,11 @@ _EMAIL_RE = re.compile(r"(?i)(?<![\w.+-])[\w.+-]+@[\w.-]+\.[a-zа-я]{2,}(?![\w.
 _LONG_DIGITS_RE = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")
 _PHONE_RE = re.compile(r"(?<![\w\d])\+?\d[\d() -]{8,}\d(?![\w\d])")
 _BEARER_RE = re.compile(r"(?i)\bBearer\s+[^\s,;\"']+")
+# Учётные данные в URI драйвера/HTTP могут попасть в текст исключения без имени password.
+_URL_USERINFO_RE = re.compile(
+    r"(?i)\b(?P<scheme>(?:postgres(?:ql)?(?:\+[a-z0-9_]+)?|mysql(?:\+[a-z0-9_]+)?|https?)://)"
+    r"[^\s/@:]+:[^\s/@]+@"
+)
 
 
 def mask_secrets(text: str) -> str:
@@ -46,6 +51,7 @@ def mask_secrets(text: str) -> str:
     Свободный текст без обозначения чувствительных данных полностью распознать нельзя.
     """
     text = _SECRET_RE.sub(lambda m: m.group("key") + "***", text)
+    text = _URL_USERINFO_RE.sub(lambda m: m.group("scheme") + "***@", text)
     text = _BEARER_RE.sub("Bearer ***", text)
     text = _EMAIL_RE.sub("***", text)
     text = _LONG_DIGITS_RE.sub("***", text)

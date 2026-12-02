@@ -125,3 +125,45 @@ def test_pt30_weather_api_real_transport_cache_horizon_error(client, make_user, 
     assert down.status_code == 200 and not down.json()['available'] and down.json()['reason']=='source_unavailable'
     assert scalar("SELECT count(*) FROM api_request_log WHERE api_source_id=(SELECT id FROM api_source WHERE code='open_meteo') AND http_status=503 AND error_message IS NOT NULL") >= 1
     print('PT30=PASS API/real_HTTP TTL=3h horizon/cache/error')
+
+
+def test_error_log_masks_credential_in_database_url(client, monkeypatch):
+    """Исключение с DSN не должно отдавать пароль в JSON-журнале или ответе."""
+    import io
+    import logging
+    import secrets
+    from app.api import service
+    from app.core import applog
+
+    password = 'probe' + secrets.token_urlsafe(18)
+    dsn = 'postgresql+psycopg://sample:' + password + '@db.example.test/afisha'
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(applog.JsonFormatter())
+    logger = logging.getLogger('afisha.errors')
+    logger.addHandler(handler)
+    def fail(_):
+        raise RuntimeError('synthetic failure ' + dsn)
+    monkeypatch.setattr(service, 'version_tuple', fail)
+    monkeypatch.setattr(client._transport, 'raise_server_exceptions', False)
+    try:
+        response = client.get('/api/v1/app/update?version=1.0', headers={'X-Request-ID':'safe-dsn-test'})
+    finally:
+        logger.removeHandler(handler)
+    records = [json.loads(line) for line in stream.getvalue().splitlines()]
+    assert response.status_code == 500 and response.json()['code'] == 'internal_error'
+    assert password not in response.text, 'synthetic credential in response'
+    assert password not in stream.getvalue(), 'synthetic credential in error log'
+    assert any('db.example.test/afisha' in r.get('msg','') for r in records), 'useful diagnostic missing'
+    assert any(r.get('request_id') == 'safe-dsn-test' for r in records)
+
+
+@pytest.mark.parametrize('url,expected', [
+    ('postgresql://user:p%40ss@db.example.test/demo', 'postgresql://***@db.example.test/demo'),
+    ('postgresql+psycopg://user:p%3Ass@db.example.test/demo', 'postgresql+psycopg://***@db.example.test/demo'),
+    ('https://user:synthetic@host.example.test/path', 'https://***@host.example.test/path'),
+    ('https://host.example.test/path', 'https://host.example.test/path'),
+])
+def test_known_uri_userinfo_is_masked_but_host_preserved(url, expected):
+    from app.core.applog import mask_secrets
+    assert mask_secrets(url) == expected
