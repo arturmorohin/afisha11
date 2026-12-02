@@ -1,0 +1,184 @@
+"""Единый HTTPS-клиент. Секреты не попадают в файлы, исключения и логи."""
+from __future__ import annotations
+
+import hashlib
+import json
+import threading
+from dataclasses import dataclass, field
+from urllib.parse import urlsplit, urlunsplit
+
+import keyring
+import requests
+
+
+@dataclass
+class Problem(Exception):
+    status: int = 0
+    title: str = 'Ошибка соединения'
+    detail: str = ''
+    request_id: str = ''
+    code: str = ''
+    fields: dict = field(default_factory=dict)
+
+    def __str__(self):
+        return self.detail or self.title
+
+
+def server_url(url: str) -> str:
+    url = url.strip().rstrip('/')
+    parts = urlsplit(url)
+    if (parts.scheme.lower() != 'https' or not parts.hostname or parts.username or parts.password
+            or parts.query or parts.fragment or parts.path not in ('', '/')):
+        raise ValueError('Укажите HTTPS-адрес сервера без логина, пароля и пути')
+    try:
+        parts.port
+    except ValueError as exc:
+        raise ValueError('Некорректный порт сервера') from exc
+    return urlunsplit(('https', parts.netloc, '', '', ''))
+
+
+class Vault:
+    """Одно значение на сервер; отсутствие безопасного backend — только сеанс в памяти."""
+    def __init__(self, url):
+        self.service = 'afisha11.desktop.' + hashlib.sha256(url.encode()).hexdigest()
+        self.available = True
+
+    def load(self):
+        try:
+            raw = keyring.get_password(self.service, 'session')
+            return json.loads(raw) if raw else None
+        except Exception:
+            self.available = False
+            return None
+
+    def save(self, tokens):
+        try:
+            keyring.set_password(self.service, 'session', json.dumps(tokens, ensure_ascii=False))
+            self.available = True
+            return True
+        except Exception:
+            self.available = False
+            # Старый одноразовый refresh не должен пережить неудачное сохранение.
+            self.clear()
+            return False
+
+    def clear(self):
+        try:
+            keyring.delete_password(self.service, 'session')
+        except Exception:
+            pass
+
+
+class ApiClient:
+    def __init__(self, url, *, ca_bundle=True, vault=None, transport=requests):
+        self.url = server_url(url)
+        self.verify = ca_bundle
+        if ca_bundle is False:
+            raise ValueError('Проверку TLS отключать нельзя')
+        self.vault = vault or Vault(self.url)
+        self.transport = transport
+        self.lock = threading.RLock()
+        self.tokens = None
+        self.user = None
+
+    @staticmethod
+    def _problem(response):
+        try:
+            data = response.json()
+        except (ValueError, requests.exceptions.JSONDecodeError):
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        errors = data.get('errors') or []
+        fields = {str(e.get('field')): str(e.get('message', 'Ошибка')) for e in errors
+                  if isinstance(e, dict) and e.get('field')}
+        return Problem(response.status_code, str(data.get('title') or 'Ошибка сервера'),
+                       str(data.get('detail') or ''), str(data.get('request_id') or response.headers.get('X-Request-ID') or ''),
+                       str(data.get('code') or ''), fields)
+
+    def _send(self, method, path, *, payload=None, params=None, token=None):
+        if not path.startswith('/') or path.startswith('//'):
+            raise ValueError('Некорректный путь API')
+        headers = {'Accept': 'application/json'}
+        if token:
+            headers['Authorization'] = 'Bearer ' + token
+        try:
+            response = self.transport.request(method, self.url + '/api/v1' + path, json=payload,
+                                              params=params, headers=headers, timeout=(3.05, 12),
+                                              verify=self.verify, allow_redirects=False)
+        except requests.Timeout:
+            raise Problem(detail='Сервер не ответил вовремя. Проверьте соединение и повторите.') from None
+        except requests.RequestException:
+            raise Problem(detail='Не удалось подключиться к серверу или проверить его сертификат.') from None
+        if not 200 <= response.status_code < 300:
+            raise self._problem(response)
+        if response.status_code == 204:
+            return None
+        try:
+            return response.json()
+        except (ValueError, requests.exceptions.JSONDecodeError):
+            raise Problem(response.status_code, 'Некорректный ответ', 'Сервер вернул данные в неизвестном формате.') from None
+
+    def _accept(self, data):
+        if not isinstance(data, dict) or not data.get('access_token') or not data.get('refresh_token'):
+            raise Problem(title='Некорректный ответ', detail='Сервер не вернул пару токенов.')
+        self.tokens = {'access_token': data['access_token'], 'refresh_token': data['refresh_token']}
+        self.user = data.get('user')
+        self.vault.save(self.tokens)
+        return data
+
+    def login(self, login, password):
+        with self.lock:
+            data = self._send('POST', '/auth/login', payload={'login': login, 'password': password})
+            return data if data.get('two_factor_required') else self._accept(data)
+
+    def verify_code(self, challenge, code):
+        with self.lock:
+            return self._accept(self._send('POST', '/auth/2fa/verify', payload={'challenge_token': challenge, 'code': code}))
+
+    def register(self, payload):
+        with self.lock:
+            return self._accept(self._send('POST', '/auth/register', payload=payload))
+
+    def _refresh(self):
+        if not self.tokens or not self.tokens.get('refresh_token'):
+            raise Problem(401, 'Сеанс завершён', 'Войдите снова.')
+        try:
+            data = self._send('POST', '/auth/refresh', payload={'refresh_token': self.tokens['refresh_token']})
+        except Problem:
+            # При сетевой неопределённости одноразовый refresh нельзя безопасно повторить.
+            self.clear()
+            raise
+        return self._accept(data)
+
+    def restore(self):
+        with self.lock:
+            self.tokens = self.vault.load()
+            return self._refresh() if self.tokens else None
+
+    def request(self, method, path, *, payload=None, params=None, authenticated=False):
+        # Один lock на пару токенов исключает параллельное использование refresh.
+        with self.lock:
+            token = self.tokens.get('access_token') if self.tokens else None
+            if authenticated and not token:
+                raise Problem(401, 'Сеанс завершён', 'Войдите снова.')
+            try:
+                return self._send(method, path, payload=payload, params=params, token=token)
+            except Problem as exc:
+                if exc.status != 401 or not token:
+                    raise
+            self._refresh()
+            return self._send(method, path, payload=payload, params=params, token=self.tokens['access_token'])
+
+    def clear(self):
+        self.tokens = None
+        self.user = None
+        self.vault.clear()
+
+    def logout(self):
+        with self.lock:
+            try:
+                if self.tokens:
+                    self.request('POST', '/auth/logout', authenticated=True)
+            finally:
+                self.clear()
