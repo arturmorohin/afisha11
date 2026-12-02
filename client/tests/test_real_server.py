@@ -180,3 +180,11 @@ def test_restore_and_logout_on_real_server(api):
     restored.logout()
     fresh = ApiClient(URL, ca_bundle=CA, vault=api.vault)
     assert fresh.restore() is None
+
+
+def test_catalog_uses_server_page_default_and_accepts_multiple_sort_fields(api):
+    from datetime import datetime
+    result = api.request('GET', '/events', params={'page': 1, 'sort': 'start_at,-rating_avg'})
+    assert result['page_size'] == 12
+    dates = [datetime.fromisoformat(item['start_at'].replace('Z', '+00:00')) for item in result['items']]
+    assert dates == sorted(dates)
