@@ -474,3 +474,14 @@ def test_review_pages_fetch_from_original_event(qtbot, tmp_path):
     assert 'Отзыв 1' in win.detail_reviews.text()
     win.load_reviews(2); qtbot.waitUntil(lambda: 'Отзыв 2' in win.detail_reviews.text(), timeout=5000)
     assert win.review_prev.isEnabled() and not win.review_next.isEnabled() and win.api.calls == [1, 2]
+
+
+def test_large_dpi_small_logical_screen_is_scrollable(qtbot, tmp_path):
+    from PySide6.QtCore import QRect
+    from client.app.config import ConfigStore
+    class Screen:
+        def availableGeometry(self): return QRect(0, 0, 960, 540)
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.update_screen_bounds(Screen())
+    assert win.minimumWidth() == 960 and win.minimumHeight() == 540
+    assert win.width() <= 960 and win.height() <= 540 and win.page_scroll.widget() is win.stack

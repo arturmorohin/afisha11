@@ -167,6 +167,27 @@ class Window(QMainWindow):
             self.server_input.setText(server)
             self.connect_server()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        handle = self.windowHandle()
+        if handle is not None and not getattr(self, '_screen_connected', False):
+            handle.screenChanged.connect(self.update_screen_bounds)
+            self._screen_connected = True
+        self.update_screen_bounds(handle.screen() if handle is not None else QGuiApplication.primaryScreen())
+
+    def update_screen_bounds(self, screen):
+        if screen is None: return
+        area = screen.availableGeometry()
+        if area.width() <= 0 or area.height() <= 0: return
+        # Qt использует логические пиксели: при большом DPI рабочая область
+        # может быть меньше номинального минимума 1024×768.
+        self.setMinimumSize(min(1024, area.width()), min(768, area.height()))
+        self.resize(min(self.width(), area.width()), min(self.height(), area.height()))
+        position = self.frameGeometry().topLeft()
+        x = max(area.left(), min(position.x(), area.right() - self.width() + 1))
+        y = max(area.top(), min(position.y(), area.bottom() - self.height() + 1))
+        self.move(x, y)
+
     def restore_window_geometry(self):
         if self.geometry_settings is None: return
         try:
