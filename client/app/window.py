@@ -816,9 +816,9 @@ class Window(QMainWindow):
         show_histogram = len(values) == 5 and all(type(v) is int and v >= 0 for v in values)
         self.review_histogram.setVisible(show_histogram)
         if show_histogram:
-            maximum = max(1, sum(values))
+            maximum = min(2147483647, max(1, sum(values)))
             for stars, bar in self.review_bars.items():
-                bar.setRange(0, maximum); bar.setValue(distribution[str(stars)])
+                bar.setRange(0, maximum); bar.setValue(min(maximum, distribution[str(stars)]))
         venue = data.get('venue') if isinstance(data.get('venue'), dict) else {}
         source = data.get('source') if isinstance(data.get('source'), dict) else {}
         self.poster_url = external_https(data.get('image_url'))

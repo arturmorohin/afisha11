@@ -158,6 +158,7 @@ for command in unshare mount ip setpriv openssl git; do command -v "$command" >/
 for binary in postgres initdb pg_ctl psql; do [[ -x $B/$binary ]]; done
 [[ $("$B/postgres" --version) =~ ^postgres\ \(PostgreSQL\)\ (16\.2|17\.11)([[:space:]]|$) ]] || exit 1
 "$PY" -m pip check > /dev/null
+"$PY" -c 'import httpx, uvicorn' || { echo "SERVER_VENV_MISSING_HTTPX_OR_UVICORN" >&2; exit 1; }
 mkdir -m 700 "$BASE/run" "$BASE/run/socket" "$BASE/run/tmp" "$BASE/run/logs"
 WORK="$BASE/run"
 # unshare при отображении UID создаёт дочерний процесс: сигнал оболочке
