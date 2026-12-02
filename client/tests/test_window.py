@@ -21,6 +21,8 @@ class Api:
             return {'event_id': 17, 'items': [{'name': 'Стандарт', 'price': '300', 'quantity_available': 3, 'sale_status': 'on_sale'}]}
         if path == '/events/17/reviews':
             return {'items': [], 'page': 1, 'pages': 0, 'total': 0}
+        if path == '/events/17/weather':
+            return {'available': False, 'message': 'Прогноз пока недоступен'}
         if path == '/events/17':
             return {'id': 17, 'title': 'Тестовый концерт', 'start_at': '2026-12-15T14:00:00Z',
                     'end_at': '2026-12-15T16:00:00Z', 'city_id': 1, 'city_name': 'Город',
@@ -54,6 +56,7 @@ def test_catalog_and_detail_components(qtbot, tmp_path):
     assert 'состояние неизвестно' in win.detail_text.text()
     qtbot.waitUntil(lambda: 'Стандарт' in win.detail_tickets.text(), timeout=5000)
     assert '300.00 ₽' in win.detail_tickets.text() and 'Пока нет опубликованных отзывов' in win.detail_reviews.text()
+    qtbot.waitUntil(lambda: 'Прогноз пока недоступен' in win.detail_weather.text(), timeout=5000)
 
 
 def test_repeated_login_and_close_during_mutation(qtbot, tmp_path):
@@ -275,3 +278,15 @@ def test_saved_filter_roundtrip_uses_api_and_preserves_inputs_on_error(qtbot, tm
     monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.Yes)
     win.delete_filter(); qtbot.waitUntil(lambda: win.saved_filters.count() == 1, timeout=5000)
     assert not api.filters
+
+
+def test_setup_retry_requires_confirmation(qtbot, tmp_path, monkeypatch):
+    from client.app.config import ConfigStore
+    from PySide6.QtWidgets import QMessageBox
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    calls = []
+    monkeypatch.setattr(win, 'begin_setup', lambda: calls.append('setup'))
+    monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.No)
+    win.retry_setup(); assert not calls
+    monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.Yes)
+    win.retry_setup(); assert calls == ['setup']

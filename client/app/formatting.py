@@ -100,5 +100,22 @@ def review_details(data, zone=None):
         rating = item.get('rating')
         lines.append('{} · {}\n{}'.format(
             (str(rating) + '/5') if rating is not None else 'Оценка не указана',
-            moment(item.get('created_at'), zone), item.get('comment') or item.get('text') or 'Без текста'))
+            moment(item.get('created_at'), zone), item.get('content') or item.get('comment') or item.get('text') or 'Без текста'))
     return '\n\n'.join(lines) if lines else 'Отзывы недоступны.'
+
+
+
+def weather_details(data, zone=None):
+    if not isinstance(data, dict):
+        return 'Прогноз недоступен.'
+    if not data.get('available'):
+        return str(data.get('message') or 'Прогноз на эту дату недоступен.')
+    def temperature(value):
+        return f'{value} °C' if value is not None else 'неизвестно'
+    chance = data.get('precipitation_probability')
+    lines = [str(data.get('description') or 'Погодные условия не указаны'),
+             'Температура: ' + temperature(data.get('temperature_min')) + ' — ' + temperature(data.get('temperature_max')),
+             'Вероятность осадков: ' + (str(chance) + '%' if chance is not None else 'неизвестна'),
+             source_text({'name': data.get('source') or 'неизвестен',
+                          'fetched_at': data.get('fetched_at'), 'stale': data.get('stale')}, zone)]
+    return '\n'.join(lines)

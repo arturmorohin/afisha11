@@ -244,3 +244,13 @@ def test_detail_and_related_data_use_explicit_missing_values():
     assert '100.00 ₽' in ticket_details(ticket) and 'Осталось: 0' in ticket_details(ticket)
     assert 'Пока нет опубликованных отзывов' in review_details({'items': []})
     assert 'Отзывы недоступны' in review_details(None)
+
+
+def test_weather_and_review_format_actual_api_contract():
+    from client.app.formatting import review_details, weather_details
+    assert 'Слишком далеко' in weather_details({'available': False, 'message': 'Слишком далеко'})
+    text = weather_details({'available': True, 'description': 'Дождь', 'temperature_min': 0,
+                            'temperature_max': 5, 'precipitation_probability': 0,
+                            'source': 'Open-Meteo', 'fetched_at': None, 'stale': True})
+    assert '0 °C' in text and '0%' in text and 'возможно устарело' in text
+    assert 'Прекрасно' in review_details({'items': [{'rating': 5, 'content': 'Прекрасно'}]})

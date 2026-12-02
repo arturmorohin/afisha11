@@ -136,6 +136,10 @@ def test_real_event_related_resources(api):
     assert 'organizer' in event and 'reviews' in event and 'source' in event
     assert tickets['event_id'] == event_id and isinstance(tickets['items'], list)
     assert isinstance(reviews['items'], list) and reviews['page'] == 1
+    weather = api.request('GET', f'/events/{event_id}/weather')
+    assert isinstance(weather['available'], bool)
+    if not weather['available']:
+        assert weather.get('reason') or weather.get('message')
 
 
 
@@ -161,3 +165,18 @@ def test_saved_catalog_filter_survives_login_and_is_private(api):
     api.request('DELETE', f"/me/filters/{saved['id']}", authenticated=True)
     assert not any(x['id'] == saved['id'] for x in api.request('GET', '/me/filters', params={'screen': 'events'}, authenticated=True))
     api.logout()
+
+
+def test_restore_and_logout_on_real_server(api):
+    suffix = secrets.token_hex(4)
+    password = 'T' + secrets.token_hex(8) + 'a9'
+    login = 'r_' + suffix
+    api.register({'login': login, 'password': password, 'email': login + '@example.test', 'full_name': 'Тест Пользователь'})
+    previous = api.tokens['refresh_token']
+    restored = ApiClient(URL, ca_bundle=CA, vault=api.vault)
+    account = restored.restore()
+    assert account['user']['login'] == login and restored.tokens['refresh_token'] != previous
+    assert restored.request('GET', '/me', authenticated=True)['login'] == login
+    restored.logout()
+    fresh = ApiClient(URL, ca_bundle=CA, vault=api.vault)
+    assert fresh.restore() is None

@@ -8,7 +8,7 @@ from ux.prototype.app import theme
 from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
 from .operations import Operations
-from .formatting import moment, price, event_detail, ticket_details, review_details
+from .formatting import moment, price, event_detail, ticket_details, review_details, weather_details
 from .validation import password_error, register_errors
 from .worker import start
 
@@ -54,6 +54,7 @@ class Window(QMainWindow):
         self.catalog_task = None
         self.detail_task = None
         self.related_task = None
+        self.weather_task = None
         self.saved_filters_task = None
         self.current_event_id = None
         self.dictionaries = {}
@@ -154,6 +155,7 @@ class Window(QMainWindow):
             if self.catalog_task is task: self.catalog_task = None
             if self.detail_task is task: self.detail_task = None
             if self.related_task is task: self.related_task = None
+            if self.weather_task is task: self.weather_task = None
             if self.saved_filters_task is task: self.saved_filters_task = None
         def ok(value):
             if not self.operations.complete(ticket): return
@@ -362,7 +364,7 @@ class Window(QMainWindow):
         self.setup_code = edit('setup_code'); self.setup_code.setMaxLength(6); l.addWidget(self.setup_code)
         self.setup_code_error = label('', 'error'); l.addWidget(self.setup_code_error)
         l.addWidget(button('Включить двухфакторную проверку', self.enable_setup))
-        l.addWidget(button('Получить новый секрет', self.begin_setup, 'secondary'))
+        l.addWidget(button('Получить новый секрет', self.retry_setup, 'secondary'))
         l.addStretch(); return w
 
     def begin_setup(self):
@@ -370,6 +372,12 @@ class Window(QMainWindow):
         self.setup_secret.clear(); self.setup_code.clear()
         self.run_async(lambda: self.api.request('POST', '/me/2fa/setup', authenticated=True),
                        lambda result: self.setup_secret.setText('Секрет: ' + result['secret']), exclusive=True)
+
+    def retry_setup(self):
+        message = ('Новый секрет может заменить ранее выданный. Если результат предыдущего запроса '
+                   'неизвестен, проверьте состояние двухфакторной защиты перед продолжением. Продолжить?')
+        if QMessageBox.question(self, 'Новый секрет 2FA', message) == QMessageBox.Yes:
+            self.begin_setup()
 
     def enable_setup(self):
         code = self.setup_code.text()
@@ -579,6 +587,7 @@ class Window(QMainWindow):
         self.detail_text = label(''); self.detail_text.setObjectName('event_detail'); details.addWidget(self.detail_text)
         details.addWidget(label('Билеты', 'h2')); self.detail_tickets = label(''); details.addWidget(self.detail_tickets)
         details.addWidget(label('Отзывы', 'h2')); self.detail_reviews = label(''); details.addWidget(self.detail_reviews)
+        details.addWidget(label('Погода', 'h2')); self.detail_weather = label(''); details.addWidget(self.detail_weather)
         details.addStretch(); scroll.setWidget(content); l.addWidget(scroll, 1)
         return w
 
@@ -586,10 +595,11 @@ class Window(QMainWindow):
         if event_id is None: return
         if self.detail_task: self.detail_task.cancel()
         if self.related_task: self.related_task.cancel()
+        if self.weather_task: self.weather_task.cancel()
         if not self.show_page(self.detail_page): return
         self.current_event_id = event_id
         self.detail_title.setText('Загрузка…'); self.detail_text.clear()
-        self.detail_tickets.setText('Загрузка…'); self.detail_reviews.setText('Загрузка…')
+        self.detail_tickets.setText('Загрузка…'); self.detail_reviews.setText('Загрузка…'); self.detail_weather.setText('Загрузка…')
         self.detail_task = self.run_async(lambda: self.api.request('GET', f'/events/{event_id}'), self.render_detail,
                        failure=lambda _: self.detail_title.setText('Не удалось загрузить мероприятие'))
 
@@ -615,6 +625,14 @@ class Window(QMainWindow):
             self.detail_tickets.setText(unavailable(tickets) if isinstance(tickets, Problem) else ticket_details(tickets))
             self.detail_reviews.setText(unavailable(reviews) if isinstance(reviews, Problem) else review_details(reviews, zone))
         self.related_task = self.run_async(related, loaded, message='Загрузка билетов и отзывов…')
+        def weather_failed(problem):
+            text = 'Прогноз недоступен. Обновите мероприятие.'
+            if problem.request_id: text += ' Номер запроса: ' + problem.request_id
+            self.detail_weather.setText(text)
+        self.weather_task = self.run_async(
+            lambda: self.api.request('GET', f'/events/{event_id}/weather'),
+            lambda result: self.detail_weather.setText(weather_details(result, zone)),
+            failure=weather_failed, message='Загрузка прогноза…')
 
     def focus_search(self):
         if self.api and not self.restricted and self.show_page(self.catalog_page): self.search.setFocus()
