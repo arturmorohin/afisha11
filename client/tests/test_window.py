@@ -312,3 +312,14 @@ def test_queued_catalog_read_keeps_its_original_server(qtbot, tmp_path, monkeypa
     win.load_events(1); win.api = second
     assert pending[0]() == {'source': 'first'}
     assert first.calls == ['/events'] and not second.calls
+
+
+def test_fields_and_catalog_controls_have_readable_accessible_names(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    assert win.server_input.accessibleName() == 'Адрес сервера'
+    assert win.login_name.accessibleName() == 'Логин или e-mail'
+    assert win.reg_inputs['full_name'][0].accessibleName() == 'Регистрация: имя и фамилия'
+    assert win.filter_edits['date_from'].accessibleName() == 'Дата с, год месяц день'
+    assert win.filters['city_id'].accessibleName() == 'Город'
+    assert win.sort.accessibleName() == 'Сортировка'

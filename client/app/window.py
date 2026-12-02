@@ -25,7 +25,17 @@ def label(text, role=None):
 def edit(name, password=False):
     w = QLineEdit()
     w.setObjectName(name)
-    w.setAccessibleName(name)
+    names = {
+        'server_url': 'Адрес сервера', 'login': 'Логин или e-mail', 'password': 'Пароль',
+        'register_login': 'Регистрация: логин', 'register_email': 'Регистрация: e-mail',
+        'register_full_name': 'Регистрация: имя и фамилия', 'register_password': 'Регистрация: пароль',
+        'totp_code': 'Код двухфакторной проверки', 'setup_code': 'Код подключения двухфакторной проверки',
+        'current_password': 'Текущий пароль', 'new_password': 'Новый пароль', 'search': 'Поиск мероприятий',
+        'date_from': 'Дата с, год месяц день', 'date_to': 'Дата по, год месяц день',
+        'price_min': 'Цена от', 'price_max': 'Цена до', 'age_max': 'Возраст до',
+        'saved_filter_name': 'Название фильтра',
+    }
+    w.setAccessibleName(names.get(name, name))
     if password: w.setEchoMode(QLineEdit.Password)
     return w
 
@@ -414,7 +424,7 @@ class Window(QMainWindow):
         self.search = edit('search'); self.search.setPlaceholderText('Название, площадка или категория (Ctrl+F)'); l.addWidget(self.search)
         grid = QGridLayout(); self.filters = {}
         for i, (key, title) in enumerate([('category_id','Категория'),('city_id','Город'),('interest_id','Интерес')]):
-            combo = QComboBox(); combo.setObjectName(key); combo.addItem('Все', None)
+            combo = QComboBox(); combo.setObjectName(key); combo.setAccessibleName(title); combo.addItem('Все', None)
             self.filters[key] = combo; grid.addWidget(label(title),0,i); grid.addWidget(combo,1,i)
         l.addLayout(grid)
         grid2 = QGridLayout(); self.filter_edits = {}; self.filter_errors = {}
@@ -422,7 +432,7 @@ class Window(QMainWindow):
             field = edit(key); error = label('', 'error'); grid2.addWidget(label(title),0,i); grid2.addWidget(field,1,i); grid2.addWidget(error,2,i); self.filter_edits[key] = field; self.filter_errors[key] = error
         l.addLayout(grid2)
         row = QHBoxLayout(); self.has_tickets = QCheckBox('Только с билетами'); row.addWidget(self.has_tickets); row.addWidget(button('Найти', lambda: self.load_events(1))); row.addWidget(button('Сбросить', self.reset_filters, 'secondary'))
-        self.sort = QComboBox()
+        self.sort = QComboBox(); self.sort.setAccessibleName('Сортировка')
         for title, value in [('По дате','start_at'),('По названию','title'),('По цене','price_min'),('По рейтингу','-rating_avg')]: self.sort.addItem(title,value)
         row.addWidget(label('Сортировка')); row.addWidget(self.sort); l.addLayout(row)
         saved = QHBoxLayout(); self.saved_name = edit('saved_filter_name')
