@@ -85,7 +85,39 @@ def test_cli_keeps_read_only_diagnostic_on_rejection(tmp_path):
 def test_ancestor_rejects_delete_child_and_control_but_not_create():
     from client.app.windows_acl_policy import evaluate_ancestor
     assert not evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 2)]))
-    assert 'UNTRUSTED_ANCESTOR_REPLACE_OR_CONTROL' in evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 0x40)]))
-    assert 'UNTRUSTED_ANCESTOR_REPLACE_OR_CONTROL' in evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 0x40000)]))
-    assert 'UNTRUSTED_ANCESTOR_REPLACE_OR_CONTROL' in evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 0x10000000)]))
+    assert 'UNTRUSTED_DELETE_CHILD_OR_CONTROL' in evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 0x40)]))
+    assert 'UNTRUSTED_DELETE_CHILD_OR_CONTROL' in evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 0x40000)]))
+    assert 'UNTRUSTED_DELETE_CHILD_OR_CONTROL' in evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 0x10000000)]))
     assert not evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 0x40, inherit_only=True)]))
+
+
+def test_ancestor_delete_self_requires_create_in_parent_for_rename():
+    from client.app.windows_acl_policy import evaluate_ancestor_chain
+    child = snapshot(aces=[ace(OTHER, 0x10000)])
+    no_create = snapshot(aces=[ace(EVERYONE, 1)])
+    create = snapshot(aces=[ace(EVERYONE, 4)])
+    assert not evaluate_ancestor_chain([child, no_create])
+    assert (0, 'UNTRUSTED_RENAME_AND_CREATE') in evaluate_ancestor_chain([child, create])
+    create['aces'][0]['inherit_only'] = True
+    assert not evaluate_ancestor_chain([child, create])
+    assert evaluate_ancestor_chain([child, snapshot(aces=[ace(EVERYONE, 0x40000)])])
+
+
+def test_ancestor_ignores_inherit_only_control_but_never_unknown_aces():
+    from client.app.windows_acl_policy import evaluate_ancestor
+    assert not evaluate_ancestor(snapshot(aces=[ace(OTHER, 0x1f01ff, inherit_only=True)]))
+    assert 'UNSUPPORTED_ACE' in evaluate_ancestor(snapshot(aces=[ace(OTHER, 0, access='unsupported')]))
+    assert 'NULL_OR_ABSENT_DACL' in evaluate_ancestor(snapshot(dacl_present=False))
+
+
+def test_ancestor_rights_are_not_conflated():
+    from client.app.windows_acl_policy import ancestor_capabilities, evaluate_ancestor_chain
+    for mask in (0x2, 0x10, 0x100):  # create file/write attributes, not delete child
+        assert not ancestor_capabilities(snapshot(aces=[ace(OTHER, mask)]))['issues']
+    for mask in (0x40, 0x40000, 0x80000, 0x10000000):
+        assert ancestor_capabilities(snapshot(aces=[ace(OTHER, mask)]))['issues']
+    delete = snapshot(aces=[ace(OTHER, 0x10000)])
+    parent = snapshot(aces=[ace(EVERYONE, 0x40000000)])
+    assert evaluate_ancestor_chain([delete, parent]) == [(0, 'UNTRUSTED_RENAME_AND_CREATE')]
+    delete['aces'][0]['access'] = 'deny'
+    assert not evaluate_ancestor_chain([delete, parent])

@@ -137,12 +137,16 @@ def create_private_directory(path):
 
 
 def assert_safe_ancestors(path):
-    from .windows_acl_policy import evaluate_ancestor
+    from .windows_acl_policy import evaluate_ancestor_chain
     user, elevated = current_identity()
-    for ancestor in Path(path).parents:
+    ancestors = list(Path(path).parents)
+    snapshots = []
+    for ancestor in ancestors:
         info = ancestor.lstat()
         if getattr(info, 'st_file_attributes', 0) & 0x400:
             raise OSError('Перенаправление в пути настроек')
-        issues = evaluate_ancestor(snapshot(ancestor, user, elevated))
-        if issues:
-            raise OSError('Небезопасный предок пути настроек: ' + ', '.join(issues))
+        snapshots.append(snapshot(ancestor, user, elevated))
+    issues = evaluate_ancestor_chain(snapshots)
+    if issues:
+        index, reason = issues[0]
+        raise OSError(f'ACL предка не прошла консервативную проверку: {ancestors[index]}: {reason}')

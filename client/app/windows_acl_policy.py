@@ -77,23 +77,53 @@ def main():
     return 0 if result['acceptable'] else 1
 
 
-def evaluate_ancestor(snapshot):
-    """Консервативная проверка угрозы замены уже существующего потомка.
+def ancestor_capabilities(snapshot):
+    """Возможности посторонних для существующего предка; без расчёта effective access.
 
-    CREATE_CHILD без DELETE_CHILD не позволяет заменить существующий каталог.
-    Проверка статична и не заменяет handle-based защиту от гонок.
+    Имена SID не объединяем с группами токена; консервативно считаем, что
+    права разных недоверенных SID могут принадлежать одному субъекту.
     """
-    result = evaluate(snapshot)
-    issues = [issue for issue in result['issues'] if issue != 'UNTRUSTED_WRITE_OR_DELETE']
-    for ace in snapshot['aces']:
-        if ace['access'] != 'allow' or ace['sid'] in {snapshot['current_sid'], SYSTEM, ADMINS, OWNER_RIGHTS}:
+    current = snapshot.get('current_sid'); owner = snapshot.get('owner_sid')
+    if not isinstance(current, str) or not SID.fullmatch(current):
+        raise ValueError('invalid SID')
+    issues = []
+    if owner not in {current, SYSTEM, ADMINS}:
+        issues.append('UNTRUSTED_OR_MISSING_OWNER')
+    if snapshot.get('dacl_present') is not True:
+        issues.append('NULL_OR_ABSENT_DACL')
+    entries = snapshot.get('aces')
+    if not isinstance(entries, list):
+        raise ValueError('invalid ACE list')
+    delete_self = create_child = False
+    for ace in entries:
+        access = ace.get('access'); sid = ace.get('sid'); mask = ace.get('mask')
+        if access == 'unsupported':
+            issues.append('UNSUPPORTED_ACE'); continue
+        if (access not in ('allow', 'deny') or not isinstance(sid, str) or not SID.fullmatch(sid)
+                or type(mask) is not int or not 0 <= mask <= 0xffffffff
+                or type(ace.get('inherit_only')) is not bool):
+            raise ValueError('invalid ACE fields')
+        if access == 'deny' or ace['inherit_only'] or sid in {current, SYSTEM, ADMINS, OWNER_RIGHTS}:
             continue
-        if ace['inherit_only']:
-            continue
-        # FILE_DELETE_CHILD, DELETE, WRITE_DAC, WRITE_OWNER, GENERIC_ALL.
-        if ace['mask'] & (0x40 | 0x10000 | CHANGE_RIGHTS | GENERIC_ALL):
-            issues.append('UNTRUSTED_ANCESTOR_REPLACE_OR_CONTROL')
-    return sorted(set(issues))
+        if mask & (0x40 | CHANGE_RIGHTS | GENERIC_ALL):
+            issues.append('UNTRUSTED_DELETE_CHILD_OR_CONTROL')
+        delete_self |= bool(mask & (0x10000 | GENERIC_ALL))
+        create_child |= bool(mask & (0x4 | 0x40000000 | GENERIC_ALL))
+    return {'issues': sorted(set(issues)), 'delete_self': delete_self, 'create_child': create_child}
+
+
+def evaluate_ancestor(snapshot):
+    return ancestor_capabilities(snapshot)['issues']
+
+
+def evaluate_ancestor_chain(snapshots):
+    """Предки идут от ближайшего к корню; DELETE объекта опасен с CREATE в его родителе."""
+    states = [ancestor_capabilities(snapshot) for snapshot in snapshots]
+    issues = [(i, issue) for i, state in enumerate(states) for issue in state['issues']]
+    for i in range(len(states) - 1):
+        if states[i]['delete_self'] and states[i + 1]['create_child']:
+            issues.append((i, 'UNTRUSTED_RENAME_AND_CREATE'))
+    return issues
 
 
 if __name__ == '__main__':
