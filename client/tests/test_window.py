@@ -476,7 +476,7 @@ def test_filter_action_rows_can_wrap(qtbot, tmp_path):
     from PySide6.QtWidgets import QDateEdit, QSpinBox
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.api = Api(); win.resize(1024, 768); win.show(); win.show_catalog()
-    qtbot.waitUntil(lambda: win.catalog_page.isVisible(), timeout=5000)
+    qtbot.waitUntil(lambda: bool(win.catalog_page.isVisible()), timeout=5000)
     assert isinstance(win.catalog_page.f_from, QDateEdit) and isinstance(win.catalog_page.f_pfrom, QSpinBox)
     assert win.catalog_page.f_from.calendarPopup()
 
@@ -601,7 +601,7 @@ def test_live_catalog_and_details_are_prototype_adaptations(qtbot, tmp_path):
     assert win.catalog_page.binds['events.save_filter']
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
     win.open_event(17)
-    qtbot.waitUntil(lambda: hasattr(win, 'ticket_table') and win.ticket_table.rowCount() == 1, timeout=5000)
+    qtbot.waitUntil(lambda: bool(hasattr(win, 'ticket_table') and win.ticket_table.rowCount() == 1), timeout=5000)
     assert isinstance(win.detail_screen, LiveEventDetailsScreen)
     assert isinstance(win.ticket_table, DataTable)
     assert [win.ticket_table.item(0, i).text() for i in range(3)] == ['Стандарт', '300\u00a0₽', '3']
@@ -671,6 +671,7 @@ def test_both_themes_block_one_layout_and_long_detail(qtbot, tmp_path):
                 address = next(x for x in win.detail_screen.findChildren(QLabel) if x.text().endswith(long) and x is not win.detail_description and x is not win.detail_title)
                 qtbot.waitUntil(lambda: address.height() >= address.heightForWidth(address.width()), timeout=5000)
                 assert win.detail_screen.e['status'] == 'cancelled'
+                qtbot.waitUntil(lambda: win.detail_title.height() >= win.detail_title.heightForWidth(win.detail_title.width()), timeout=5000)
                 assert win.detail_description.text() == long
                 assert isinstance(win.detail_page.findChild(TwoCol), TwoCol)
                 qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
@@ -820,3 +821,25 @@ def test_catalog_uses_original_build_and_api_calendar_filters(qtbot, tmp_path):
     assert params['price_min'] == '500' and params['price_max'] == '3000'
     assert params['age_max'] == '12' and params['has_tickets'] == 'true'
     assert screen.f_from.calendarPopup()
+
+
+def test_auth_scroll_ignores_hidden_detail_height(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.api = Api(); win.show(); win.resize(1280, 800); win.open_event(17)
+    qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
+    win.show_register()
+    qtbot.waitUntil(lambda: win.page_scroll.verticalScrollBar().maximum() == 0, timeout=5000)
+    assert win.page_scroll.viewport().width() == win.page_scroll.width()
+
+
+def test_navigation_resets_scroll_for_new_page(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.api = Api(); win.show(); win.open_event(17)
+    qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
+    win.render_detail({'id': 17, 'title': 'Тест', 'description': 'Описание ' * 1000})
+    qtbot.waitUntil(lambda: win.page_scroll.verticalScrollBar().maximum() > 100, timeout=5000)
+    win.page_scroll.verticalScrollBar().setValue(100)
+    win.show_catalog()
+    assert win.page_scroll.verticalScrollBar().value() == 0

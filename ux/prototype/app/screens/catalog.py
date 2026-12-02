@@ -373,8 +373,12 @@ class EventDetailsScreen(Screen):
             from PySide6.QtWidgets import QSizePolicy
             self.detail_title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             self.detail_title.setTextFormat(Qt.PlainText)
-        head = row((self.detail_title, 1), badge(txt, kind), spacing=10)
-        head.layout().setAlignment(Qt.AlignTop)
+        state_badge = badge(txt, kind)
+        head = row((self.detail_title, 1), state_badge, spacing=10)
+        if live:
+            head.layout().setAlignment(state_badge, Qt.AlignTop)
+        else:
+            head.layout().setAlignment(Qt.AlignTop)
         vb = venue_button(self, e)
         self.bind("event_details.venue", vb)
         address = lbl(f"{db.city(v['city_id'])}, {v['address']}", "small", wrap=True)

@@ -161,6 +161,14 @@ class PosterLabel(QLabel):
 
 class PageStack(QStackedWidget):
     """Размер только текущей страницы; скрытые формы не растягивают прокрутку."""
+    def hasHeightForWidth(self):
+        widget = self.currentWidget()
+        return bool(widget and widget.hasHeightForWidth())
+
+    def heightForWidth(self, width):
+        widget = self.currentWidget()
+        return widget.heightForWidth(width) if widget and widget.hasHeightForWidth() else -1
+
     def sizeHint(self):
         widget = self.currentWidget()
         return widget.sizeHint() if widget else super().sizeHint()
@@ -292,7 +300,8 @@ class Window(QMainWindow):
             return
 
     def show_page(self, page):
-        if self.stack.currentWidget() is not page:
+        changing = self.stack.currentWidget() is not page
+        if changing:
             if not self.operations.navigate():
                 self.notice.setText('Дождитесь завершения текущего действия.')
                 return False
@@ -305,6 +314,9 @@ class Window(QMainWindow):
             self.page_scroll.setObjectName('page_scroll')
             area.setWidget(self.stack)
         self.shell_stack.setCurrentIndex(0 if auth else 1)
+        if changing:
+            area.verticalScrollBar().setValue(0)
+            area.horizontalScrollBar().setValue(0)
         if page is self.catalog_page: rid, params = 'events', {}
         elif page is self.detail_page: rid, params = 'event_details', {'event_id': self.current_event_id}
         elif page is self.register_page: rid, params = 'register', {}
@@ -827,7 +839,9 @@ class Window(QMainWindow):
         layout = self.detail_page.layout()
         while layout.count():
             item = layout.takeAt(0)
-            if item.widget(): item.widget().deleteLater()
+            if item.widget():
+                item.widget().hide()
+                item.widget().deleteLater()
         layout.addWidget(widget)
         self.detail_page.updateGeometry(); self.stack.updateGeometry()
 
@@ -843,6 +857,7 @@ class Window(QMainWindow):
         self.poster_url = self.event_map_url = self.event_source_url = self.map_tile_data = None
         self.detail_title = label('Загрузка…', 'h1')
         self._replace_detail(self.detail_title)
+        self.page_scroll.verticalScrollBar().setValue(0)
         api = self.api
         def failed(problem):
             self.detail_title.setText('Мероприятие не найдено' if problem.status == 404 else 'Не удалось загрузить мероприятие')
