@@ -48,7 +48,7 @@ def source_text(source, zone=None):
 
 
 
-def event_detail(data, zone=None):
+def event_detail(data, zone=None, *, _sections=False):
     """Только факты ответа: отсутствующие значения не подменяются вымышленными."""
     venue = data.get('venue') if isinstance(data.get('venue'), dict) else {}
     organizer = data.get('organizer') if isinstance(data.get('organizer'), dict) else {}
@@ -74,7 +74,13 @@ def event_detail(data, zone=None):
              'Статус: ' + status_text,
              'Покупка: ' + ('возможна' if can_buy is True else 'недоступна' if can_buy is False else 'неизвестно'),
              data.get('description') or 'Описание не указано', source_text(data.get('source'), zone)]
+    if _sections:
+        return ('\n'.join(str(x) for x in lines[:-2]), str(lines[-2]), str(lines[-1]))
     return '\n\n'.join(str(x) for x in lines)
+
+
+def event_detail_sections(data, zone=None):
+    return event_detail(data, zone, _sections=True)
 
 
 def ticket_details(data):

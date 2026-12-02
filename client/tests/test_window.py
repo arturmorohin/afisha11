@@ -1,6 +1,7 @@
 """Компонентные тесты Qt. Запускать на ОС с рабочими библиотеками Qt."""
 from PySide6.QtCore import Qt
-from client.app.window import Window
+from PySide6.QtWidgets import QFrame
+from client.app.window import EventCard, Window
 
 
 class Vault:
@@ -47,13 +48,13 @@ def test_catalog_and_detail_components(qtbot, tmp_path):
     from client.app.config import ConfigStore
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win); win.show(); win.api = Api(); win.show_catalog()
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
-    item = win.findChild(type(win.prev), 'event_17')
+    item = win.findChild(EventCard, 'event_17')
     assert item is not None
     qtbot.mouseClick(item, Qt.LeftButton)
     qtbot.waitUntil(lambda: win.detail_title.text() == 'Тестовый концерт', timeout=5000)
-    assert 'Источник: Поставщик' in win.detail_text.text()
-    assert 'Получено: Неизвестно' in win.detail_text.text()
-    assert 'состояние неизвестно' in win.detail_text.text()
+    assert 'Источник: Поставщик' in win.detail_source.text()
+    assert 'Получено: Неизвестно' in win.detail_source.text()
+    assert 'состояние неизвестно' in win.detail_source.text()
     qtbot.waitUntil(lambda: 'Стандарт' in win.detail_tickets.text(), timeout=5000)
     assert '300.00 ₽' in win.detail_tickets.text() and 'Пока нет опубликованных отзывов' in win.detail_reviews.text()
     assert 'Доступно 3 из 10' in win.ticket_stock_text.text() and win.ticket_stock_bar.value() == 3
@@ -195,8 +196,8 @@ def test_catalog_latest_result_wins_even_if_previous_result_is_already_queued(qt
     win.load_events(1); qtbot.waitUntil(api.first.is_set, timeout=3000)
     win.load_events(1); api.release.set()
     qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
-    result = win.findChild(type(win.prev), 'event_1')
-    assert result and 'Новый результат' in result.text()
+    result = win.findChild(EventCard, 'event_1')
+    assert result and 'Новый результат' in result.title_label.text()
 
 
 def test_gui_responsive_and_close_during_read(qtbot, tmp_path):
@@ -514,3 +515,37 @@ def test_explicit_no_save_never_touches_config_and_shows_notice(qtbot, monkeypat
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
     assert 'не читается и не сохраняется' in win.storage_notice.text()
     assert 'сеанс только до закрытия' in win.storage_notice.text()
+
+
+def test_prototype_event_cards_wrap_and_grid_does_not_overlap(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.resize(1024, 768); win.show(); win.api = Api(); win.show_page(win.catalog_page)
+    long_title = 'Очень длинное название мероприятия с несколькими словами ' * 5
+    items = [{'id': i, 'title': long_title + str(i), 'city_name': 'Город', 'price_min': '10'} for i in range(1, 7)]
+    win.render_events({'page': 1, 'pages': 1, 'total': len(items), 'items': items})
+    qtbot.waitUntil(lambda: win.result_layout.itemAt(0).geometry().width() > 100, timeout=5000)
+    for index in range(len(items)):
+        item = win.result_layout.itemAt(index); widget = item.widget()
+        assert isinstance(widget, EventCard)
+        assert widget.height() >= widget.heightForWidth(widget.width())
+        assert widget.title_label.height() >= widget.title_label.heightForWidth(widget.title_label.width())
+        for other in range(index):
+            assert not item.geometry().intersects(win.result_layout.itemAt(other).geometry())
+    win.resize(1280, 800)
+    qtbot.waitUntil(lambda: win.result_layout.cols(win.results.width()) >= 2, timeout=5000)
+    assert win.result_layout.count() == len(items)
+
+
+def test_auth_and_detail_use_separate_prototype_sections(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win); win.show(); win.api = Api()
+    win.show_login()
+    assert not win.side.isVisible() and not win.topbar.isVisible()
+    assert win.login_page.findChild(QFrame) is not None
+    win.open_event(17)
+    qtbot.waitUntil(lambda: win.detail_title.text() == 'Тестовый концерт', timeout=5000)
+    assert win.side.isVisible() and win.topbar.isVisible()
+    assert win.detail_description.text() == 'Описание'
+    assert 'Источник: Поставщик' in win.detail_source.text()
+    assert win.detail_price.text() == '300.00 ₽'

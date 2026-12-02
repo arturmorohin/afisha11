@@ -37,7 +37,7 @@ try {
     $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'; $env:PYTEST_ADDOPTS = ''
     # Независимые группы выполняются все; ошибка ConfigStore не прерывает Qt.
     $stage = 'UNIT'
-    $report.unit = Run-Test 'unit' @('client/tests/test_media.py','client/tests/test_api.py','client/tests/test_operations.py','client/tests/test_formatting_timezones.py','client/tests/test_acceptance_reporting.py','client/tests/test_acl_policy.py','client/tests/test_known_acl_scenarios.py','client/tests/test_launch_options.py','client/tests/test_windows_security.py::test_adapter_rejects_untrusted_and_accepts_safe','client/tests/test_windows_security.py::test_config_windows_path_fails_closed_on_acl_and_ancestor') $false
+    $report.unit = Run-Test 'unit' @('client/tests/test_media.py','client/tests/test_api.py','client/tests/test_operations.py','client/tests/test_formatting_timezones.py','client/tests/test_acceptance_reporting.py','client/tests/test_visual_contract.py','client/tests/test_acl_policy.py','client/tests/test_known_acl_scenarios.py','client/tests/test_launch_options.py','client/tests/test_windows_security.py::test_adapter_rejects_untrusted_and_accepts_safe','client/tests/test_windows_security.py::test_config_windows_path_fails_closed_on_acl_and_ancestor') $false
     $stage = 'CONFIG_GENERAL'
     $report.config_general = Run-Test 'config' @('client/tests/test_config.py::test_invalid_or_corrupt_settings_never_restore','client/tests/test_config.py::test_config_rejects_symlink','client/tests/test_config.py::test_insecure_permissions_do_not_restore','client/tests/test_config.py::test_reparse_attribute_rejected_without_following','client/tests/test_config.py::test_windows_config_rejects_junction') $false
     $stage = 'CONFIG_POSITIVE'

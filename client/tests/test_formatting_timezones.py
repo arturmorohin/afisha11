@@ -53,3 +53,14 @@ def test_stock_does_not_confuse_reservations_with_sold_tickets():
     assert ticket_stock({'items': []}) is None
     assert ticket_stock({'items': [{'quantity_total': 10, 'quantity_available': 11}]}) is None
     assert ticket_stock({'items': [{'quantity_total': True, 'quantity_available': 1}]}) is None
+
+
+def test_detail_sections_preserve_source_and_multiline_description():
+    from client.app.formatting import event_detail, event_detail_sections
+    data = {'title': 'Название', 'description': 'Первый абзац.\n\nВторой абзац.',
+            'source': {'name': 'Источник', 'fetched_at': None, 'stale': True}}
+    info, description, source = event_detail_sections(data)
+    assert 'Возраст:' in info and 'Первый абзац' not in info
+    assert description == 'Первый абзац.\n\nВторой абзац.'
+    assert 'возможно устарело' in source and 'Первый абзац' not in source
+    assert description in event_detail(data) and source in event_detail(data)
