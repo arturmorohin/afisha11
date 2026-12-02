@@ -24,6 +24,12 @@ def summarize(counts, xml_path, windows):
     # Фактический успешный Windows junction обязателен; missing/skip/failure не годится.
     junction_passed = any(node_id(case) == JUNCTION_TEST and not any(
         case.find(name) is not None for name in ('skipped', 'failure', 'error')) for case in cases)
+    failures = []
+    for case in cases:
+        for kind in ('failure', 'error'):
+            if case.find(kind) is not None:
+                # Имена тестов и категория, без потенциально чувствительного traceback.
+                failures.append({'id': node_id(case), 'kind': kind})
     skips = []
     for case in cases:
         skipped = case.find('skipped')
@@ -40,7 +46,7 @@ def summarize(counts, xml_path, windows):
     acceptable = (counts['collected'] > 0 and counts['passed'] > 0 and counts['exit_code'] == 0 and not counts['failed']
                   and not counts['errors'] and counts['passed'] + counts['skipped'] == counts['collected']
                   and not unexpected)
-    return {**counts, 'skips': skips, 'unexpected_skips': unexpected, 'acceptable': acceptable}
+    return {**counts, 'failures': failures, 'skips': skips, 'unexpected_skips': unexpected, 'acceptable': acceptable}
 
 
 def main():

@@ -18,7 +18,7 @@ if ([IO.Path]::GetDirectoryName($reportDir) -ine $base -or [IO.Path]::GetFileNam
 New-ProtectedDirectory $reportDir
 $work = Join-Path $base ('afisha11-local-' + [guid]::NewGuid().ToString('N'))
 $workCreated = $false
-$report = [ordered]@{ kind='local'; head=$ExpectedHead; python=$VenvPython; unit=$null; component_qt=$null; symlink_capability='NOT_RUN'; local_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
+$report = [ordered]@{ kind='local'; head=$ExpectedHead; python=$VenvPython; unit=$null; component_qt=$null; config_general=$null; config_positive=$null; config_ancestor_refusal=$null; local_tests_completed='NOT_RUN'; symlink_capability='NOT_RUN'; local_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
 $stage = 'REVISION'; $reason = 'NOT_RUN'
 $oldAuto=$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD; $oldOpts=$env:PYTEST_ADDOPTS; $oldCounts=$env:AFISHA_TEST_COUNTS_PATH; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG; $oldQtApi=$env:PYTEST_QT_API
 function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
@@ -32,7 +32,7 @@ function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
     $argsTest += @('--junitxml', $junit, '--basetemp', (Join-Path $work "pytest-$Name")) + $Tests
     & $VenvPython @argsTest | Out-Host
     $pytestExit = $LASTEXITCODE
-    $result = [ordered]@{ status='INCOMPLETE'; collected=$null; passed=$null; failed=$null; errors=$null; skipped=$null; warnings=$null; exit_code=$pytestExit; skips=@(); unexpected_skips=@(); reason='RESULTS_UNAVAILABLE' }
+    $result = [ordered]@{ status='INCOMPLETE'; collected=$null; passed=$null; failed=$null; errors=$null; skipped=$null; warnings=$null; exit_code=$pytestExit; failures=@(); skips=@(); unexpected_skips=@(); reason='RESULTS_UNAVAILABLE' }
     if (Test-Path -LiteralPath $counts) {
         $raw = Get-Content -Raw -Encoding UTF8 -LiteralPath $counts | ConvertFrom-Json
         foreach ($key in @('collected','passed','failed','errors','skipped','warnings')) { $result[$key] = $raw.$key }
@@ -42,7 +42,7 @@ function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
         $analyzerExit = $LASTEXITCODE
         if (Test-Path -LiteralPath $summary) {
             $parsed = Get-Content -Raw -Encoding UTF8 -LiteralPath $summary | ConvertFrom-Json
-            $result.skips = @($parsed.skips); $result.unexpected_skips = @($parsed.unexpected_skips)
+            $result.failures = @($parsed.failures); $result.skips = @($parsed.skips); $result.unexpected_skips = @($parsed.unexpected_skips)
             $result.reason = if ($parsed.acceptable -and $pytestExit -eq 0 -and $analyzerExit -eq 0) { 'NONE' } elseif (@($parsed.unexpected_skips).Count -gt 0) { 'UNEXPECTED_SKIP' } else { 'PYTEST_FAILED_OR_INCOMPLETE' }
             if ($result.reason -eq 'NONE') { $result.status = 'PASS' }
             elseif ($pytestExit -ne 0) { $result.status = 'FAIL' }
@@ -62,14 +62,29 @@ try {
     elseif ($LASTEXITCODE -eq 3) { $report.symlink_capability = 'UNAVAILABLE'; Write-Host 'Файловый symlink недоступен: Windows junction будет проверен отдельно; настройки ОС не менялись.' }
     else { $report.symlink_capability = 'ERROR' }
     $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'; $env:PYTEST_ADDOPTS = ''
+    # Независимые группы выполняются все; ошибка ConfigStore не прерывает Qt.
     $stage = 'UNIT'
-    $report.unit = Run-Test 'unit' @('client/tests/test_media.py','client/tests/test_api.py','client/tests/test_config.py','client/tests/test_operations.py','client/tests/test_formatting_timezones.py','client/tests/test_acceptance_reporting.py','client/tests/test_acl_policy.py','client/tests/test_windows_security.py') $false
-    if ($report.unit.status -ne 'PASS') { throw "UNIT_$($report.unit.reason)" }
-    $stage = 'COMPONENT_QT'; Test-QtEnvironment
-    $env:PYTEST_QT_API = 'pyside6'
-    $report.component_qt = Run-Test 'component' @('client/tests/test_window.py') $true
-    if ($report.component_qt.status -ne 'PASS') { throw "COMPONENT_$($report.component_qt.reason)" }
-    $report.overall = 'PASS'
+    $report.unit = Run-Test 'unit' @('client/tests/test_media.py','client/tests/test_api.py','client/tests/test_operations.py','client/tests/test_formatting_timezones.py','client/tests/test_acceptance_reporting.py','client/tests/test_acl_policy.py','client/tests/test_known_acl_scenarios.py','client/tests/test_launch_options.py','client/tests/test_windows_security.py::test_adapter_rejects_untrusted_and_accepts_safe','client/tests/test_windows_security.py::test_config_windows_path_fails_closed_on_acl_and_ancestor') $false
+    $stage = 'CONFIG_GENERAL'
+    $report.config_general = Run-Test 'config' @('client/tests/test_config.py::test_invalid_or_corrupt_settings_never_restore','client/tests/test_config.py::test_config_rejects_symlink','client/tests/test_config.py::test_insecure_permissions_do_not_restore','client/tests/test_config.py::test_reparse_attribute_rejected_without_following','client/tests/test_config.py::test_windows_config_rejects_junction') $false
+    $stage = 'CONFIG_POSITIVE'
+    # Оба исходных позитивных теста запускаются целиком и остаются FAIL при ошибке.
+    $report.config_positive = Run-Test 'config-positive' @('client/tests/test_config.py::test_only_valid_server_url_is_saved','client/tests/test_windows_security.py::test_windows_config_private_creation_and_unsafe_existing_dacl') $false
+    $stage = 'CONFIG_ANCESTOR_REFUSAL'
+    $report.config_ancestor_refusal = Run-Test 'config-refusal' @('client/tests/test_windows_security.py::test_windows_config_known_ancestor_refusal') $false
+    $stage = 'COMPONENT_QT'
+    try {
+        Test-QtEnvironment
+        $env:PYTEST_QT_API = 'pyside6'
+        $report.component_qt = Run-Test 'component' @('client/tests/test_window.py') $true
+    } catch {
+        $report.component_qt = [pscustomobject]@{status='INCOMPLETE'; reason='QT_ENVIRONMENT'; details=$_.Exception.Message}
+    }
+    $report.local_tests_completed = 'PASS'
+    if ($report.unit.status -eq 'PASS' -and $report.config_general.status -eq 'PASS' -and
+        $report.config_positive.status -eq 'PASS' -and $report.config_ancestor_refusal.status -eq 'PASS' -and $report.component_qt.status -eq 'PASS') { $report.overall = 'PASS' }
+    $stage = 'COMPLETE'
+
 } catch {
     $report.failed_stage = $stage
     $report.stop_reason = $_.Exception.Message
@@ -84,4 +99,4 @@ try {
     Write-Host "LOCAL_REPORT=$ReportPath"
     $report | Format-List
 }
-if ($report.overall -ne 'PASS') { exit 1 }
+if ($report.local_tests_completed -ne 'PASS' -or $report.local_cleanup -ne 'PASS') { exit 1 }

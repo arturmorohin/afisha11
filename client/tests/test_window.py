@@ -488,3 +488,22 @@ def test_large_dpi_small_logical_screen_is_scrollable(qtbot, tmp_path):
     win.update_screen_bounds(Screen())
     assert win.minimumWidth() == 960 and win.minimumHeight() == 540
     assert win.width() <= 960 and win.height() <= 540 and win.page_scroll.widget() is win.stack
+
+
+def test_explicit_no_save_never_touches_config_and_shows_notice(qtbot, monkeypatch):
+    class ForbiddenConfig:
+        def load(self): raise AssertionError('must not read')
+        def save(self, url): raise AssertionError('must not write')
+    class Connected(Api):
+        url = 'https://example.test'
+        def request(self, method, path, **kwargs):
+            return {'status': 'ok'} if path == '/health' else super().request(method, path, **kwargs)
+        def restore(self): return None
+    monkeypatch.setattr('client.app.window.Vault', lambda *args: Vault())
+    monkeypatch.setattr('client.app.window.ApiClient', lambda *args, **kwargs: Connected())
+    win = Window('https://example.test', ca_bundle='explicit-ca.pem', config_store=ForbiddenConfig(), no_save_settings=True)
+    qtbot.addWidget(win); win.show()
+    assert 'не читается и не сохраняется' in win.storage_notice.text()
+    qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
+    assert 'не читается и не сохраняется' in win.storage_notice.text()
+    assert 'сеанс только до закрытия' in win.storage_notice.text()

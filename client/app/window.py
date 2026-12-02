@@ -80,7 +80,7 @@ class PosterLabel(QLabel):
 
 
 class Window(QMainWindow):
-    def __init__(self, server='', ca_bundle=True, config_store=None, vault_namespace=None, geometry_settings=None):
+    def __init__(self, server='', ca_bundle=True, config_store=None, vault_namespace=None, geometry_settings=None, no_save_settings=False):
         super().__init__()
         self.setWindowTitle('Афиша 11')
         self.setMinimumSize(1024, 768)
@@ -89,9 +89,13 @@ class Window(QMainWindow):
         self.api = None
         self.vault_namespace = vault_namespace
         self.acceptance_url = server_url(server) if vault_namespace else None
-        self.config = config_store or ConfigStore()
+        if no_save_settings and (not server or ca_bundle is True or not ca_bundle):
+            raise ValueError('Режим без сохранения требует адрес и явный CA')
+        self.no_save_settings = no_save_settings
+        self.config = None if no_save_settings else (config_store or ConfigStore())
         self.operations = Operations()
-        self.config_warning = ''
+        self.config_warning = ('Режим без сохранения: адрес сервера из настроек не читается и не сохраняется.'
+                               if no_save_settings else '')
         self.ca_bundle = ca_bundle
         self.tasks = set()
         self.catalog_task = None
@@ -162,7 +166,8 @@ class Window(QMainWindow):
         self.logout_button.hide()
         self.show_page(self.configure_page)
         self.restore_window_geometry()
-        server = server or self.config.load()
+        self.update_storage_notice()
+        server = server or (self.config.load() if self.config is not None else '')
         if server:
             self.server_input.setText(server)
             self.connect_server()
@@ -302,10 +307,11 @@ class Window(QMainWindow):
             if not isinstance(health, dict) or health.get('status') != 'ok':
                 raise Problem(title='Ошибка подключения', detail='Сервер не подтвердил готовность API.')
             saved = True
-            try:
-                self.config.save(candidate.url)
-            except OSError:
-                saved = False
+            if not self.no_save_settings:
+                try:
+                    self.config.save(candidate.url)
+                except OSError:
+                    saved = False
             expired = False
             try:
                 restored = candidate.restore()
@@ -318,7 +324,8 @@ class Window(QMainWindow):
             data, saved, expired = result
             self.api = candidate
             self.dictionaries = {}
-            notes = []
+            notes = (['Режим без сохранения: адрес сервера из настроек не читается и не сохраняется.']
+                     if self.no_save_settings else [])
             if not saved: notes.append('Адрес сервера не удалось безопасно сохранить.')
             if expired: notes.append('Сохранённый сеанс истёк или отозван. Войдите снова.')
             self.config_warning = ' '.join(notes)

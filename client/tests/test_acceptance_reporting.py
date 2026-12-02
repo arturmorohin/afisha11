@@ -124,6 +124,10 @@ def test_acceptance_entrypoints_do_not_audit_or_change_existing_environment():
     assert "Test-Venv $VenvPython $false" in local
     assert "Test-Venv $VenvPython $false" in gui
     assert "'client/tests/test_media.py'" in local
-    assert "$local.overall -cne 'PASS'" in gui
+    assert "$local.local_tests_completed -cne 'PASS'" in gui
+    assert "--no-save-settings" in gui and 'ACL_CONFIG_CREATE_FAILED' not in gui
+    assert "settings_persistence='BLOCKED_OR_NOT_RUN'" in gui
+    assert "$report.overall='INCOMPLETE'" in gui
+    assert "$report.config_ancestor_refusal = Run-Test" in local
     assert "vault-clean" in gui and "geometry-clean" in gui
     assert "STOP_AND_CLEANUP=PASS" in gui

@@ -73,3 +73,23 @@ def test_config_windows_path_fails_closed_on_acl_and_ancestor(monkeypatch, tmp_p
     with pytest.raises(OSError, match='ANCESTOR'):
         store.save('https://different.test')
     assert store.path.read_bytes() == original
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows ACL проверяются только на Windows')
+def test_windows_config_known_ancestor_refusal(tmp_path):
+    """Фактический отказ в данной цепочке; безопасная цепочка не является доказательством отказа."""
+    store = ConfigStore(tmp_path / 'protected' / 'client.json')
+    windows_security.create_private_directory(store.path.parent)
+    store.path.write_text('{"server_url":"https://example.test"}\n', encoding='utf8')
+    before = store.path.read_bytes()
+    try:
+        windows_security.assert_safe_ancestors(store.path.parent)
+    except OSError as exc:
+        if 'UNTRUSTED_DELETE_CHILD_OR_CONTROL' not in str(exc):
+            raise
+    else:
+        pytest.skip('В этой цепочке нет известного отказа предка; прежние ACL могли измениться')
+    assert store.load() == ''
+    with pytest.raises(OSError, match='UNTRUSTED_DELETE_CHILD_OR_CONTROL'):
+        store.save('https://different.test')
+    assert store.path.read_bytes() == before
