@@ -375,7 +375,7 @@ def _safely(conn: Connection, run: SyncRun, what: str, fn):
         with conn.begin_nested():
             return fn()
     except DBAPIError as exc:
-        text = str(getattr(exc, "orig", exc)).strip().splitlines()[0][:200]
+        text = mask_secrets(str(getattr(exc, "orig", exc)).strip().splitlines()[0])[:200]
         run.skip("не записано: ошибка БД")
         run.error("%s: %s" % (what, text))
         return None
@@ -515,7 +515,7 @@ def execute(run_id: int) -> None:
         except Exception as exc:  # noqa: BLE001 - загрузка не должна ронять поток пула
             failed = True
             log.exception("Загрузка %s #%d завершилась сбоем", run.source, run.id)
-            run.error("непредвиденная ошибка: %s" % (str(exc).strip().splitlines()[0][:200] if str(exc).strip() else type(exc).__name__))
+            run.error("непредвиденная ошибка: %s" % (mask_secrets(str(exc).strip().splitlines()[0])[:200] if str(exc).strip() else type(exc).__name__))
         _finish(run, failed)
 
     finally:

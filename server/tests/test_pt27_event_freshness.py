@@ -154,7 +154,8 @@ def test_sync_error_masks_uri_in_public_status_and_json_log(client, kudago_http,
     import secrets
     from app.core import applog
 
-    secret = 'probe' + secrets.token_urlsafe(18)
+    secret = 'probe' + secrets.token_urlsafe(180)
+    marker = secret[:32]
     dsn = 'postgresql+psycopg://sample:' + secret + '@db.example.test/afisha'
     stream = io.StringIO()
     handler = logging.StreamHandler(stream)
@@ -171,6 +172,6 @@ def test_sync_error_masks_uri_in_public_status_and_json_log(client, kudago_http,
         logger.removeHandler(handler)
     public = json.dumps(run.public(), ensure_ascii=False, default=str)
     assert run.status == 'failed'
-    assert secret not in public, 'synthetic credential in sync public status'
-    assert secret not in stream.getvalue(), 'synthetic credential in sync JSON log'
+    assert marker not in public, 'synthetic credential fragment in sync public status'
+    assert marker not in stream.getvalue(), 'synthetic credential fragment in sync JSON log'
     assert 'db.example.test/afisha' in public and 'db.example.test/afisha' in stream.getvalue()
