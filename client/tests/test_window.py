@@ -338,11 +338,12 @@ def test_detail_media_links_and_summary_are_bound_to_event(qtbot, tmp_path, monk
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
     data = win.api.request('GET', '/events/17')
     data.update(image_url='https://example.test/a.png', source_url='https://example.test/event',
-                reviews={'rating_avg': 4.5, 'rating_count': 1, 'distribution': {'5': 1}})
+                reviews={'rating_avg': 4.5, 'rating_count': 1, 'distribution': {'1': 0, '2': 0, '3': 0, '4': 0, '5': 1}})
     data['venue'].update(latitude=63.56, longitude=53.69)
     win.show_page(win.detail_page); win.render_detail(data)
     assert win.poster_button.isEnabled() and win.map_button.isEnabled() and win.source_button.isEnabled()
     assert '5 ★: 1' in win.detail_review_summary.text()
+    assert not win.review_histogram.isHidden() and win.review_bars[5].value() == 1
     win.open_event_map(); win.open_event_source()
     assert opened[0].startswith('https://www.openstreetmap.org/') and opened[1] == 'https://example.test/event'
     win.open_event(17)

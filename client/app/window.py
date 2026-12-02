@@ -2,7 +2,7 @@
 from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImageReader, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QAbstractItemView, QFileDialog, QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QAbstractItemView, QFileDialog, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ux.prototype.app import theme
 from .api import ApiClient, Problem, Vault, server_url
@@ -735,6 +735,11 @@ class Window(QMainWindow):
         self.source_button = button('Открыть источник в браузере', self.open_event_source, 'secondary'); details.addWidget(self.source_button)
         details.addWidget(label('Билеты', 'h2')); self.detail_tickets = label(''); details.addWidget(self.detail_tickets)
         details.addWidget(label('Отзывы', 'h2')); self.detail_review_summary = label(''); details.addWidget(self.detail_review_summary)
+        self.review_histogram = QWidget(); histogram = QFormLayout(self.review_histogram); self.review_bars = {}
+        for stars in range(5, 0, -1):
+            bar = QProgressBar(); bar.setAccessibleName(f'{stars} звёзд: количество оценок')
+            bar.setFormat('%v'); histogram.addRow(f'{stars} ★', bar); self.review_bars[stars] = bar
+        self.review_histogram.hide(); details.addWidget(self.review_histogram)
         self.detail_reviews = label(''); details.addWidget(self.detail_reviews)
         details.addWidget(label('Погода', 'h2')); self.detail_weather = label(''); details.addWidget(self.detail_weather)
         details.addWidget(label('Как добраться', 'h2'))
@@ -760,7 +765,7 @@ class Window(QMainWindow):
         self.map_image.clear_image('Карта не загружена'); self.map_load_button.setEnabled(False)
         self.poster.clear_image('Афиша не загружена')
         self.poster_button.setEnabled(False); self.map_button.setEnabled(False); self.source_button.setEnabled(False)
-        self.detail_map.setText('Загрузка…'); self.detail_review_summary.clear()
+        self.detail_map.setText('Загрузка…'); self.detail_review_summary.clear(); self.review_histogram.hide()
         self.detail_title.setText('Загрузка…'); self.detail_text.clear()
         self.detail_tickets.setText('Загрузка…'); self.detail_reviews.setText('Загрузка…'); self.detail_weather.setText('Загрузка…')
         api = self.api
@@ -776,6 +781,15 @@ class Window(QMainWindow):
         self.detail_title.setText(data.get('title') or 'Без названия')
         self.detail_text.setText(event_detail(data, zone))
         self.detail_review_summary.setText(reviews_summary(data.get('reviews')))
+        summary = data.get('reviews') if isinstance(data.get('reviews'), dict) else {}
+        distribution = summary.get('distribution')
+        values = [distribution.get(str(n)) for n in range(1, 6)] if isinstance(distribution, dict) else []
+        show_histogram = len(values) == 5 and all(type(v) is int and v >= 0 for v in values)
+        self.review_histogram.setVisible(show_histogram)
+        if show_histogram:
+            maximum = max(1, sum(values))
+            for stars, bar in self.review_bars.items():
+                bar.setRange(0, maximum); bar.setValue(distribution[str(stars)])
         venue = data.get('venue') if isinstance(data.get('venue'), dict) else {}
         source = data.get('source') if isinstance(data.get('source'), dict) else {}
         self.poster_url = external_https(data.get('image_url'))
