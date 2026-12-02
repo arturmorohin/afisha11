@@ -29,7 +29,7 @@ def main():
     if sys.prefix == sys.base_prefix:
         print('VENV=FAIL: не venv', file=sys.stderr)
         return 12
-    if sys.platform != 'win32' or not ((3, 11) <= sys.version_info[:2] <= (3, 13)):
+    if sys.platform != 'win32' or sys.implementation.name != 'cpython' or not ((3, 11) <= sys.version_info[:2] <= (3, 13)):
         print('VENV=FAIL: нужна Windows CPython 3.11–3.13', file=sys.stderr)
         return 12
     import platform
