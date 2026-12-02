@@ -1,17 +1,16 @@
 """Доступная оболочка и первые экраны реального API (без демо-подмены)."""
-from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QTimer, Qt, QUrl
+from PySide6.QtCore import QByteArray, QBuffer, QIODevice, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImage, QImageReader, QKeySequence, QPainter, QPen, QPixmap, QShortcut
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QAbstractItemView, QFileDialog, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
+                               QPushButton, QScrollArea, QSizePolicy, QStackedWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ux.prototype.app import theme
-from ux.prototype.app.widgets.basic import FlowLayout, CardGrid, ClickableFrame, Poster, STRETCH, card, col, row, line_edit
-from ux.prototype.app.screens.common import TwoCol
+from ux.prototype.app.widgets.basic import ClickableFrame, Poster, card, col, line_edit, empty_state
 from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
 from .operations import Operations
 from .media import external_https, fetch_poster, map_tile, map_url
-from .formatting import moment, price, event_detail_sections, ticket_details, ticket_rows, ticket_stock, review_details, reviews_summary, weather_details, pagination_text
+from .formatting import moment, price, event_detail_sections, event_detail_fields, ticket_details, ticket_rows, ticket_stock, review_details, reviews_summary, weather_details, pagination_text
 from .validation import password_error, register_errors
 from .worker import start
 
@@ -583,84 +582,8 @@ class Window(QMainWindow):
         self.run_async(self.api.logout, finish, failure=failed, message='Завершение сеанса…', exclusive=True)
 
     def create_catalog(self):
-        w = QWidget(); l = QVBoxLayout(w); l.setContentsMargins(0, 0, 0, 0); l.setSpacing(14)
-        # F06: заголовок, переключатель вида и сохранение фильтра.
-        heading = QWidget(); header = FlowLayout(heading, margin=0, hspacing=8, vspacing=8)
-        header.addWidget(label('Каталог мероприятий', 'h1'))
-        self.catalog_view = QComboBox(w); self.catalog_view.setAccessibleName('Вид каталога')
-        self.catalog_view.addItems(['Карточки', 'Таблица']); self.catalog_view.hide()
-        cards_button = button('Карточки', lambda: self.catalog_view.setCurrentIndex(0), 'chip')
-        table_button = button('Таблица', lambda: self.catalog_view.setCurrentIndex(1), 'chip')
-        for control in (cards_button, table_button): control.setCheckable(True); header.addWidget(control)
-        def sync_view(index):
-            cards_button.setChecked(index == 0); table_button.setChecked(index == 1)
-        self.catalog_view.currentIndexChanged.connect(sync_view); sync_view(0)
-        save_toggle = button('Сохранить фильтр', lambda: self.filter_save_panel.setVisible(not self.filter_save_panel.isVisible()), 'secondary')
-        header.addWidget(save_toggle); l.addWidget(heading)
-
-        self.search = edit('search'); self.search.setPlaceholderText('Название, площадка или категория (Ctrl+F)')
-        self.search.setMinimumWidth(200)
-        filters_box = QWidget(); grid = FlowLayout(filters_box, margin=0, hspacing=8, vspacing=8)
-        grid.addWidget(self.search); self.filters = {}
-        for key, title in [('category_id','Категория'),('city_id','Город'),('interest_id','Интерес')]:
-            combo = QComboBox(); combo.setObjectName(key); combo.setAccessibleName(title)
-            combo.addItem({'category_id':'Все категории','city_id':'Все города','interest_id':'Любой интерес'}[key], None)
-            combo.setMinimumWidth(140); self.filters[key] = combo; grid.addWidget(combo)
-        filters_extra = QWidget(); grid2 = FlowLayout(filters_extra, margin=0, hspacing=8, vspacing=8)
-        self.filter_edits = {}; self.filter_errors = {}
-        for key, title in [('date_from','Дата с'),('date_to','Дата по'),('price_min','Цена от'),('price_max','Цена до'),('age_max','Возраст до')]:
-            field = edit(key); field.setMinimumWidth(130); error = label('', 'error')
-            if key.startswith('date_'): field.setPlaceholderText('ГГГГ-ММ-ДД')
-            grid2.addWidget(form_field(title, field, error)); self.filter_edits[key] = field; self.filter_errors[key] = error
-        tools = QWidget(); toolrow = FlowLayout(tools, margin=0, hspacing=8, vspacing=8)
-        self.has_tickets = QCheckBox('Только с билетами'); toolrow.addWidget(self.has_tickets)
-        self.sort = QComboBox(); self.sort.setAccessibleName('Сортировка')
-        for title, value in [('По дате','start_at'),('По названию','title'),('По цене','price_min'),('По рейтингу','-rating_avg')]: self.sort.addItem(title,value)
-        toolrow.addWidget(label('Сортировка', 'small')); toolrow.addWidget(self.sort)
-        self.saved_filters = QComboBox(); self.saved_filters.setAccessibleName('Сохранённые фильтры')
-        self.saved_filters.addItem('Мои фильтры', None); toolrow.addWidget(self.saved_filters)
-        toolrow.addWidget(button('Применить', self.apply_filter, 'secondary'))
-        toolrow.addWidget(button('Сбросить', self.reset_filters, 'ghost'))
-        self.filter_save_panel = QWidget(); save_row = FlowLayout(self.filter_save_panel, margin=0, hspacing=8, vspacing=8)
-        self.saved_name = edit('saved_filter_name'); self.saved_name.setPlaceholderText('Название фильтра'); self.saved_name.setMaxLength(80)
-        save_row.addWidget(self.saved_name); save_row.addWidget(button('Сохранить', self.save_filter, 'secondary'))
-        save_row.addWidget(button('Удалить фильтр', self.delete_filter, 'ghost')); self.filter_save_panel.hide()
-        l.addWidget(card(filters_box, filters_extra, tools, self.filter_save_panel, spacing=10, margins=14))
-
-        self.search_timer = QTimer(self); self.search_timer.setSingleShot(True); self.search_timer.setInterval(300)
-        self.search_timer.timeout.connect(lambda: self.load_events(1, focus_errors=False) if self.stack.currentWidget() is self.catalog_page and self.api else None)
-        self.search.textEdited.connect(lambda _: self.search_timer.start())
-        for field in self.filter_edits.values(): field.textEdited.connect(lambda _: self.search_timer.start())
-        for combo in self.filters.values(): combo.activated.connect(lambda _: self.search_timer.start())
-        self.has_tickets.clicked.connect(lambda _: self.search_timer.start())
-        self.search.returnPressed.connect(lambda: self.load_events(1))
-        self.sort.activated.connect(self.catalog_sort_changed)
-        self.export_button = button('Экспорт в CSV', self.export_selected_events, 'secondary')
-        self.export_button.setEnabled(False); self.export_button.hide(); l.addWidget(self.export_button, 0, Qt.AlignLeft)
-        self.result_info = label('', 'muted'); l.addWidget(self.result_info)
-        scroll = QScrollArea(); scroll.setFrameShape(QFrame.NoFrame); scroll.setWidgetResizable(True)
-        self.results = QWidget()
-        result_policy = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred); result_policy.setHeightForWidth(True)
-        self.results.setSizePolicy(result_policy); self.result_layout = CardGrid(self.results, min_w=240, gap=14, max_cols=3)
-        scroll.setWidget(self.results); scroll.setMinimumHeight(300)
-        self.event_table = QTableWidget(0, 5); self.event_table.setAccessibleName('Таблица мероприятий')
-        self.event_table.setHorizontalHeaderLabels(['Мероприятие', 'Дата', 'Город', 'Цена', 'Рейтинг'])
-        self.event_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.event_table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.event_table.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.event_table.horizontalHeader().setSectionsMovable(True)
-        self.event_table.horizontalHeader().sectionClicked.connect(self.sort_event_column)
-        self.event_table.cellActivated.connect(self.open_event_row)
-        self.result_views = QStackedWidget(); self.result_views.addWidget(scroll); self.result_views.addWidget(self.event_table)
-        self.catalog_view.currentIndexChanged.connect(self.result_views.setCurrentIndex)
-        self.catalog_view.currentIndexChanged.connect(lambda index: self.export_button.setVisible(index == 1))
-        self.catalog_view.currentIndexChanged.connect(lambda index: self.export_button.setEnabled(index == 1 and self.results_current))
-        l.addWidget(self.result_views, 1)
-        pag = QHBoxLayout(); self.page_label = label('', 'small'); pag.addWidget(self.page_label); pag.addStretch(1)
-        self.prev = button('← Назад', lambda: self.load_events(self.page-1), 'secondary')
-        self.next = button('Вперёд →', lambda: self.load_events(self.page+1), 'secondary')
-        pag.addWidget(self.prev); pag.addWidget(self.next); l.addLayout(pag)
-        return w
+        from .prototype_views import LiveEventsScreen
+        return LiveEventsScreen(self)
 
     def show_catalog(self):
         if not self.api: self.show_page(self.configure_page); return
@@ -731,10 +654,11 @@ class Window(QMainWindow):
         params = self.catalog_params(page, focus_errors=focus_errors)
         if params is None: return
         if self.catalog_task: self.catalog_task.cancel()
-        self.results_current = False; self.export_button.setEnabled(False)
+        self.results_current = False; self.export_button.setEnabled(False); self.pager.setEnabled(False)
         self.result_info.setText('Загрузка…')
         def failed(problem):
             self.result_info.setText('Не удалось загрузить каталог. Если ниже есть результаты, это прежний список; повторите поиск.')
+            self.pager._apply_confirmed(); self.pager.setEnabled(True)
             for key, error in self.filter_errors.items(): error.setText(problem.fields.get(key, ''))
         api = self.api
         self.catalog_task = self.run_async(lambda: api.request('GET','/events',params=params), self.render_events, failure=failed)
@@ -801,15 +725,15 @@ class Window(QMainWindow):
             item = self.result_layout.takeAt(0)
             if item.widget(): item.widget().deleteLater()
         self.results_current = True; self.export_button.setEnabled(self.catalog_view.currentIndex() == 1 and bool(data['items']))
-        self.page = data['page']; self.pages = data['pages']; self.page_label.setText(pagination_text(self.page, self.pages))
-        self.prev.setEnabled(self.page > 1); self.next.setEnabled(self.page < self.pages)
+        self.page = data['page']; self.pages = data['pages']
+        self.pager.set_data(data['total'], self.pages, self.page, data.get('page_size')); self.pager.setEnabled(True)
         self.result_info.setText(f"Найдено: {data['total']}" if data['total'] else 'По вашему запросу ничего не найдено.')
         zones = {x['id']: x.get('timezone') for x in self.dictionaries.get('cities', [])}
         self.event_table.setRowCount(0)
         if not data['items']:
-            self.result_layout.addWidget(card(label('Ничего не найдено', 'h3'),
-                                              label('Измените условия поиска или сбросьте фильтры.', 'muted'),
-                                              button('Сбросить фильтры', self.reset_filters, 'secondary'), margins=24))
+            self.result_layout.addWidget(empty_state('Ничего не найдено',
+                                                      'Измените условия поиска или сбросьте фильтры.',
+                                                      action=button('Сбросить фильтры', self.reset_filters, 'secondary')))
         for item in data['items']:
             title = item.get('title') or 'Без названия'
             event_card = EventCard(item, zones.get(item.get('city_id')), self.open_event)
@@ -818,7 +742,9 @@ class Window(QMainWindow):
             values = [title, moment(item.get('start_at'), zones.get(item.get('city_id'))), item.get('city_name') or 'Не указан',
                       price(item.get('price_min'), item.get('price_max')), str(item.get('rating_avg') if item.get('rating_avg') is not None else 'Нет оценок')]
             for column, value in enumerate(values):
-                cell = QTableWidgetItem(str(value)); cell.setData(Qt.UserRole, item['id']); self.event_table.setItem(row, column, cell)
+                cell = QTableWidgetItem(str(value)); cell.setToolTip(str(value))
+                cell.setData(Qt.UserRole, item['id']); self.event_table.setItem(row, column, cell)
+        self.event_table.resizeRowsToContents()
         self.result_layout.invalidate(); self.results.updateGeometry()
 
     def catalog_sort_changed(self, _index):
@@ -864,55 +790,8 @@ class Window(QMainWindow):
             self.notice.setText('Не удалось сохранить CSV. Проверьте путь и права доступа.')
 
     def create_detail(self):
-        w = QWidget(); l = QVBoxLayout(w); l.setContentsMargins(0, 0, 0, 0); l.setSpacing(14)
-        header = QWidget(); head = FlowLayout(header, margin=0, hspacing=8, vspacing=8)
-        head.addWidget(button('← К каталогу', lambda: self.show_page(self.catalog_page), 'link'))
-        head.addWidget(button('Обновить мероприятие', lambda: self.open_event(self.current_event_id), 'secondary'))
-        l.addWidget(header)
-        # F07: основная информация слева, остаток/погода/карта справа.
-        self.event_banner = Poster('', None, '', None, h=180)
-        self.poster = PosterLabel(); self.poster_button = button('Загрузить афишу', self.load_poster, 'secondary')
-        self.detail_title = label('', 'h1')
-        self.detail_text = label(''); self.detail_text.setObjectName('event_detail')
-        self.detail_description = label(''); self.detail_source = label('', 'small')
-        self.source_button = button('Открыть источник в браузере', self.open_event_source, 'secondary')
-        self.detail_tickets = label('')
-        self.ticket_table = QWidget(); self.ticket_table.setAccessibleName('Типы билетов')
-        self.ticket_table_layout = QGridLayout(self.ticket_table); self.ticket_table_layout.setContentsMargins(0, 0, 0, 0)
-        self.ticket_table_layout.setHorizontalSpacing(12); self.ticket_table_layout.setVerticalSpacing(8)
-        for index, stretch in enumerate((4, 2, 2, 2)): self.ticket_table_layout.setColumnStretch(index, stretch)
-        self.ticket_table.hide()
-        self.detail_review_summary = label('')
-        self.review_histogram = QWidget(); histogram = QFormLayout(self.review_histogram); self.review_bars = {}
-        for stars in range(5, 0, -1):
-            bar = QProgressBar(); bar.setAccessibleName(f'{stars} звёзд: количество оценок')
-            bar.setFormat('%v'); histogram.addRow(f'{stars} ★', bar); self.review_bars[stars] = bar
-        self.review_histogram.hide(); self.detail_reviews = label('')
-        reviews_nav = QWidget(); nav = FlowLayout(reviews_nav, margin=0, hspacing=8, vspacing=8)
-        self.review_prev = button('← Предыдущие отзывы', lambda: self.load_reviews(self.review_page - 1), 'secondary')
-        self.review_next = button('Следующие отзывы →', lambda: self.load_reviews(self.review_page + 1), 'secondary')
-        self.review_page_label = label(''); nav.addWidget(self.review_prev); nav.addWidget(self.review_page_label); nav.addWidget(self.review_next)
-        left = col(self.event_banner, self.poster, self.poster_button, self.detail_title,
-                   card(self.detail_text, margins=16),
-                   card(label('О мероприятии', 'h3'), self.detail_description, margins=16),
-                   card(label('Билеты', 'h3'), self.detail_tickets, self.ticket_table, margins=16),
-                   card(label('Рейтинг и отзывы', 'h3'), self.detail_review_summary, self.review_histogram,
-                        self.detail_reviews, reviews_nav, margins=16),
-                   card(label('Источник данных', 'h3'), self.detail_source, self.source_button, margins=16), spacing=14)
-        self.detail_price = label('', 'h2')
-        self.ticket_stock_text = label('', 'small')
-        self.ticket_stock_bar = QProgressBar(); self.ticket_stock_bar.setAccessibleName('Доступный остаток билетов с учётом резерва')
-        self.ticket_stock_bar.setTextVisible(False); self.ticket_stock_bar.hide()
-        self.detail_weather = label(''); self.detail_map = label('')
-        self.map_image = PosterLabel(); self.map_image.setObjectName('event_map'); self.map_image.setAccessibleName('Карта площадки')
-        self.map_load_button = button('Загрузить карту', self.load_event_map, 'secondary')
-        self.map_button = button('Открыть карту в браузере', self.open_event_map, 'secondary')
-        right = col(card(self.detail_price, self.ticket_stock_bar, self.ticket_stock_text, margins=16),
-                    card(label('Погода на дату мероприятия', 'h3'), self.detail_weather, margins=16),
-                    card(label('Как добраться', 'h3'), self.detail_map, self.map_image, self.map_load_button,
-                         self.map_button, label('© OpenStreetMap contributors', 'small'), margins=16), spacing=14)
-        l.addWidget(TwoCol(left, right, right_w=330, breakpoint=880)); l.addStretch(1)
-        return w
+        from .prototype_views import LiveEventDetailsScreen
+        return LiveEventDetailsScreen(self)
 
     def open_event(self, event_id):
         if event_id is None: return
@@ -931,7 +810,9 @@ class Window(QMainWindow):
         self.detail_map.setText('Загрузка…'); self.detail_review_summary.clear(); self.review_histogram.hide()
         self.review_page = 1; self.review_pages = 0; self.review_page_label.clear()
         self.review_prev.setEnabled(False); self.review_next.setEnabled(False)
+        self.detail_cancelled_note.hide(); self.detail_draft_note.hide(); self.detail_info.setAccessibleDescription('')
         self.detail_title.setText('Загрузка…'); self.detail_text.clear(); self.detail_description.clear(); self.detail_source.clear(); self.detail_price.clear()
+        for value in self.detail_info_values: value.clear()
         self.event_banner.title = ''; self.event_banner.cid = None; self.event_banner.cname = ''; self.event_banner.starts_at = None; self.event_banner.update()
         self.ticket_stock_text.clear(); self.ticket_stock_bar.hide()
         self.detail_tickets.setText('Загрузка…'); self.detail_tickets.show(); self.ticket_table.hide()
@@ -948,8 +829,12 @@ class Window(QMainWindow):
         zone = next((c.get('timezone') for c in self.dictionaries.get('cities', []) if c['id'] == data.get('city_id')), None)
         self.review_zone = zone
         self.detail_title.setText(data.get('title') or 'Без названия')
+        self.detail_cancelled_note.setVisible(data.get('status') == 'cancelled')
+        self.detail_draft_note.setVisible(data.get('status') == 'draft')
         info, description, source_text = event_detail_sections(data, zone)
-        self.detail_text.setText(info); self.detail_description.setText(description); self.detail_source.setText(source_text)
+        self.detail_text.setText(info); self.detail_info.setAccessibleDescription(info)
+        for widget, value in zip(self.detail_info_values, event_detail_fields(data, zone)): widget.setText(value)
+        self.detail_description.setText(description); self.detail_source.setText(source_text)
         self.detail_price.setText(price(data.get('price_min'), data.get('price_max')))
         self.event_banner.title = str(data.get('title') or ''); self.event_banner.cid = data.get('category_id')
         self.event_banner.cname = str(data.get('category_name') or ''); self.event_banner.starts_at = None
@@ -1017,18 +902,9 @@ class Window(QMainWindow):
             failure=weather_failed, message='Загрузка прогноза…')
 
     def render_ticket_table(self, rows):
-        while self.ticket_table_layout.count():
-            item = self.ticket_table_layout.takeAt(0)
-            if item.widget(): item.widget().deleteLater()
         if not rows:
             self.ticket_table.hide(); self.detail_tickets.show(); return
-        for column, text in enumerate(('Тип билета', 'Цена', 'Осталось', 'Статус')):
-            self.ticket_table_layout.addWidget(label(text, 'small'), 0, column)
-        for row_no, values in enumerate(rows, 1):
-            for column, value in enumerate(values):
-                cell = label(str(value)); policy = cell.sizePolicy()
-                policy.setHorizontalPolicy(QSizePolicy.Ignored); policy.setHeightForWidth(True); cell.setSizePolicy(policy)
-                self.ticket_table_layout.addWidget(cell, row_no, column)
+        self.ticket_table.set_ticket_rows(rows)
         self.ticket_table.setAccessibleDescription(self.detail_tickets.text())
         self.detail_tickets.hide(); self.ticket_table.show()
 

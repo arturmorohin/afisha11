@@ -57,7 +57,7 @@ def test_catalog_and_detail_components(qtbot, tmp_path):
     assert 'состояние неизвестно' in win.detail_source.text()
     qtbot.waitUntil(lambda: 'Стандарт' in win.detail_tickets.text(), timeout=5000)
     assert '300.00 ₽' in win.detail_tickets.text() and 'Пока нет опубликованных отзывов' in win.detail_reviews.text()
-    assert win.ticket_table.isVisible() and win.ticket_table_layout.rowCount() == 2
+    assert win.ticket_table.isVisible() and win.ticket_table.rowCount() == 1
     assert 'Доступно 3 из 10' in win.ticket_stock_text.text() and win.ticket_stock_bar.value() == 3
     qtbot.waitUntil(lambda: 'Прогноз пока недоступен' in win.detail_weather.text(), timeout=5000)
 
@@ -307,7 +307,7 @@ def test_empty_catalog_has_no_fictitious_pages(qtbot, tmp_path):
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.show(); win.render_events({'page': 1, 'pages': 0, 'total': 0, 'items': []})
     assert 'ничего не найдено' in win.result_info.text()
-    assert win.page_label.text() == 'Нет страниц' and not win.prev.isEnabled() and not win.next.isEnabled()
+    assert win.pager.page_label.text() == 'Нет страниц' and not win.pager.prev.isEnabled() and not win.pager.next.isEnabled()
 
 
 def test_queued_catalog_read_keeps_its_original_server(qtbot, tmp_path, monkeypatch):
@@ -525,7 +525,8 @@ def test_prototype_event_cards_wrap_and_grid_does_not_overlap(qtbot, tmp_path):
     long_title = 'Очень длинное название мероприятия с несколькими словами ' * 5
     items = [{'id': i, 'title': long_title + str(i), 'city_name': 'Город', 'price_min': '10'} for i in range(1, 7)]
     win.render_events({'page': 1, 'pages': 1, 'total': len(items), 'items': items})
-    qtbot.waitUntil(lambda: win.result_layout.itemAt(0).geometry().width() > 100, timeout=5000)
+    qtbot.waitUntil(lambda: all(win.result_layout.itemAt(i).widget().isVisible() for i in range(len(items))), timeout=5000)
+    qtbot.waitUntil(lambda: not win.result_layout.itemAt(0).geometry().intersects(win.result_layout.itemAt(1).geometry()), timeout=5000)
     for index in range(len(items)):
         item = win.result_layout.itemAt(index); widget = item.widget()
         assert isinstance(widget, EventCard)
@@ -574,3 +575,109 @@ def test_auth_views_derive_from_prototype_and_use_live_navigation(qtbot, tmp_pat
     qtbot.mouseClick(register.binds['register.to_login'], Qt.LeftButton)
     assert win.stack.currentWidget() is win.login_page
     assert not any('Демо-доступ' in x.text() for x in login.findChildren(QLabel))
+
+
+def test_live_catalog_and_details_are_prototype_adaptations(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    from client.app.prototype_views import LiveEventsScreen, LiveEventDetailsScreen, TicketTable
+    from ux.prototype.app.widgets.table import DataTable
+    from ux.prototype.app.widgets.basic import Field
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.api = Api(); win.show(); win.show_catalog()
+    assert isinstance(win.catalog_page, LiveEventsScreen)
+    assert isinstance(win.detail_page, LiveEventDetailsScreen)
+    assert len(win.catalog_page.findChildren(Field)) == 5
+    assert isinstance(win.ticket_table, TicketTable) and isinstance(win.ticket_table, DataTable)
+    assert win.catalog_page.binds['events.save_filter']
+    assert win.detail_page.binds['event_details.breadcrumb']
+    qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
+    win.open_event(17)
+    qtbot.waitUntil(lambda: win.ticket_table.rowCount() == 1, timeout=5000)
+    assert [win.ticket_table.item(0, i).text() for i in range(4)] == ['Стандарт', '300.00 ₽', '3', 'В продаже']
+    assert win.ticket_table.contextMenuPolicy() == Qt.NoContextMenu
+    qtbot.mouseClick(win.detail_page.binds['event_details.breadcrumb'], Qt.LeftButton)
+    assert win.stack.currentWidget() is win.catalog_page
+
+
+def test_ticket_table_long_content_wraps_and_can_scroll(qtbot):
+    from client.app.prototype_views import TicketTable
+    table = TicketTable(); qtbot.addWidget(table)
+    table.resize(420, 300); table.show()
+    long = 'Очень длинное название билетной категории с подробным описанием ' * 8
+    table.set_ticket_rows([(long, '1234.00 ₽', '42', 'Продажа не началась')])
+    qtbot.waitUntil(lambda: table.rowHeight(0) > 44, timeout=5000)
+    assert table.item(0, 0).text() == long and table.item(0, 0).toolTip() == long
+    assert table.horizontalScrollBarPolicy() == Qt.ScrollBarAsNeeded
+    assert table.verticalScrollBarPolicy() == Qt.ScrollBarAsNeeded
+    assert table.rowHeight(0) <= table.height() or table.verticalScrollBar().maximum() > 0
+    table.set_ticket_rows([(str(i) + long, '12.00 ₽', '1', 'В продаже') for i in range(40)])
+    qtbot.waitUntil(lambda: table.height() == 720, timeout=5000)
+    assert table.verticalScrollBar().maximum() > 0
+
+
+def test_both_themes_block_one_layout_and_long_detail(qtbot, tmp_path):
+    from PySide6.QtWidgets import QApplication
+    from client.app.config import ConfigStore
+    from ux.prototype.app import theme
+    from ux.prototype.app.screens.common import TwoCol
+    from ux.prototype.app.widgets.basic import Field
+    app = QApplication.instance()
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.api = Api(); win.show()
+    try:
+        for name in ('light', 'dark'):
+            theme.apply(app, name)
+            for width in (1024, 1280):
+                win.resize(width, 768)
+                for page in (win.configure_page, win.login_page, win.register_page, win.code_page,
+                             win.password_page, win.setup_page):
+                    assert win.show_page(page)
+                    qtbot.waitUntil(lambda: page.isVisible(), timeout=5000)
+                    for field in page.findChildren(Field):
+                        assert field.widget.width() > 0 and field.widget.height() >= field.widget.minimumSizeHint().height()
+                win.show_page(win.catalog_page)
+                long = 'Длинное название мероприятия и площадки ' * 8
+                win.render_events({'page': 1, 'pages': 1, 'total': 1,
+                                   'items': [{'id': 1, 'title': long, 'venue_name': long}]})
+                qtbot.waitUntil(lambda: win.result_layout.itemAt(0).widget().isVisible(), timeout=5000)
+                card = win.result_layout.itemAt(0).widget()
+                qtbot.waitUntil(lambda: card.width() > 100 and card.title_label.height() >= card.title_label.heightForWidth(card.title_label.width()), timeout=5000)
+                win.catalog_view.setCurrentIndex(1)
+                assert win.event_table.item(0, 0).text() == long
+                assert win.event_table.item(0, 0).toolTip() == long
+                win.catalog_view.setCurrentIndex(0)
+                win.show_page(win.detail_page)
+                win.render_detail({'id': 17, 'title': long, 'description': long,
+                                   'venue': {'name': long, 'address': long},
+                                   'organizer': {'name': long}, 'status': 'cancelled'})
+                qtbot.waitUntil(lambda: win.detail_info_values[1].text().endswith(long), timeout=5000)
+                qtbot.waitUntil(lambda: win.detail_info_values[1].height() >= win.detail_info_values[1].heightForWidth(win.detail_info_values[1].width()), timeout=5000)
+                assert win.detail_info_values[9].text() == 'Мероприятие отменено'
+                assert not win.detail_cancelled_note.isHidden() and win.detail_draft_note.isHidden()
+                assert win.detail_description.text() == long
+                assert isinstance(win.detail_page.findChild(TwoCol), TwoCol)
+                qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
+    finally:
+        theme.apply(app, 'light')
+
+
+def test_api_pager_navigation_and_failure_restore(qtbot, tmp_path):
+    from client.app.api import Problem
+    from client.app.config import ConfigStore
+    class Paging(Api):
+        def request(self, method, path, **kwargs):
+            if path != '/events': return super().request(method, path, **kwargs)
+            page = kwargs['params']['page']
+            if page == 3: raise Problem(status=503, title='Недоступно')
+            return {'page': page, 'pages': 4, 'page_size': 1, 'total': 4,
+                    'items': [{'id': page, 'title': f'Мероприятие {page}'}]}
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.api = Paging(); win.show(); win.show_catalog()
+    qtbot.waitUntil(lambda: win.pager.page == 1 and win.pager.next.isEnabled(), timeout=5000)
+    assert 'Показано 1–1 из 4' in win.pager.page_label.text()
+    qtbot.mouseClick(win.pager.next, Qt.LeftButton)
+    qtbot.waitUntil(lambda: win.page == 2 and win.pager.isEnabled(), timeout=5000)
+    assert 'Страница 2 из 4' in win.pager.page_label.text()
+    qtbot.mouseClick(win.pager.next, Qt.LeftButton)
+    qtbot.waitUntil(lambda: 'Не удалось загрузить каталог' in win.result_info.text(), timeout=5000)
+    assert win.pager.page == 2 and win.pager.isEnabled() and not win.export_button.isEnabled()

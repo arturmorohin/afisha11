@@ -74,6 +74,10 @@ def event_detail(data, zone=None, *, _sections=False):
              'Статус: ' + status_text,
              'Покупка: ' + ('возможна' if can_buy is True else 'недоступна' if can_buy is False else 'неизвестно'),
              data.get('description') or 'Описание не указано', source_text(data.get('source'), zone)]
+    fields = [lines[0], lines[1] + '\n' + str(lines[2]), lines[3]]
+    fields.extend(str(line).split(': ', 1)[-1] for line in lines[4:-2])
+    if _sections == 'fields':
+        return fields
     if _sections:
         return ('\n'.join(str(x) for x in lines[:-2]), str(lines[-2]), str(lines[-1]))
     return '\n\n'.join(str(x) for x in lines)
@@ -81,6 +85,11 @@ def event_detail(data, zone=None, *, _sections=False):
 
 def event_detail_sections(data, zone=None):
     return event_detail(data, zone, _sections=True)
+
+
+def event_detail_fields(data, zone=None):
+    """Значения строк F07 в том же порядке, что и event_detail_sections."""
+    return event_detail(data, zone, _sections='fields')
 
 
 def ticket_rows(data):
