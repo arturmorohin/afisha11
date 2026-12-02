@@ -159,6 +159,17 @@ class PosterLabel(QLabel):
         self.rescale()
 
 
+class PageStack(QStackedWidget):
+    """Размер только текущей страницы; скрытые формы не растягивают прокрутку."""
+    def sizeHint(self):
+        widget = self.currentWidget()
+        return widget.sizeHint() if widget else super().sizeHint()
+
+    def minimumSizeHint(self):
+        widget = self.currentWidget()
+        return widget.minimumSizeHint() if widget else super().minimumSizeHint()
+
+
 class Window(QMainWindow):
     def __init__(self, server='', ca_bundle=True, config_store=None, vault_namespace=None, geometry_settings=None, no_save_settings=False):
         super().__init__()
@@ -203,39 +214,27 @@ class Window(QMainWindow):
         self.pending_setup = False
         self.restricted = ''
         self.setObjectName('mainWindow')
-        root = QWidget()
-        self.setCentralWidget(root)
-        layout = QHBoxLayout(root)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        self.side = QFrame(); self.side.setObjectName('sidebar'); self.side.setFixedWidth(theme.SIDEBAR_W)
-        sl = QVBoxLayout(self.side); sl.setContentsMargins(10, 12, 10, 10); sl.setSpacing(6)
-        sl.addWidget(label('АФИША 11', 'brand'))
-        sl.addWidget(label('Мероприятия и билеты', 'small'))
-        sl.addSpacing(18)
-        sl.addWidget(label('АФИША', 'small'))
-        sl.addWidget(button('Каталог мероприятий', self.show_catalog, 'nav'))
-        sl.addWidget(button('Подключение', self.show_configuration, 'secondary'))
-        self.login_button = button('Вход', self.show_login, 'secondary'); sl.addWidget(self.login_button)
-        self.logout_button = button('Выйти', self.logout, 'secondary'); sl.addWidget(self.logout_button)
-        sl.addStretch()
-        sl.addWidget(button('Светлая / тёмная тема', self.toggle_theme, 'ghost'))
-        layout.addWidget(self.side)
-        main = QWidget(); main.setObjectName('screenHost')
-        main_outer = QVBoxLayout(main); main_outer.setContentsMargins(0, 0, 0, 0); main_outer.setSpacing(0)
-        self.topbar = QFrame(); self.topbar.setObjectName('topbar')
-        top = QHBoxLayout(self.topbar); top.setContentsMargins(24, 8, 24, 8)
-        self.breadcrumb = label('Афиша 11', 'small'); top.addWidget(self.breadcrumb); top.addStretch(1)
-        self.identity = label('Гость', 'muted'); top.addWidget(self.identity)
-        main_outer.addWidget(self.topbar)
-        main_body = QWidget(); ml = QVBoxLayout(main_body); ml.setContentsMargins(28, 18, 28, 18); ml.setSpacing(10)
-        main_outer.addWidget(main_body, 1)
-        self.storage_notice = label('', 'muted'); self.storage_notice.setObjectName('storage_notice'); ml.addWidget(self.storage_notice)
-        self.notice = label('', 'muted'); self.notice.setObjectName('notice'); ml.addWidget(self.notice)
-        self.stack = QStackedWidget()
-        self.page_scroll = QScrollArea(); self.page_scroll.setObjectName('page_scroll')
-        self.page_scroll.setWidgetResizable(True); self.page_scroll.setFrameShape(QFrame.NoFrame); self.page_scroll.setWidget(self.stack); ml.addWidget(self.page_scroll, 1)
-        layout.addWidget(main, 1)
+        # Используется реальная оболочка прототипа; только её контекст и маршруты живые.
+        from ux.prototype.app.shell import MainWindow as PrototypeShell
+        from .live_shell import context
+        self.shell_context = context(self)
+        self.shell = PrototypeShell(self.shell_context, persist=False)
+        self.shell.setWindowFlags(Qt.Widget)
+        self.shell.setMinimumSize(0, 0)  # ограничения рабочей области задаёт внешнее окно
+        self.setCentralWidget(self.shell)
+        self.side, self.topbar = self.shell.sidebar, self.shell.topbar
+        self.shell_stack = self.shell.stack
+        self.storage_notice = FeedbackLabel(''); self.storage_notice.setProperty('role', 'muted')
+        self.storage_notice.setObjectName('storage_notice'); self.storage_notice.hide()
+        self.notice = FeedbackLabel(''); self.notice.setProperty('role', 'muted')
+        self.notice.setObjectName('notice'); self.notice.hide()
+        self.shell.centralWidget().layout().insertWidget(0, self.storage_notice)
+        self.shell.centralWidget().layout().insertWidget(1, self.notice)
+        self.stack = PageStack()
+        self.stack.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.page_scroll = self.shell.auth_scroll
+        self.page_scroll.setObjectName('page_scroll')
+        self.page_scroll.setWidget(self.stack)
         self.configure_page = self.create_configure()
         self.login_page = self.create_login()
         self.register_page = self.create_register()
@@ -247,11 +246,6 @@ class Window(QMainWindow):
         for page in (self.configure_page, self.login_page, self.register_page, self.code_page,
                      self.password_page, self.setup_page, self.catalog_page, self.detail_page):
             self.stack.addWidget(page)
-        self.shortcut_search = QShortcut(QKeySequence('Ctrl+F'), self)
-        self.shortcut_search.activated.connect(self.focus_search)
-        self.shortcut_refresh = QShortcut(QKeySequence('F5'), self)
-        self.shortcut_refresh.activated.connect(self.refresh_current)
-        self.logout_button.hide()
         self.show_page(self.configure_page)
         self.restore_window_geometry()
         self.update_storage_notice()
@@ -304,8 +298,22 @@ class Window(QMainWindow):
                 return False
             self.stack.setCurrentWidget(page)
         auth = page in (self.configure_page, self.login_page, self.register_page, self.code_page, self.password_page, self.setup_page)
-        self.side.setVisible(not auth); self.topbar.setVisible(not auth)
-        self.breadcrumb.setText('Каталог мероприятий  ›  Карточка мероприятия' if page is self.detail_page else 'Афиша  ›  Каталог мероприятий')
+        area = self.shell.auth_scroll if auth else self.shell.scroll
+        if self.page_scroll is not area:
+            self.page_scroll.takeWidget()
+            self.page_scroll = area
+            self.page_scroll.setObjectName('page_scroll')
+            area.setWidget(self.stack)
+        self.shell_stack.setCurrentIndex(0 if auth else 1)
+        if page is self.catalog_page: rid, params = 'events', {}
+        elif page is self.detail_page: rid, params = 'event_details', {'event_id': self.current_event_id}
+        elif page is self.register_page: rid, params = 'register', {}
+        elif page is self.code_page: rid, params = 'two_factor', {}
+        elif page is self.password_page: rid, params = 'password_change', {}
+        else: rid, params = 'login', {}
+        self.shell_context.router.record(rid, params)
+        self.shell.refresh_chrome()
+        self.stack.updateGeometry()
         return True
 
     def show_configuration(self):
@@ -429,7 +437,7 @@ class Window(QMainWindow):
         if data:
             self.authenticated(data)
         else:
-            self.identity.setText('Гость'); self.show_catalog()
+            self.show_catalog()
 
     def create_login(self):
         from .prototype_views import LiveLoginScreen, centered
@@ -462,8 +470,10 @@ class Window(QMainWindow):
         self.login_password.clear()
         self.reg_password.clear(); self.reg_confirm.clear()
         user = data.get('user') or {}
-        self.identity.setText(str(user.get('full_name') or user.get('login') or 'Пользователь'))
-        self.login_button.hide(); self.logout_button.show()
+        self.shell_context.session.user = dict(user, full_name=str(user.get('full_name') or user.get('login') or 'Пользователь'))
+        role = user.get('role')
+        self.shell_context.session.role = role if role in ('user', 'organizer', 'moderator', 'admin') else 'user'
+        self.shell_context.session.changed.emit()
         self.update_storage_notice()
         if data.get('must_change_password'):
             self.restricted = 'password'
@@ -573,7 +583,8 @@ class Window(QMainWindow):
                        failure=lambda problem: self.setup_code_error.setText(problem.fields.get('code', '')), exclusive=True)
 
     def clear_session_ui(self):
-        self.identity.setText('Гость'); self.logout_button.hide(); self.login_button.show(); self.restricted = ''
+        self.shell_context.session.user = None; self.shell_context.session.role = 'guest'
+        self.shell_context.session.changed.emit(); self.restricted = ''
         self.challenge = ''; self.pending_setup = False
         self.code_input.clear(); self.setup_code.clear(); self.setup_secret.clear()
         self.current_password.clear(); self.new_password.clear(); self.confirm_password.clear()
@@ -818,8 +829,11 @@ class Window(QMainWindow):
         if self.weather_task: self.weather_task.cancel()
         if self.poster_task: self.poster_task.cancel()
         if self.map_task: self.map_task.cancel()
-        if not self.show_page(self.detail_page): return
+        previous_event_id = self.current_event_id
         self.current_event_id = event_id
+        if not self.show_page(self.detail_page):
+            self.current_event_id = previous_event_id
+            return
         self.poster_url = self.event_map_url = self.event_source_url = self.map_tile_data = None
         self.map_image.clear_image('Карта не загружена'); self.map_load_button.setEnabled(False)
         self.poster.clear_image('Афиша не загружена')

@@ -265,7 +265,7 @@ def test_revoked_restore_continues_as_guest_without_discarding_catalog(qtbot, tm
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.show(); win.server_input.setText('https://example.test'); win.connect_server()
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
-    assert win.identity.text() == 'Гость' and 'отозван' in win.storage_notice.text()
+    assert win.shell_context.session.role == 'guest' and 'отозван' in win.storage_notice.text()
 
 
 def test_saved_filter_roundtrip_uses_api_and_preserves_inputs_on_error(qtbot, tmp_path, monkeypatch):
@@ -771,3 +771,22 @@ def test_auth_uses_prototype_build_and_consent_is_not_bypassed(qtbot, tmp_path):
     win.reg_agree.setChecked(True); win.submit_register()
     qtbot.waitUntil(lambda: bool(api.sent), timeout=5000)
     assert api.sent[0]['city_id'] == 42
+
+
+def test_live_shell_is_prototype_without_mock_routes_or_connection_in_sidebar(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    from ux.prototype.app.shell import MainWindow
+    from PySide6.QtWidgets import QPushButton
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.api = Api(); win.show(); win.show_catalog()
+    assert isinstance(win.shell, MainWindow)
+    assert win.shell.side_lay is not None and win.shell.crumb_lay is not None
+    qtbot.waitUntil(lambda: any(b.isVisible() and b.text() == 'Каталог мероприятий'
+                                for b in win.side.findChildren(QPushButton)), timeout=5000)
+    texts = [b.text() for b in win.side.findChildren(QPushButton) if b.isVisible()]
+    assert 'Каталог мероприятий' in texts and 'Подключение' not in texts
+    assert all('демо' not in t.lower() for t in texts)
+    assert win.shell_context.router.go('venues') is None
+    assert win.stack.currentWidget() is win.catalog_page
+    win.show_configuration()
+    assert win.stack.currentWidget() is win.configure_page
