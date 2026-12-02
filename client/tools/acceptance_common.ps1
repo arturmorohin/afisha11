@@ -29,6 +29,10 @@ function Test-PrivateAcl([string]$Path) {
         }
     }
 }
+function Test-QtEnvironment {
+    if ($env:QT_QPA_PLATFORM -and $env:QT_QPA_PLATFORM -notmatch '^windows(?::.*)?$') { throw 'QT_PLATFORM_NOT_NATIVE_WINDOWS' }
+    if ($env:QT_PLUGIN_PATH -or $env:QT_QPA_PLATFORM_PLUGIN_PATH) { throw 'QT_EXTERNAL_PLUGIN_PATH_SET' }
+}
 function Test-Venv([string]$Python, [bool]$AllowTzdataInstall) {
     if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) { throw 'VENV_MISSING_USE_EXPLICIT_FALLBACK' }
     & $Python -m client.tools.venv_guard

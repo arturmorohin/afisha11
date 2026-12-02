@@ -11,7 +11,7 @@ $work = Join-Path $env:TEMP ('afisha11-local-' + [guid]::NewGuid().ToString('N')
 New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
 $report = [ordered]@{ kind='local'; head=$ExpectedHead; python=$VenvPython; unit=$null; component_qt=$null; windows_acl='NOT_RUN'; symlink_capability='NOT_RUN'; local_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
 $stage = 'REVISION'; $reason = 'NOT_RUN'
-$oldAuto=$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD; $oldOpts=$env:PYTEST_ADDOPTS; $oldCounts=$env:AFISHA_TEST_COUNTS_PATH; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG
+$oldAuto=$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD; $oldOpts=$env:PYTEST_ADDOPTS; $oldCounts=$env:AFISHA_TEST_COUNTS_PATH; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG; $oldQtApi=$env:PYTEST_QT_API
 function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
     $counts = Join-Path $work "$Name-counts.json"; $junit = Join-Path $work "$Name.xml"; $summary = Join-Path $work "$Name-summary.json"
     $env:AFISHA_TEST_COUNTS_PATH = $counts
@@ -60,7 +60,8 @@ try {
     $stage = 'UNIT'
     $report.unit = Run-Test 'unit' @('client/tests/test_api.py','client/tests/test_config.py','client/tests/test_operations.py','client/tests/test_formatting_timezones.py','client/tests/test_acceptance_reporting.py') $false
     if ($report.unit.status -ne 'PASS') { throw "UNIT_$($report.unit.reason)" }
-    $stage = 'COMPONENT_QT'
+    $stage = 'COMPONENT_QT'; Test-QtEnvironment
+    $env:PYTEST_QT_API = 'pyside6'
     $report.component_qt = Run-Test 'component' @('client/tests/test_window.py') $true
     if ($report.component_qt.status -ne 'PASS') { throw "COMPONENT_$($report.component_qt.reason)" }
     $report.overall = 'PASS'
@@ -71,7 +72,7 @@ try {
     Write-Host "Остановка: $stage / $($report.stop_reason)"
 } finally {
     $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD=$oldAuto; $env:PYTEST_ADDOPTS=$oldOpts; $env:AFISHA_TEST_COUNTS_PATH=$oldCounts
-    $env:AFISHA_ACL_TEST_CONFIG=$oldAcl
+    $env:PYTEST_QT_API=$oldQtApi; $env:AFISHA_ACL_TEST_CONFIG=$oldAcl
     try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop; $report.local_cleanup = 'PASS' }
     catch { $report.local_cleanup = 'FAIL'; $report.overall = 'INCOMPLETE' }
     $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $ReportPath -Encoding UTF8 -ErrorAction Stop

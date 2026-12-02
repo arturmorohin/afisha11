@@ -27,6 +27,7 @@ try {
         [IO.Path]::GetFullPath($local.python) -ine [IO.Path]::GetFullPath($VenvPython)) { throw 'LOCAL_REPORT_NOT_ACCEPTABLE' }
     $report.local_unit=$local.unit; $report.local_component_qt=$local.component_qt; $report.local_acl=$local.windows_acl
     $stage='VENV'; Test-Venv $VenvPython $false
+    $stage='QT_ENVIRONMENT'; Test-QtEnvironment
     $stage='SERVER_MANIFEST'
     $manifestPath=Join-Path $work 'manifest.json'
     & scp "${Vm}:$Base/manifest.json" $manifestPath
