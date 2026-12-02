@@ -97,6 +97,10 @@ class Window(QMainWindow):
         self.catalog_task = None
         self.detail_task = None
         self.related_task = None
+        self.review_task = None
+        self.review_page = 1
+        self.review_pages = 0
+        self.review_zone = None
         self.weather_task = None
         self.poster_task = None
         self.map_task = None
@@ -225,6 +229,7 @@ class Window(QMainWindow):
             if self.catalog_task is task: self.catalog_task = None
             if self.detail_task is task: self.detail_task = None
             if self.related_task is task: self.related_task = None
+            if self.review_task is task: self.review_task = None
             if self.weather_task is task: self.weather_task = None
             if self.poster_task is task: self.poster_task = None
             if self.map_task is task: self.map_task = None
@@ -756,6 +761,11 @@ class Window(QMainWindow):
             bar.setFormat('%v'); histogram.addRow(f'{stars} ★', bar); self.review_bars[stars] = bar
         self.review_histogram.hide(); details.addWidget(self.review_histogram)
         self.detail_reviews = label(''); details.addWidget(self.detail_reviews)
+        reviews_nav = QHBoxLayout()
+        self.review_prev = button('← Предыдущие отзывы', lambda: self.load_reviews(self.review_page - 1), 'secondary')
+        self.review_next = button('Следующие отзывы →', lambda: self.load_reviews(self.review_page + 1), 'secondary')
+        self.review_page_label = label(''); reviews_nav.addWidget(self.review_prev); reviews_nav.addWidget(self.review_page_label)
+        reviews_nav.addWidget(self.review_next); reviews_nav.addStretch(); details.addLayout(reviews_nav)
         details.addWidget(label('Погода', 'h2')); self.detail_weather = label(''); details.addWidget(self.detail_weather)
         details.addWidget(label('Как добраться', 'h2'))
         self.detail_map = label(''); details.addWidget(self.detail_map)
@@ -771,6 +781,7 @@ class Window(QMainWindow):
         if event_id is None: return
         if self.detail_task: self.detail_task.cancel()
         if self.related_task: self.related_task.cancel()
+        if self.review_task: self.review_task.cancel()
         if self.weather_task: self.weather_task.cancel()
         if self.poster_task: self.poster_task.cancel()
         if self.map_task: self.map_task.cancel()
@@ -781,6 +792,8 @@ class Window(QMainWindow):
         self.poster.clear_image('Афиша не загружена')
         self.poster_button.setEnabled(False); self.map_button.setEnabled(False); self.source_button.setEnabled(False)
         self.detail_map.setText('Загрузка…'); self.detail_review_summary.clear(); self.review_histogram.hide()
+        self.review_page = 1; self.review_pages = 0; self.review_page_label.clear()
+        self.review_prev.setEnabled(False); self.review_next.setEnabled(False)
         self.detail_title.setText('Загрузка…'); self.detail_text.clear()
         self.detail_tickets.setText('Загрузка…'); self.detail_reviews.setText('Загрузка…'); self.detail_weather.setText('Загрузка…')
         api = self.api
@@ -793,6 +806,7 @@ class Window(QMainWindow):
 
     def render_detail(self, data):
         zone = next((c.get('timezone') for c in self.dictionaries.get('cities', []) if c['id'] == data.get('city_id')), None)
+        self.review_zone = zone
         self.detail_title.setText(data.get('title') or 'Без названия')
         self.detail_text.setText(event_detail(data, zone))
         self.detail_review_summary.setText(reviews_summary(data.get('reviews')))
@@ -833,7 +847,10 @@ class Window(QMainWindow):
                 if problem.request_id: text += ' Номер запроса: ' + problem.request_id
                 return text
             self.detail_tickets.setText(unavailable(tickets) if isinstance(tickets, Problem) else ticket_details(tickets))
-            self.detail_reviews.setText(unavailable(reviews) if isinstance(reviews, Problem) else review_details(reviews, zone))
+            if isinstance(reviews, Problem):
+                self.detail_reviews.setText(unavailable(reviews))
+            else:
+                self.render_reviews(reviews)
         self.related_task = self.run_async(related, loaded, message='Загрузка билетов и отзывов…')
         def weather_failed(problem):
             text = 'Прогноз недоступен. Обновите мероприятие.'
@@ -843,6 +860,28 @@ class Window(QMainWindow):
             lambda: api.request('GET', f'/events/{event_id}/weather'),
             lambda result: self.detail_weather.setText(weather_details(result, zone)),
             failure=weather_failed, message='Загрузка прогноза…')
+
+    def render_reviews(self, data):
+        self.detail_reviews.setText(review_details(data, self.review_zone))
+        self.review_page = data.get('page', 1) if isinstance(data, dict) else 1
+        self.review_pages = data.get('pages', 0) if isinstance(data, dict) else 0
+        self.review_page_label.setText(pagination_text(self.review_page, self.review_pages))
+        self.review_prev.setEnabled(self.review_page > 1)
+        self.review_next.setEnabled(self.review_page < self.review_pages)
+
+    def load_reviews(self, page):
+        if not self.api or not self.current_event_id or page < 1 or page > self.review_pages: return
+        if self.review_task: self.review_task.cancel()
+        self.detail_reviews.setText('Загрузка отзывов…')
+        self.review_prev.setEnabled(False); self.review_next.setEnabled(False)
+        api, event_id = self.api, self.current_event_id
+        def failed(problem):
+            text = 'Не удалось загрузить отзывы. Обновите мероприятие.'
+            if problem.request_id: text += ' Номер запроса: ' + problem.request_id
+            self.detail_reviews.setText(text)
+            self.review_prev.setEnabled(self.review_page > 1); self.review_next.setEnabled(self.review_page < self.review_pages)
+        self.review_task = self.run_async(lambda: api.request('GET', f'/events/{event_id}/reviews', params={'page': page}),
+                                          self.render_reviews, failure=failed, message='Загрузка отзывов…')
 
     def load_poster(self):
         from urllib.parse import urlsplit

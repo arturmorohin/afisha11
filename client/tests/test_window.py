@@ -457,3 +457,20 @@ def test_filter_action_rows_can_wrap(qtbot, tmp_path):
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     layouts = win.catalog_page.findChildren(FlowLayout)
     assert layouts and any(flow.heightForWidth(300) > flow.heightForWidth(1500) for flow in layouts)
+
+
+def test_review_pages_fetch_from_original_event(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    class Reviews(Api):
+        def __init__(self): self.calls = []
+        def request(self, method, path, **kwargs):
+            if path == '/events/17/reviews':
+                page = kwargs.get('params', {}).get('page', 1); self.calls.append(page)
+                return {'items': [{'rating': 5, 'content': f'Отзыв {page}'}], 'page': page, 'pages': 2, 'total': 2}
+            return super().request(method, path, **kwargs)
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.show(); win.api = Reviews(); win.open_event(17)
+    qtbot.waitUntil(lambda: win.review_next.isEnabled(), timeout=5000)
+    assert 'Отзыв 1' in win.detail_reviews.text()
+    win.load_reviews(2); qtbot.waitUntil(lambda: 'Отзыв 2' in win.detail_reviews.text(), timeout=5000)
+    assert win.review_prev.isEnabled() and not win.review_next.isEnabled() and win.api.calls == [1, 2]
