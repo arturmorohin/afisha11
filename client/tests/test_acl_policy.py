@@ -80,3 +80,12 @@ def test_cli_keeps_read_only_diagnostic_on_rejection(tmp_path):
     assert actual['owner_sid'] == OTHER and actual['current_sid'] == USER and actual['elevated'] is False
     assert not actual['acceptable'] and 'UNTRUSTED_OWNER' in actual['issues']
     assert actual['untrusted_change_rights_aces'][0]['sid'] == EVERYONE
+
+
+def test_ancestor_rejects_delete_child_and_control_but_not_create():
+    from client.app.windows_acl_policy import evaluate_ancestor
+    assert not evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 2)]))
+    assert 'UNTRUSTED_ANCESTOR_REPLACE_OR_CONTROL' in evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 0x40)]))
+    assert 'UNTRUSTED_ANCESTOR_REPLACE_OR_CONTROL' in evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 0x40000)]))
+    assert 'UNTRUSTED_ANCESTOR_REPLACE_OR_CONTROL' in evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 0x10000000)]))
+    assert not evaluate_ancestor(snapshot(aces=[ace(EVERYONE, 0x40, inherit_only=True)]))
