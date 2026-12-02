@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridL
                                QAbstractItemView, QFileDialog, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ux.prototype.app import theme
+from ux.prototype.app.widgets.basic import FlowLayout
 from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
 from .operations import Operations
@@ -483,26 +484,31 @@ class Window(QMainWindow):
     def create_catalog(self):
         w = QWidget(); l = QVBoxLayout(w); l.addWidget(label('Каталог мероприятий', 'h1'))
         self.search = edit('search'); self.search.setPlaceholderText('Название, площадка или категория (Ctrl+F)'); l.addWidget(self.search)
-        grid = QGridLayout(); self.filters = {}
-        for i, (key, title) in enumerate([('category_id','Категория'),('city_id','Город'),('interest_id','Интерес')]):
+        filters_box = QWidget(); grid = FlowLayout(filters_box); self.filters = {}
+        for key, title in [('category_id','Категория'),('city_id','Город'),('interest_id','Интерес')]:
+            group = QWidget(); group_layout = QVBoxLayout(group); group_layout.setContentsMargins(0, 0, 0, 0)
             combo = QComboBox(); combo.setObjectName(key); combo.setAccessibleName(title); combo.addItem('Все', None)
-            self.filters[key] = combo; grid.addWidget(label(title),0,i); grid.addWidget(combo,1,i)
-        l.addLayout(grid)
-        grid2 = QGridLayout(); self.filter_edits = {}; self.filter_errors = {}
-        for i,(key,title) in enumerate([('date_from','Дата с (ГГГГ-ММ-ДД)'),('date_to','Дата по (ГГГГ-ММ-ДД)'),('price_min','Цена от'),('price_max','Цена до'),('age_max','Возраст до')]):
-            field = edit(key); error = label('', 'error'); grid2.addWidget(label(title),0,i); grid2.addWidget(field,1,i); grid2.addWidget(error,2,i); self.filter_edits[key] = field; self.filter_errors[key] = error
-        l.addLayout(grid2)
-        row = QHBoxLayout(); self.has_tickets = QCheckBox('Только с билетами'); row.addWidget(self.has_tickets); row.addWidget(button('Найти', lambda: self.load_events(1))); row.addWidget(button('Сбросить', self.reset_filters, 'secondary'))
+            self.filters[key] = combo; group_layout.addWidget(label(title)); group_layout.addWidget(combo); grid.addWidget(group)
+        l.addWidget(filters_box)
+        filters_extra = QWidget(); grid2 = FlowLayout(filters_extra); self.filter_edits = {}; self.filter_errors = {}
+        for key, title in [('date_from','Дата с (ГГГГ-ММ-ДД)'),('date_to','Дата по (ГГГГ-ММ-ДД)'),('price_min','Цена от'),('price_max','Цена до'),('age_max','Возраст до')]:
+            group = QWidget(); group_layout = QVBoxLayout(group); group_layout.setContentsMargins(0, 0, 0, 0)
+            field = edit(key); error = label('', 'error'); group_layout.addWidget(label(title)); group_layout.addWidget(field); group_layout.addWidget(error)
+            grid2.addWidget(group); self.filter_edits[key] = field; self.filter_errors[key] = error
+        l.addWidget(filters_extra)
+        row_widget = QWidget(); row = FlowLayout(row_widget)
+        self.has_tickets = QCheckBox('Только с билетами'); row.addWidget(self.has_tickets)
+        row.addWidget(button('Найти', lambda: self.load_events(1))); row.addWidget(button('Сбросить', self.reset_filters, 'secondary'))
         self.sort = QComboBox(); self.sort.setAccessibleName('Сортировка')
         for title, value in [('По дате','start_at'),('По названию','title'),('По цене','price_min'),('По рейтингу','-rating_avg')]: self.sort.addItem(title,value)
-        row.addWidget(label('Сортировка')); row.addWidget(self.sort); l.addLayout(row)
-        saved = QHBoxLayout(); self.saved_name = edit('saved_filter_name')
+        row.addWidget(label('Сортировка')); row.addWidget(self.sort); l.addWidget(row_widget)
+        saved_widget = QWidget(); saved = FlowLayout(saved_widget); self.saved_name = edit('saved_filter_name')
         self.saved_name.setPlaceholderText('Название фильтра'); self.saved_name.setMaxLength(80)
         self.saved_filters = QComboBox(); self.saved_filters.setAccessibleName('Сохранённые фильтры')
         self.saved_filters.addItem('Мои фильтры', None)
         saved.addWidget(self.saved_name); saved.addWidget(button('Сохранить фильтр', self.save_filter, 'secondary'))
         saved.addWidget(self.saved_filters); saved.addWidget(button('Применить', self.apply_filter, 'secondary'))
-        saved.addWidget(button('Удалить фильтр', self.delete_filter, 'secondary')); l.addLayout(saved)
+        saved.addWidget(button('Удалить фильтр', self.delete_filter, 'secondary')); l.addWidget(saved_widget)
         self.search_timer = QTimer(self); self.search_timer.setSingleShot(True); self.search_timer.setInterval(300)
         self.search_timer.timeout.connect(lambda: self.load_events(1, focus_errors=False) if self.stack.currentWidget() is self.catalog_page and self.api else None)
         self.search.textEdited.connect(lambda _: self.search_timer.start())
@@ -511,11 +517,11 @@ class Window(QMainWindow):
         self.has_tickets.clicked.connect(lambda _: self.search_timer.start())
         self.search.returnPressed.connect(lambda: self.load_events(1))
         self.sort.activated.connect(self.catalog_sort_changed)
-        view = QHBoxLayout(); view.addWidget(label('Вид'))
+        view_widget = QWidget(); view = FlowLayout(view_widget); view.addWidget(label('Вид'))
         self.catalog_view = QComboBox(); self.catalog_view.setAccessibleName('Вид каталога')
         self.catalog_view.addItems(['Карточки', 'Таблица']); view.addWidget(self.catalog_view)
         self.export_button = button('Экспорт страницы или выделенных строк в CSV', self.export_selected_events, 'secondary')
-        view.addWidget(self.export_button); view.addStretch(); l.addLayout(view)
+        view.addWidget(self.export_button); l.addWidget(view_widget)
         self.result_info = label('', 'muted'); l.addWidget(self.result_info)
         scroll = QScrollArea(); scroll.setWidgetResizable(True); self.results = QWidget(); self.result_layout = QVBoxLayout(self.results)
         self.result_layout.setAlignment(Qt.AlignTop); scroll.setWidget(self.results)

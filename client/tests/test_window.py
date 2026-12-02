@@ -449,3 +449,11 @@ def test_debounced_filter_validation_does_not_steal_focus(qtbot, tmp_path):
     win.search.setFocus()
     qtbot.waitUntil(lambda: bool(win.filter_errors['date_from'].text()), timeout=3000)
     assert win.search.hasFocus() and field.text() == '202'
+
+
+def test_filter_action_rows_can_wrap(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    from ux.prototype.app.widgets.basic import FlowLayout
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    layouts = win.catalog_page.findChildren(FlowLayout)
+    assert layouts and any(flow.heightForWidth(300) > flow.heightForWidth(1500) for flow in layouts)
