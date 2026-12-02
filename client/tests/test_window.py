@@ -378,7 +378,9 @@ def test_geometry_round_trip_and_page_scroll(qtbot, tmp_path):
     qtbot.addWidget(first); first.show(); first.resize(1200, 800); assert first.close()
     second = Window(config_store=ConfigStore(tmp_path / 'client.json'), geometry_settings=settings)
     qtbot.addWidget(second); second.show()
-    assert second.width() >= 1024 and second.height() >= 768
+    screen = second.windowHandle().screen().availableGeometry()
+    assert second.minimumWidth() == min(1024, screen.width())
+    assert second.minimumHeight() == min(768, screen.height())
     assert second.page_scroll.widget() is second.stack
     assert not settings.value('window/geometry').isEmpty()
 
