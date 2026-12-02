@@ -1,6 +1,6 @@
 """Запросы вне GUI-потока; отмена подавляет доставку результата."""
 import threading
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
 from .api import Problem
 
 
@@ -35,11 +35,32 @@ class Task(QRunnable):
         self.signals.finished.emit()
 
 
+
+class Delivery(QObject):
+    """Приёмник создаётся в GUI-потоке; Qt доставляет сигналы через очередь."""
+    def __init__(self, success, failure, finished):
+        super().__init__()
+        self.success, self.failure, self.finished = success, failure, finished
+
+    @Slot(object)
+    def deliver_result(self, result):
+        self.success(result)
+
+    @Slot(object)
+    def deliver_error(self, error):
+        self.failure(error)
+
+    @Slot()
+    def deliver_finished(self):
+        if self.finished:
+            self.finished()
+
+
 def start(call, success, failure, finished=None):
     task = Task(call)
-    task.signals.result.connect(success)
-    task.signals.error.connect(failure)
-    if finished:
-        task.signals.finished.connect(finished)
+    task.delivery = Delivery(success, failure, finished)
+    task.signals.result.connect(task.delivery.deliver_result)
+    task.signals.error.connect(task.delivery.deliver_error)
+    task.signals.finished.connect(task.delivery.deliver_finished)
     QThreadPool.globalInstance().start(task)
     return task

@@ -87,3 +87,20 @@ def test_late_result_after_navigation_is_ignored(qtbot, tmp_path):
     qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
     assert win.stack.currentWidget() is win.login_page
     assert not win.dictionaries
+
+
+def test_worker_delivers_callbacks_in_gui_thread(qtbot):
+    from PySide6.QtCore import QThread
+    from PySide6.QtWidgets import QApplication
+    from client.app.worker import start
+    import threading
+    main_id = threading.get_ident()
+    called = []
+    def work():
+        return threading.get_ident()
+    def done(worker_id):
+        called.append((worker_id, threading.get_ident(), QThread.currentThread() == QApplication.instance().thread()))
+    task = start(work, done, lambda e: called.append(e))
+    qtbot.waitUntil(lambda: bool(called), timeout=5000)
+    assert called[0][0] != main_id and called[0][1] == main_id and called[0][2]
+    assert task is not None
