@@ -400,7 +400,10 @@ class Window(QMainWindow):
             self.clear_session_ui(); self.show_catalog()
         def failed(problem):
             finish()
-            message = 'Локальный выход выполнен, но серверный сеанс не подтверждён как завершённый. Проверьте сеть и завершите сеанс в профиле.'
+            if problem.title == 'Хранилище недоступно':
+                message = 'Не удалось подтвердить удаление сеанса из системного хранилища. Проверьте хранилище ОС и завершите сеанс на сервере.'
+            else:
+                message = 'Локальный выход выполнен, но серверный сеанс не подтверждён как завершённый. Проверьте сеть и завершите сеанс в профиле.'
             if problem.request_id: message += ' Номер запроса: ' + problem.request_id
             self.notice.setText(message)
             QMessageBox.warning(self, 'Выход', message + ('\n' + problem.detail if problem.detail else ''))

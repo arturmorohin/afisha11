@@ -254,3 +254,23 @@ def test_weather_and_review_format_actual_api_contract():
                             'source': 'Open-Meteo', 'fetched_at': None, 'stale': True})
     assert '0 °C' in text and '0%' in text and 'возможно устарело' in text
     assert 'Прекрасно' in review_details({'items': [{'rating': 5, 'content': 'Прекрасно'}]})
+
+
+@pytest.mark.parametrize('tokens', [[], 'oops', {'refresh_token': 'r'}, {'access_token': 1, 'refresh_token': 'r'}])
+def test_restore_rejects_corrupt_vault_contents_without_network(tokens):
+    vault = Vault(); vault.value = tokens
+    transport = Transport([])
+    api = ApiClient('https://example.test', vault=vault, transport=transport)
+    with pytest.raises(Problem) as error:
+        api.restore()
+    assert error.value.status == 401 and vault.value is None and not transport.calls
+
+
+def test_login_rejects_incomplete_challenge_or_wrong_token_types():
+    api = ApiClient('https://example.test', vault=Vault(), transport=Transport([
+        Reply(200, {'two_factor_required': True}), Reply(200, pair(access=42)),
+    ]))
+    for _ in range(2):
+        with pytest.raises(Problem) as error:
+            api.login('sample', 'synthetic')
+        assert error.value.title == 'Некорректный ответ' and api.tokens is None

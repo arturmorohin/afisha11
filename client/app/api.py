@@ -184,7 +184,8 @@ class ApiClient:
             raise Problem(response.status_code, 'Некорректный ответ', 'Сервер вернул данные в неизвестном формате.') from None
 
     def _accept(self, data):
-        if not isinstance(data, dict) or not data.get('access_token') or not data.get('refresh_token'):
+        if (not isinstance(data, dict) or any(not isinstance(data.get(k), str) or not data[k]
+                                              for k in ('access_token', 'refresh_token'))):
             raise Problem(title='Некорректный ответ', detail='Сервер не вернул пару токенов.')
         self.tokens = {'access_token': data['access_token'], 'refresh_token': data['refresh_token']}
         self.user = data.get('user')
@@ -196,7 +197,11 @@ class ApiClient:
             data = self._send('POST', '/auth/login', payload={'login': login, 'password': password})
             if not isinstance(data, dict):
                 raise Problem(title='Некорректный ответ', detail='Сервер вернул данные в неизвестном формате.')
-            return data if data.get('two_factor_required') else self._accept(data)
+            if data.get('two_factor_required'):
+                if not isinstance(data.get('challenge_token'), str) or not data['challenge_token']:
+                    raise Problem(title='Некорректный ответ', detail='Сервер не вернул запрос двухфакторной проверки.')
+                return data
+            return self._accept(data)
 
     def verify_code(self, challenge, code):
         with self.lock:
@@ -220,7 +225,14 @@ class ApiClient:
     def restore(self):
         with self.lock:
             self.tokens = self.vault.load()
-            return self._refresh() if self.tokens else None
+            if self.tokens is None:
+                return None
+            if (not isinstance(self.tokens, dict) or
+                    any(not isinstance(self.tokens.get(k), str) or not self.tokens[k]
+                        for k in ('access_token', 'refresh_token'))):
+                self.clear()
+                raise Problem(401, 'Сеанс завершён', 'Сохранённый сеанс повреждён. Войдите снова.')
+            return self._refresh()
 
     def request(self, method, path, *, payload=None, params=None, authenticated=False):
         # Один lock на пару токенов исключает параллельное использование refresh.
