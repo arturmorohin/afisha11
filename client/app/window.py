@@ -1,5 +1,5 @@
 """Доступная оболочка и первые экраны реального API (без демо-подмены)."""
-from PySide6.QtCore import QByteArray, QBuffer, QIODevice, Qt, QUrl
+from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImage, QImageReader, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QStackedWidget, QTableWidgetItem, QVBoxLayout, QWidget)
@@ -361,7 +361,9 @@ class Window(QMainWindow):
             if self.saved_filters_task is task: self.saved_filters_task = None
         def ok(value):
             if not self.operations.complete(ticket): return
-            self.notice.clear()
+            # Завершение параллельного чтения не должно стирать чужую ошибку.
+            if self.notice.text() == message:
+                self.notice.clear()
             success(value)
         def err(problem):
             if not self.operations.complete(ticket): return
@@ -756,6 +758,19 @@ class Window(QMainWindow):
             self.results = screen.box.layout().itemAt(0).widget()
             self.result_layout = self.results.layout()
 
+    @staticmethod
+    def configure_wrapping_table(table):
+        timer = QTimer(table); timer.setSingleShot(True)
+        def reflow():
+            table.resizeRowsToContents()
+            height = table.horizontalHeader().height() + sum(table.rowHeight(i) for i in range(table.rowCount())) + 4
+            if table.horizontalScrollBar().maximum(): height += table.horizontalScrollBar().sizeHint().height()
+            table.setFixedHeight(min(720, max(80, height)))
+        timer.timeout.connect(reflow)
+        table.horizontalHeader().sectionResized.connect(lambda *_: timer.start(0))
+        table.horizontalHeader().sectionClicked.connect(lambda *_: timer.start(0))
+        table.reflow_timer = timer
+
     def configure_live_event_table(self, table):
         self.event_table = table
         table.horizontalHeader().sectionClicked.disconnect(table._on_header)
@@ -763,8 +778,8 @@ class Window(QMainWindow):
         table.setContextMenuPolicy(Qt.NoContextMenu)  # встроенный прототипный CSV не защищает от формул
         table.setWordWrap(True)
         table.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        table.horizontalHeader().sectionResized.connect(lambda *_: table.resizeRowsToContents())
-        table.resizeRowsToContents()
+        self.configure_wrapping_table(table)
+        table.reflow_timer.start(0)
 
     def sort_event_column(self, column):
         keys = {0: 'title', 2: 'start_at', 5: 'price_min', 6: 'rating_avg'}
@@ -802,147 +817,157 @@ class Window(QMainWindow):
             self.notice.setText('Не удалось сохранить CSV. Проверьте путь и права доступа.')
 
     def create_detail(self):
-        from .prototype_views import LiveEventDetailsScreen
-        return LiveEventDetailsScreen(self)
+        page = QWidget()
+        page.setObjectName('eventDetailHost')
+        layout = QVBoxLayout(page); layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(label('Выберите мероприятие.', 'muted'))
+        return page
+
+    def _replace_detail(self, widget):
+        layout = self.detail_page.layout()
+        while layout.count():
+            item = layout.takeAt(0)
+            if item.widget(): item.widget().deleteLater()
+        layout.addWidget(widget)
+        self.detail_page.updateGeometry(); self.stack.updateGeometry()
 
     def open_event(self, event_id):
-        if event_id is None: return
-        if self.detail_task: self.detail_task.cancel()
-        if self.related_task: self.related_task.cancel()
-        if self.review_task: self.review_task.cancel()
-        if self.weather_task: self.weather_task.cancel()
-        if self.poster_task: self.poster_task.cancel()
-        if self.map_task: self.map_task.cancel()
+        if event_id is None or not self.api: return
+        for task in (self.detail_task, self.related_task, self.review_task, self.weather_task, self.poster_task, self.map_task):
+            if task: task.cancel()
         previous_event_id = self.current_event_id
         self.current_event_id = event_id
         if not self.show_page(self.detail_page):
             self.current_event_id = previous_event_id
             return
         self.poster_url = self.event_map_url = self.event_source_url = self.map_tile_data = None
-        self.map_image.clear_image('Карта не загружена'); self.map_load_button.setEnabled(False)
-        self.poster.clear_image('Афиша не загружена')
-        self.poster_button.setEnabled(False); self.map_button.setEnabled(False); self.source_button.setEnabled(False)
-        self.detail_map.setText('Загрузка…'); self.detail_review_summary.clear(); self.review_histogram.hide()
-        self.review_page = 1; self.review_pages = 0; self.review_page_label.clear()
-        self.review_prev.setEnabled(False); self.review_next.setEnabled(False)
-        self.detail_cancelled_note.hide(); self.detail_draft_note.hide(); self.detail_info.setAccessibleDescription('')
-        self.detail_title.setText('Загрузка…'); self.detail_text.clear(); self.detail_description.clear(); self.detail_source.clear(); self.detail_price.clear()
-        for value in self.detail_info_values: value.clear()
-        self.event_banner.title = ''; self.event_banner.cid = None; self.event_banner.cname = ''; self.event_banner.starts_at = None; self.event_banner.update()
-        self.ticket_stock_text.clear(); self.ticket_stock_bar.hide()
-        self.detail_tickets.setText('Загрузка…'); self.detail_tickets.show(); self.ticket_table.hide()
-        self.detail_reviews.setText('Загрузка…'); self.detail_weather.setText('Загрузка…')
+        self.detail_title = label('Загрузка…', 'h1')
+        self._replace_detail(self.detail_title)
         api = self.api
         def failed(problem):
             self.detail_title.setText('Мероприятие не найдено' if problem.status == 404 else 'Не удалось загрузить мероприятие')
-            self.detail_tickets.setText('Нет данных'); self.detail_reviews.setText('Нет данных')
-            self.detail_weather.setText('Нет данных'); self.detail_map.setText('Нет данных')
-        self.detail_task = self.run_async(lambda: api.request('GET', f'/events/{event_id}'), self.render_detail,
-                                          failure=failed)
+        self.detail_task = self.run_async(lambda: api.request('GET', f'/events/{event_id}'), self.render_detail, failure=failed)
 
     def render_detail(self, data):
-        zone = next((c.get('timezone') for c in self.dictionaries.get('cities', []) if c['id'] == data.get('city_id')), None)
-        self.review_zone = zone
-        self.detail_title.setText(data.get('title') or 'Без названия')
-        self.detail_cancelled_note.setVisible(data.get('status') == 'cancelled')
-        self.detail_draft_note.setVisible(data.get('status') == 'draft')
-        info, description, source_text = event_detail_sections(data, zone)
-        self.detail_text.setText(info); self.detail_info.setAccessibleDescription(info)
-        for widget, value in zip(self.detail_info_values, event_detail_fields(data, zone)): widget.setText(value)
-        self.detail_description.setText(description); self.detail_source.setText(source_text)
-        self.detail_price.setText(price(data.get('price_min'), data.get('price_max')))
-        self.event_banner.title = str(data.get('title') or ''); self.event_banner.cid = data.get('category_id')
-        self.event_banner.cname = str(data.get('category_name') or ''); self.event_banner.starts_at = None
-        self.event_banner.update()
-        self.detail_review_summary.setText(reviews_summary(data.get('reviews')))
-        summary = data.get('reviews') if isinstance(data.get('reviews'), dict) else {}
-        distribution = summary.get('distribution')
-        values = [distribution.get(str(n)) for n in range(1, 6)] if isinstance(distribution, dict) else []
-        show_histogram = len(values) == 5 and all(type(v) is int and v >= 0 for v in values)
-        self.review_histogram.setVisible(show_histogram)
-        if show_histogram:
-            maximum = min(2147483647, max(1, sum(values)))
-            for stars, bar in self.review_bars.items():
-                bar.setRange(0, maximum); bar.setValue(min(maximum, distribution[str(stars)]))
-        venue = data.get('venue') if isinstance(data.get('venue'), dict) else {}
-        source = data.get('source') if isinstance(data.get('source'), dict) else {}
-        self.poster_url = external_https(data.get('image_url'))
-        self.event_source_url = external_https(source.get('url') or data.get('source_url'))
-        self.event_map_url = map_url(venue.get('latitude'), venue.get('longitude'))
-        self.map_tile_data = map_tile(venue.get('latitude'), venue.get('longitude'))
-        self.poster_button.setEnabled(bool(self.poster_url)); self.source_button.setEnabled(bool(self.event_source_url))
-        self.map_button.setEnabled(bool(self.event_map_url)); self.map_load_button.setEnabled(bool(self.map_tile_data))
-        self.map_image.clear_image('Карта не загружена' if self.map_tile_data else 'Карта недоступна без координат площадки')
-        self.poster.clear_image('Афиша не загружена' if self.poster_url else 'Афиша отсутствует или адрес недопустим')
-        self.detail_map.setText('Координаты площадки: {}, {}'.format(venue.get('latitude'), venue.get('longitude'))
-                                if self.event_map_url else 'Координаты площадки не указаны.')
+        from .prototype_views import LiveEventDetailsScreen
+        screen = LiveEventDetailsScreen(self, data)
+        self._replace_detail(screen)
+        self.detail_screen = screen
+        self.detail_title, self.detail_description = screen.detail_title, screen.detail_description
+        self.poster, self.map_image = screen.poster_widget, screen.map_image
+        self.map_load_button, self.map_button = screen.map_load_button, screen.map_button
+        self.ticket_table, self.detail_tickets = screen.ticket_table, screen.ticket_message
+        self.ticket_stock_bar, self.ticket_stock_text = screen.ticket_stock_bar, screen.ticket_stock_text
+        self.detail_weather = screen.weather_description
+        self.poster_url, self.event_map_url, self.map_tile_data = screen.ctx.poster_url, screen.ctx.map_url, screen.ctx.map_tile
+        self.event_source_url = screen.ctx.source_url
+        self.review_zone = screen.db.zone
+        self.review_page = 1; self.review_pages = 0
         event_id = data['id']; api = self.api
         def related():
             result = []
             for suffix in ('ticket-types', 'reviews'):
                 try:
-                    result.append(api.request('GET', f'/events/{event_id}/{suffix}'))
+                    kw = {'params': {'page': 1, 'page_size': 4}} if suffix == 'reviews' else {}
+                    result.append(api.request('GET', f'/events/{event_id}/{suffix}', **kw))
                 except Problem as problem:
                     result.append(problem)
             return result
         def loaded(results):
             tickets, reviews = results
-            def unavailable(problem):
-                text = 'Не удалось загрузить. Обновите мероприятие.'
-                if problem.request_id: text += ' Номер запроса: ' + problem.request_id
-                return text
-            self.detail_tickets.setText(unavailable(tickets) if isinstance(tickets, Problem) else ticket_details(tickets))
-            self.render_ticket_table(None if isinstance(tickets, Problem) else ticket_rows(tickets))
-            stock = None if isinstance(tickets, Problem) else ticket_stock(tickets)
-            if stock is None:
-                self.ticket_stock_text.setText('Общий остаток неизвестен.'); self.ticket_stock_bar.hide()
+            if isinstance(tickets, Problem):
+                self.detail_tickets.setText('Не удалось загрузить билеты.' + ((' Номер запроса: ' + tickets.request_id) if tickets.request_id else ''))
+                self.ticket_stock_text.setText('Общий остаток неизвестен.')
             else:
-                available, total = stock
-                self.ticket_stock_text.setText(f'Доступно {available} из {total} билетов активных типов (с учётом резерва).')
-                self.ticket_stock_bar.setRange(0, max(1, min(total, 2147483647)))
-                self.ticket_stock_bar.setValue(min(available, self.ticket_stock_bar.maximum()))
-                self.ticket_stock_bar.show()
+                self.render_ticket_table(tickets)
             if isinstance(reviews, Problem):
-                self.detail_reviews.setText(unavailable(reviews))
+                screen.db.review_state = 'Не удалось загрузить отзывы.' + ((' Номер запроса: ' + reviews.request_id) if reviews.request_id else '')
+                self._refresh_reviews()
             else:
                 self.render_reviews(reviews)
-        self.related_task = self.run_async(related, loaded, message='Загрузка билетов и отзывов…')
+        def related_failed(problem):
+            self.detail_tickets.setText('Не удалось загрузить билеты.')
+            self.ticket_stock_text.setText('Общий остаток неизвестен.')
+            screen.db.review_state = 'Не удалось загрузить отзывы.'
+            self._refresh_reviews()
+        self.related_task = self.run_async(related, loaded, failure=related_failed, message='Загрузка билетов и отзывов…')
         def weather_failed(problem):
-            text = 'Прогноз недоступен. Обновите мероприятие.'
-            if problem.request_id: text += ' Номер запроса: ' + problem.request_id
-            self.detail_weather.setText(text)
+            screen.weather_description.setText('Прогноз недоступен.' + ((' Номер запроса: ' + problem.request_id) if problem.request_id else ''))
         self.weather_task = self.run_async(
             lambda: api.request('GET', f'/events/{event_id}/weather'),
-            lambda result: self.detail_weather.setText(weather_details(result, zone)),
-            failure=weather_failed, message='Загрузка прогноза…')
+            self.render_weather, failure=weather_failed, message='Загрузка прогноза…')
 
-    def render_ticket_table(self, rows):
-        if not rows:
-            self.ticket_table.hide(); self.detail_tickets.show(); return
-        self.ticket_table.set_ticket_rows(rows)
-        self.ticket_table.setAccessibleDescription(self.detail_tickets.text())
-        self.detail_tickets.hide(); self.ticket_table.show()
+    def render_weather(self, result):
+        from .formatting import source_text
+        screen = self.detail_screen
+        if not isinstance(result, dict) or not result.get('available'):
+            screen.weather_temp.setText('')
+            screen.weather_description.setText(str((result or {}).get('message') or 'Прогноз недоступен.'))
+            screen.weather_source.setText('')
+            return
+        maximum, minimum, chance = result.get('temperature_max'), result.get('temperature_min'), result.get('precipitation_probability')
+        screen.weather_temp.setText(f'{maximum:g}°' if isinstance(maximum, (int, float)) and not isinstance(maximum, bool) else '—')
+        screen.weather_description.setText(str(result.get('description') or 'Условия не указаны'))
+        details = []
+        if minimum is not None: details.append(f'Минимум: {minimum} °C')
+        if chance is not None: details.append(f'Вероятность осадков: {chance}%')
+        details.append(source_text({'name': result.get('source'), 'fetched_at': result.get('fetched_at'),
+                                    'stale': result.get('stale')}, self.review_zone))
+        screen.weather_source.setText(' · '.join(details))
+
+    def render_ticket_table(self, data):
+        from decimal import Decimal, InvalidOperation
+        rows = []
+        status = {'on_sale': ('В продаже', 'success'), 'not_started': ('Продажа не началась', 'warning'),
+                  'ended': ('Продажа завершена', 'neutral'), 'sold_out': ('Распродано', 'error')}
+        for item in data.get('items', []) if isinstance(data, dict) else []:
+            try: cost = Decimal(str(item.get('price'))) if item.get('price') is not None else None
+            except (InvalidOperation, TypeError): cost = None
+            left = item.get('quantity_available')
+            rows.append({'name': str(item.get('name') or 'Тип не указан'), 'price': cost,
+                         'left': left if type(left) is int and left >= 0 else 'Неизвестно',
+                         'state': status.get(item.get('sale_status'), ('Статус неизвестен', 'neutral'))})
+        self.ticket_table.set_rows(rows)
+        self.ticket_table.setVisible(bool(rows))
+        self.detail_tickets.setVisible(not rows)
+        self.detail_tickets.setText('Информация о типах билетов отсутствует.' if not rows else '')
+        stock = ticket_stock(data)
+        if stock is None:
+            self.ticket_stock_text.setText('Общий остаток неизвестен.'); self.ticket_stock_bar.hide()
+        else:
+            available, total = stock
+            self.ticket_stock_text.setText(f'Доступно {available} из {total} билетов активных типов (с учётом резерва).')
+            self.ticket_stock_bar.setRange(0, max(1, min(total, 2147483647)))
+            self.ticket_stock_bar.setValue(min(available, self.ticket_stock_bar.maximum()))
+            self.ticket_stock_bar.show()
+        self.ticket_table.reflow_timer.start(0)
+
+    def _refresh_reviews(self):
+        screen = self.detail_screen
+        panel = screen.reviews_block(screen.e)
+        screen.detail_left.layout().replaceWidget(screen.review_panel, panel)
+        screen.review_panel.deleteLater(); screen.review_panel = panel
+        screen.detail_left.updateGeometry()
 
     def render_reviews(self, data):
-        self.detail_reviews.setText(review_details(data, self.review_zone))
+        screen = self.detail_screen
+        screen.db.reviews = data.get('items', []) if isinstance(data, dict) and isinstance(data.get('items'), list) else []
+        screen.db.review_state = '' if screen.db.reviews else 'Пока нет опубликованных отзывов.'
         self.review_page = data.get('page', 1) if isinstance(data, dict) else 1
         self.review_pages = data.get('pages', 0) if isinstance(data, dict) else 0
-        self.review_page_label.setText(pagination_text(self.review_page, self.review_pages))
-        self.review_prev.setEnabled(self.review_page > 1)
-        self.review_next.setEnabled(self.review_page < self.review_pages)
+        screen.db.review_page, screen.db.review_pages = self.review_page, self.review_pages
+        self._refresh_reviews()
 
     def load_reviews(self, page):
         if not self.api or not self.current_event_id or page < 1 or page > self.review_pages: return
         if self.review_task: self.review_task.cancel()
-        self.detail_reviews.setText('Загрузка отзывов…')
-        self.review_prev.setEnabled(False); self.review_next.setEnabled(False)
+        screen = self.detail_screen
+        screen.db.review_state = 'Загрузка отзывов…'; self._refresh_reviews()
         api, event_id = self.api, self.current_event_id
         def failed(problem):
-            text = 'Не удалось загрузить отзывы. Обновите мероприятие.'
-            if problem.request_id: text += ' Номер запроса: ' + problem.request_id
-            self.detail_reviews.setText(text)
-            self.review_prev.setEnabled(self.review_page > 1); self.review_next.setEnabled(self.review_page < self.review_pages)
-        self.review_task = self.run_async(lambda: api.request('GET', f'/events/{event_id}/reviews', params={'page': page}),
+            screen.db.review_state = 'Не удалось загрузить отзывы.' + ((' Номер запроса: ' + problem.request_id) if problem.request_id else '')
+            self._refresh_reviews()
+        self.review_task = self.run_async(lambda: api.request('GET', f'/events/{event_id}/reviews', params={'page': page, 'page_size': 4}),
                                           self.render_reviews, failure=failed, message='Загрузка отзывов…')
 
     def load_poster(self):

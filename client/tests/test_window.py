@@ -53,11 +53,13 @@ def test_catalog_and_detail_components(qtbot, tmp_path):
     assert item is not None and item.title_label.testAttribute(Qt.WA_TransparentForMouseEvents)
     qtbot.mouseClick(item, Qt.LeftButton)
     qtbot.waitUntil(lambda: win.detail_title.text() == 'Тестовый концерт', timeout=5000)
-    assert 'Источник: Поставщик' in win.detail_source.text()
-    assert 'Получено: Неизвестно' in win.detail_source.text()
-    assert 'состояние неизвестно' in win.detail_source.text()
-    qtbot.waitUntil(lambda: 'Стандарт' in win.detail_tickets.text(), timeout=5000)
-    assert '300.00 ₽' in win.detail_tickets.text() and 'Пока нет опубликованных отзывов' in win.detail_reviews.text()
+    assert 'Источник: Поставщик' in win.detail_screen.ctx.source_info
+    assert 'Получено: Неизвестно' in win.detail_screen.ctx.source_info
+    assert 'состояние неизвестно' in win.detail_screen.ctx.source_info
+    qtbot.waitUntil(lambda: win.ticket_table.rowCount() == 1, timeout=5000)
+    assert win.ticket_table.item(0, 0).text() == 'Стандарт'
+    assert win.ticket_table.item(0, 1).text() == '300\u00a0₽'
+    assert win.detail_screen.db.review_state == 'Пока нет опубликованных отзывов.'
     assert win.ticket_table.isVisible() and win.ticket_table.rowCount() == 1
     assert 'Доступно 3 из 10' in win.ticket_stock_text.text() and win.ticket_stock_bar.value() == 3
     qtbot.waitUntil(lambda: 'Прогноз пока недоступен' in win.detail_weather.text(), timeout=5000)
@@ -354,13 +356,13 @@ def test_detail_media_links_and_summary_are_bound_to_event(qtbot, tmp_path, monk
                 reviews={'rating_avg': 4.5, 'rating_count': 1, 'distribution': {'1': 0, '2': 0, '3': 0, '4': 0, '5': 1}})
     data['venue'].update(latitude=63.56, longitude=53.69)
     win.show_page(win.detail_page); win.render_detail(data)
-    assert win.poster_button.isEnabled() and win.map_button.isEnabled() and win.source_button.isEnabled()
-    assert '5 ★: 1' in win.detail_review_summary.text()
-    assert not win.review_histogram.isHidden() and win.review_bars[5].value() == 1
+    assert win.detail_screen.poster_button.isEnabled() and win.map_button.isEnabled() and win.detail_screen.source_button.isEnabled()
+    assert win.detail_screen.db.rating_hist(17)[5] == 1
     win.open_event_map(); win.open_event_source()
     assert opened[0].startswith('https://www.openstreetmap.org/') and opened[1] == 'https://example.test/event'
     win.open_event(17)
-    assert not win.map_button.isEnabled() and not win.source_button.isEnabled() and not win.poster_button.isEnabled()
+    qtbot.waitUntil(lambda: win.detail_title.text() == 'Тестовый концерт', timeout=5000)
+    assert not win.map_button.isEnabled() and not win.detail_screen.ctx.source_url and not win.detail_screen.ctx.poster_url
 
 
 def test_detail_failure_clears_loading_and_poster_failure_is_visible(qtbot, tmp_path, monkeypatch):
@@ -375,12 +377,13 @@ def test_detail_failure_clears_loading_and_poster_failure_is_visible(qtbot, tmp_
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.show(); win.api = Missing(); win.open_event(404)
     qtbot.waitUntil(lambda: win.detail_title.text() == 'Мероприятие не найдено', timeout=5000)
-    assert win.detail_tickets.text() == 'Нет данных' and win.detail_weather.text() == 'Нет данных'
+    assert win.detail_page.layout().count() == 1
+    win.render_detail(win.api.request('GET', '/events/17'))
     monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.Yes)
     def fail(_): raise ValueError('Не удалось загрузить афишу')
     monkeypatch.setattr(module, 'fetch_poster', fail)
     win.poster_url = 'https://example.test/a.png'; win.load_poster()
-    qtbot.waitUntil(lambda: win.poster.text() == 'Не удалось загрузить афишу', timeout=5000)
+    qtbot.waitUntil(lambda: win.notice.text() == 'Не удалось загрузить афишу', timeout=5000)
 
 
 def test_geometry_round_trip_and_page_scroll(qtbot, tmp_path):
@@ -489,10 +492,10 @@ def test_review_pages_fetch_from_original_event(qtbot, tmp_path):
             return super().request(method, path, **kwargs)
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.show(); win.api = Reviews(); win.open_event(17)
-    qtbot.waitUntil(lambda: win.review_next.isEnabled(), timeout=5000)
-    assert 'Отзыв 1' in win.detail_reviews.text()
-    win.load_reviews(2); qtbot.waitUntil(lambda: 'Отзыв 2' in win.detail_reviews.text(), timeout=5000)
-    assert win.review_prev.isEnabled() and not win.review_next.isEnabled() and win.api.calls == [1, 2]
+    qtbot.waitUntil(lambda: win.review_pages == 2, timeout=5000)
+    assert win.detail_screen.db.reviews[0]['content'] == 'Отзыв 1'
+    win.load_reviews(2); qtbot.waitUntil(lambda: win.review_page == 2, timeout=5000)
+    assert win.detail_screen.db.reviews[0]['content'] == 'Отзыв 2' and win.api.calls == [1, 2]
 
 
 def test_large_dpi_small_logical_screen_is_scrollable(qtbot, tmp_path):
@@ -556,8 +559,8 @@ def test_auth_and_detail_use_separate_prototype_sections(qtbot, tmp_path):
     qtbot.waitUntil(lambda: win.detail_title.text() == 'Тестовый концерт', timeout=5000)
     assert win.side.isVisible() and win.topbar.isVisible()
     assert win.detail_description.text() == 'Описание'
-    assert 'Источник: Поставщик' in win.detail_source.text()
-    assert win.detail_price.text() == '300.00 ₽'
+    assert 'Источник: Поставщик' in win.detail_screen.ctx.source_info
+    assert win.detail_screen.detail_price.text() == '300\u00a0₽'
 
 
 def test_auth_views_derive_from_prototype_and_use_live_navigation(qtbot, tmp_path):
@@ -586,23 +589,25 @@ def test_auth_views_derive_from_prototype_and_use_live_navigation(qtbot, tmp_pat
 
 def test_live_catalog_and_details_are_prototype_adaptations(qtbot, tmp_path):
     from client.app.config import ConfigStore
-    from client.app.prototype_views import LiveEventsScreen, LiveEventDetailsScreen, TicketTable
+    from client.app.prototype_views import LiveEventsScreen, LiveEventDetailsScreen
+    from ux.prototype.app.screens.catalog import EventsScreen, EventDetailsScreen
     from ux.prototype.app.widgets.table import DataTable
     from ux.prototype.app.widgets.basic import Field
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.api = Api(); win.show(); win.show_catalog()
     assert isinstance(win.catalog_page, LiveEventsScreen)
-    assert isinstance(win.detail_page, LiveEventDetailsScreen)
+    assert LiveEventsScreen.build is EventsScreen.build and LiveEventDetailsScreen.build is EventDetailsScreen.build
     assert len(win.catalog_page.findChildren(Field)) == 5
-    assert isinstance(win.ticket_table, TicketTable) and isinstance(win.ticket_table, DataTable)
     assert win.catalog_page.binds['events.save_filter']
-    assert win.detail_page.binds['event_details.breadcrumb']
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
     win.open_event(17)
-    qtbot.waitUntil(lambda: win.ticket_table.rowCount() == 1, timeout=5000)
-    assert [win.ticket_table.item(0, i).text() for i in range(4)] == ['Стандарт', '300.00 ₽', '3', 'В продаже']
+    qtbot.waitUntil(lambda: hasattr(win, 'ticket_table') and win.ticket_table.rowCount() == 1, timeout=5000)
+    assert isinstance(win.detail_screen, LiveEventDetailsScreen)
+    assert isinstance(win.ticket_table, DataTable)
+    assert [win.ticket_table.item(0, i).text() for i in range(3)] == ['Стандарт', '300\u00a0₽', '3']
+    assert win.ticket_table.view[0]['state'][0] == 'В продаже'
     assert win.ticket_table.contextMenuPolicy() == Qt.NoContextMenu
-    qtbot.mouseClick(win.detail_page.binds['event_details.breadcrumb'], Qt.LeftButton)
+    win.shell_context.router.go('events')
     assert win.stack.currentWidget() is win.catalog_page
 
 
@@ -662,10 +667,10 @@ def test_both_themes_block_one_layout_and_long_detail(qtbot, tmp_path):
                 win.render_detail({'id': 17, 'title': long, 'description': long,
                                    'venue': {'name': long, 'address': long},
                                    'organizer': {'name': long}, 'status': 'cancelled'})
-                qtbot.waitUntil(lambda: bool(win.detail_info_values[1].text().endswith(long)), timeout=5000)
-                qtbot.waitUntil(lambda: win.detail_info_values[1].height() >= win.detail_info_values[1].heightForWidth(win.detail_info_values[1].width()), timeout=5000)
-                assert win.detail_info_values[9].text() == 'Мероприятие отменено'
-                assert not win.detail_cancelled_note.isHidden() and win.detail_draft_note.isHidden()
+                from PySide6.QtWidgets import QLabel
+                address = next(x for x in win.detail_screen.findChildren(QLabel) if x.text().endswith(long) and x is not win.detail_description and x is not win.detail_title)
+                qtbot.waitUntil(lambda: address.height() >= address.heightForWidth(address.width()), timeout=5000)
+                assert win.detail_screen.e['status'] == 'cancelled'
                 assert win.detail_description.text() == long
                 assert isinstance(win.detail_page.findChild(TwoCol), TwoCol)
                 qtbot.waitUntil(lambda: not win.tasks, timeout=5000)

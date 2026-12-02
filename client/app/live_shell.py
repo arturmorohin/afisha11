@@ -41,7 +41,9 @@ class LiveRouter(Router):
 
     def go(self, rid, **params):
         c = self.controller
-        if rid == 'events': c.show_catalog()
+        if rid == 'events':
+            if 'q' in params: c.search.setText(str(params['q']))
+            c.show_catalog()
         elif rid == 'event_details' and params.get('event_id') is not None: c.open_event(params['event_id'])
         elif rid == 'login': c.show_login()
         elif rid == 'register': c.show_register()

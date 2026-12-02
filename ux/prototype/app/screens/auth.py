@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timedelta
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit
+from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit, QSizePolicy
 
 from .. import mock
 from ..registry import page
@@ -155,7 +155,14 @@ class RegisterScreen(Screen):
         self.e_pw2 = line_edit("Повторите пароль", password=True)
         self.strength = StrengthBar()
         self.e_pw.textChanged.connect(self.strength.set_password)
-        self.agree = QCheckBox("Я принимаю условия использования и политику обработки персональных данных")
+        agree_text = "Я принимаю условия использования и политику обработки персональных данных"
+        self.agree = QCheckBox()
+        self.agree.setAccessibleName(agree_text)
+        self.agree_text = lbl(agree_text, None, wrap=True)
+        self.agree_text.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        # Click on the complete, wrapped text toggles the same accessible checkbox.
+        self.agree_text.mouseReleaseEvent = lambda event: self.agree.toggle() if event.button() == Qt.LeftButton else None
+        agree_row = row(self.agree, (self.agree_text, 1), spacing=8, align=Qt.AlignTop)
         self.f_login = Field("Логин *", self.e_login, "3–20 символов: латинские буквы, цифры, подчёркивание",
                              rule=lambda: self._rule_login())
         self.f_email = Field("E-mail *", self.e_email, rule=lambda: "" if EMAIL_RE.match(self.e_email.text().strip()) else "Введите корректный e-mail")
@@ -172,7 +179,7 @@ class RegisterScreen(Screen):
         to_login = btn("Уже есть аккаунт? Войти", "link", on=lambda: self.go("login"))
         to_login.setObjectName("btn_to_login")
         form = card(self.f_login, self.f_email, self.f_name, Field("Город", self.e_city),
-                    self.f_pw, self.strength, self.f_pw2, self.agree, self.err, self.submit, row(STRETCH, to_login, STRETCH),
+                    self.f_pw, self.strength, self.f_pw2, agree_row, self.err, self.submit, row(STRETCH, to_login, STRETCH),
                     spacing=10, margins=24)
         self.outer.addWidget(col(lbl("АФИША 11", "brand", align=Qt.AlignCenter),
                                  lbl("Создание аккаунта", "h2", align=Qt.AlignCenter), 8, form, spacing=4))

@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QButtonGroup, QCheckBox, QLineEdit, QSpinBox
 from .. import fmt, mock
 from ..registry import dialog, page
 from ..screen import Redirect, Screen
-from ..widgets.basic import (STRETCH, ClickableFrame, Field, PageBar, Poster, Stars, badge, btn, card, card_grid, col,
+from ..widgets.basic import (STRETCH, ClickableFrame, Field, PageBar, Poster, Stars, badge, btn, card, card_grid, col, flow,
                              empty_state, hsep, lbl, line_edit, note, paginate, rating_row, row, search_edit, status_badge)
 from ..widgets.charts import HBars
 from ..widgets.dialogs import Dialog
@@ -359,22 +359,39 @@ class EventDetailsScreen(Screen):
             raise Redirect("error_404")
         self.e = e
         v = db.venue(e["venue_id"])
-        db.log("INFO", f"http: GET /events/{e['id']} 200")
+        live = getattr(self.ctx, "live", False)
+        if not live:
+            db.log("INFO", f"http: GET /events/{e['id']} 200")
 
         # ----- левая колонка
-        poster = Poster(e["title"], e["category_id"], db.category(e["category_id"]), e["starts_at"], h=200, radius=12)
+        poster_cls = self.ctx.poster_class if live else Poster
+        poster = poster_cls(e["title"], e["category_id"], db.category(e["category_id"]), e["starts_at"], h=200, radius=12)
+        self.poster_widget = poster
         txt, kind = availability(db, e)
-        head = row((lbl(e["title"], "h1", wrap=True), 1), badge(txt, kind), spacing=10)
+        self.detail_title = lbl(e["title"], "h1", wrap=True)
+        if live:
+            from PySide6.QtWidgets import QSizePolicy
+            self.detail_title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            self.detail_title.setTextFormat(Qt.PlainText)
+        head = row((self.detail_title, 1), badge(txt, kind), spacing=10)
         head.layout().setAlignment(Qt.AlignTop)
         vb = venue_button(self, e)
         self.bind("event_details.venue", vb)
+        address = lbl(f"{db.city(v['city_id'])}, {v['address']}", "small", wrap=True)
+        organizer = lbl(db.organizer(e["organizer_id"]), None, wrap=live)
+        tags = [badge(db.category(e["category_id"]), "info")] + [badge(db.interest(i), "neutral") for i in e["interests"]]
+        if live:
+            for w in (address, organizer):
+                w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            for w in tags:
+                w.setMaximumWidth(220); w.setWordWrap(True); w.setToolTip(w.text())
+                w.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         info_rows = [
-            ("Когда", lbl(fmt.long(e["starts_at"]) + f" — {fmt.t(e['ends_at'])}", None)),
-            ("Где", col(vb, lbl(f"{db.city(v['city_id'])}, {v['address']}", "small", wrap=True), spacing=0)),
-            ("Возраст", lbl(f"{e['age']}+", None)),
-            ("Категория", row(badge(db.category(e["category_id"]), "info"),
-                              *[badge(db.interest(i), "neutral") for i in e["interests"]], STRETCH, spacing=6)),
-            ("Организатор", lbl(db.organizer(e["organizer_id"]), None)),
+            ("Когда", lbl(db.detail_date(e) if live else fmt.long(e["starts_at"]) + f" — {fmt.t(e['ends_at'])}", None, wrap=live)),
+            ("Где", col(vb, address, spacing=0)),
+            ("Возраст", lbl(f"{e['age']}+" if e['age'] is not None else "Не указан", None)),
+            ("Категория", flow(*tags, spacing=6) if live else row(*tags, STRETCH, spacing=6)),
+            ("Организатор", organizer),
         ]
         grid = col(*[row(lbl(k, "small"), (w, 1), spacing=12) for k, w in info_rows], spacing=8)
         for r_ in grid.findChildren(type(grid)):
@@ -383,22 +400,39 @@ class EventDetailsScreen(Screen):
             grid.layout().itemAt(i).widget().layout().itemAt(0).widget().setFixedWidth(90)
         info = card(grid, margins=16)
         left_items = [poster, head, info]
+        if live and self.ctx.poster_url:
+            self.poster_button = btn("Загрузить афишу", "secondary", on=self.ctx.controller.load_poster)
+            left_items.insert(1, self.poster_button)
         if e["status"] == "cancelled":
-            left_items.insert(2, note("Организатор отменил мероприятие. Оплаченные заказы возвращены автоматически.", "error", "Мероприятие отменено"))
+            left_items.insert(2, note("Мероприятие отменено." if live else "Организатор отменил мероприятие. Оплаченные заказы возвращены автоматически.", "error", "Мероприятие отменено"))
         if e["status"] == "draft":
             left_items.insert(2, note("Черновик виден только организатору и администратору. Опубликуйте мероприятие, чтобы открыть продажу.", "warning", "Не опубликовано"))
-        left_items.append(card(lbl("О мероприятии", "h3"), lbl(e["description"], None, wrap=True), margins=16))
+        self.detail_description = lbl(e["description"], None, wrap=True)
+        if live:
+            self.detail_description.setTextFormat(Qt.PlainText)
+            self.detail_description.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        left_items.append(card(lbl("О мероприятии", "h3"), self.detail_description, margins=16))
 
-        types = DataTable([Col("name", "Тип билета", 0), Col("price", "Цена", 110, "r", fmt=fmt.money),
+        types = DataTable([Col("name", "Тип билета", 0), Col("price", "Цена", 110, "r", fmt=db.format_price if live else fmt.money),
                            Col("left", "Осталось", 100, "r"), Col("state", "Статус", 150, badge=lambda s: s)],
                           activate="double", multi_sort=False)
         types.set_rows([dict(name=t["name"], price=t["price"], left=max(0, t["total"] - t["sold"]),
                              state=("Распродано", "error") if t["total"] - t["sold"] <= 0 else
                              (("Мало билетов", "warning") if t["total"] - t["sold"] <= 20 else ("В продаже", "success")))
                         for t in e["types"]])
-        left_items.append(card(lbl("Билеты", "h3"), types, margins=16))
-        left_items.append(self.reviews_block(e))
+        self.ticket_table = types
+        self.ticket_message = lbl("Загрузка…", "muted", wrap=True) if live else None
+        if live:
+            types.hide()
+            types.setContextMenuPolicy(Qt.NoContextMenu)
+            types.setWordWrap(True)
+            types.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            self.ctx.controller.configure_wrapping_table(types)
+        left_items.append(card(lbl("Билеты", "h3"), self.ticket_message, types, margins=16))
+        self.review_panel = self.reviews_block(e)
+        left_items.append(self.review_panel)
         left = col(*left_items, spacing=14)
+        self.detail_left = left
 
         # ----- правая колонка
         can_buy, why_not = self.can_buy(e)
@@ -412,9 +446,15 @@ class EventDetailsScreen(Screen):
         fav = btn("В избранном" if fav_on else "В избранное", "secondary", icon="favorite_fill" if fav_on else "favorite")
         fav.setObjectName("btn_fav")
         fav.clicked.connect(lambda: self.fav(e))
+        if live:
+            fav.setEnabled(False)
+            fav.setToolTip("Избранное будет доступно в следующем блоке")
         self.bind("event_details.favorite", fav)
         sub = btn("Подписаться", "secondary", icon="tag", on=self.subscribe)
         sub.setObjectName("btn_subscribe")
+        if live:
+            sub.setEnabled(False)
+            sub.setToolTip("Подписки будут доступны в следующем блоке")
         self.bind("event_details.subscribe", sub)
         ok_rev, why_rev = db.can_review(self.s.uid, e["id"]) if self.s.is_auth else (False, "Войдите, чтобы оставить отзыв")
         rev = btn("Оставить отзыв", "secondary", icon="edit", on=lambda: self.go("review_edit", event_id=e["id"]), enabled=ok_rev)
@@ -423,24 +463,51 @@ class EventDetailsScreen(Screen):
             rev.setToolTip(why_rev)
         self.bind("event_details.review", rev)
         total = db.capacity_total(e)
-        sold = total - db.stock(e)
+        sold = 0 if live else total - db.stock(e)
         from PySide6.QtWidgets import QProgressBar
         bar = QProgressBar()
         bar.setRange(0, max(1, total))
         bar.setValue(sold)
         bar.setTextVisible(False)
-        buy_card = card(lbl(price_text(db, e), "big"), bar, lbl(f"Продано {fmt.num(sold)} из {fmt.num(total)} билетов", "small"), buy, row((fav, 1), (sub, 1), spacing=8), rev, spacing=10, margins=16)
+        self.ticket_stock_bar = bar
+        self.ticket_stock_text = lbl("Загрузка остатка…" if live else f"Продано {fmt.num(sold)} из {fmt.num(total)} билетов", "small", wrap=live)
+        self.detail_price = lbl(price_text(db, e), "big")
+        if live: bar.hide()
+        buy_card = card(self.detail_price, bar, self.ticket_stock_text, buy, row((fav, 1), (sub, 1), spacing=8), rev, spacing=10, margins=16)
 
-        w = db.weather(e)
-        weather = card(lbl("Погода на дату мероприятия", "h3"),
-                       row(lbl(w[0], "big"), lbl(w[1].capitalize(), "muted"), STRETCH),
-                       lbl(f"Open-Meteo · данные от {mock.LAST_SYNC.strftime('%H:%M')}" + (" · из локальной копии" if self.s.offline else ""), "small"),
-                       margins=16, spacing=6)
-        mp = card(lbl("Как добраться", "h3"), MapPlaceholder(v["lat"], v["lon"]),
-                  lbl(f"{v['name']}, {v['address']}", "small", wrap=True),
-                  lbl("Координаты уточнены через Nominatim · © OpenStreetMap contributors", "small", wrap=True), margins=16, spacing=8)
+        if live:
+            self.weather_temp = lbl("", "big")
+            self.weather_description = lbl("Загрузка прогноза…", "muted", wrap=True)
+            self.weather_source = lbl("", "small", wrap=True)
+            weather = card(lbl("Погода на дату мероприятия", "h3"),
+                           row(self.weather_temp, (self.weather_description, 1), STRETCH), self.weather_source,
+                           margins=16, spacing=6)
+            self.map_image = self.ctx.map_class()
+            self.map_image.setAccessibleName("Карта площадки")
+            self.map_image.clear_image("Карта не загружена" if self.ctx.map_url else "Координаты площадки не указаны")
+            self.map_load_button = btn("Загрузить карту", "secondary", on=self.ctx.controller.load_event_map,
+                                       enabled=bool(self.ctx.map_tile))
+            self.map_button = btn("Открыть карту в браузере", "secondary", on=self.ctx.controller.open_event_map,
+                                  enabled=bool(self.ctx.map_url))
+            mp = card(lbl("Как добраться", "h3"), self.map_image,
+                      lbl(f"{v['name']}, {v['address']}", "small", wrap=True),
+                      self.map_load_button, self.map_button, lbl("© OpenStreetMap contributors", "small", wrap=True), margins=16, spacing=8)
+        else:
+            w = db.weather(e)
+            weather = card(lbl("Погода на дату мероприятия", "h3"),
+                           row(lbl(w[0], "big"), lbl(w[1].capitalize(), "muted"), STRETCH),
+                           lbl(f"Open-Meteo · данные от {mock.LAST_SYNC.strftime('%H:%M')}" + (" · из локальной копии" if self.s.offline else ""), "small"),
+                           margins=16, spacing=6)
+            mp = card(lbl("Как добраться", "h3"), MapPlaceholder(v["lat"], v["lon"]),
+                      lbl(f"{v['name']}, {v['address']}", "small", wrap=True),
+                      lbl("Координаты уточнены через Nominatim · © OpenStreetMap contributors", "small", wrap=True), margins=16, spacing=8)
         side = [buy_card, weather, mp]
-        if e["source"] == "KudaGo":
+        if live and self.ctx.source_info:
+            self.source_button = btn("Открыть источник", "link", on=self.ctx.controller.open_event_source,
+                                     enabled=bool(self.ctx.source_url))
+            side.append(card(lbl("Источник данных", "h3"), lbl(self.ctx.source_info, "small", wrap=True),
+                             self.source_button, margins=16, spacing=6))
+        elif not live and e["source"] == "KudaGo":
             refresh = btn("Обновить из KudaGo", "link", on=lambda: self.ctx.info("Запрошены свежие данные у KudaGo (в прототипе — имитация).") if self.ctx.need_online("Обновление из KudaGo") else None)
             side.append(card(lbl("Источник данных", "h3"), row(badge("KudaGo", "accent"), lbl(f"данные от {fmt.dt(e['source_updated'])}", "small"), STRETCH),
                              lbl(e["source_url"], "small", wrap=True), refresh, margins=16, spacing=6))
@@ -474,20 +541,27 @@ class EventDetailsScreen(Screen):
         hist = db.rating_hist(e["id"])
         items = [lbl("Рейтинг и отзывы", "h3")]
         if e["rating"]:
-            top = row(col(lbl(fmt.rating(e["rating"]), "big"), Stars(e["rating"], 16), lbl(f"{e['reviews_n']} {fmt.plural(e['reviews_n'], 'оценка', 'оценки', 'оценок')}", "small"), spacing=2),
-                      (HBars([(f"{k} ★", hist[k], "rating") for k in (5, 4, 3, 2, 1)], label_w=40, row_h=24), 1), spacing=24)
+            rating = col(lbl(fmt.rating(e["rating"]), "big"), Stars(e["rating"], 16), lbl(f"{e['reviews_n']} {fmt.plural(e['reviews_n'], 'оценка', 'оценки', 'оценок')}", "small"), spacing=2)
+            top = row(rating, (HBars([(f"{k} ★", hist[k], "rating") for k in (5, 4, 3, 2, 1)], label_w=40, row_h=24), 1), spacing=24) if hist is not None else rating
             items.append(top)
         else:
-            items.append(lbl("Оценок пока нет. Отзыв могут оставить покупатели билетов после начала мероприятия.", "muted", wrap=True))
+            unknown = getattr(self.ctx, "live", False) and e['_api'].get('rating_count') is None and db.summary.get('rating_count') is None
+            items.append(lbl("Сводка оценок недоступна." if unknown else "Оценок пока нет. Отзыв могут оставить покупатели билетов после начала мероприятия.", "muted", wrap=True))
         mine = db.user_review(self.s.uid, e["id"]) if self.s.is_auth else None
         if mine and mine["status"] != "approved":
             t, k = ("Ваш отзыв на проверке у модератора", "info") if mine["status"] == "pending" else (f"Отзыв отклонён: {mine['reason']}", "error")
             items.append(note(t, k))
         revs = db.event_reviews(e["id"])[:4]
+        if getattr(self.ctx, "live", False) and db.review_state:
+            items.append(lbl(db.review_state, "muted", wrap=True))
         for r_ in revs:
             items.append(hsep())
             items.append(row(lbl(db.user_name(r_["user_id"]), "h3"), Stars(r_["rating"], 12), STRETCH, lbl(fmt.d(r_["created_at"]), "small"), spacing=8))
             items.append(lbl(r_["text"], None, wrap=True))
+        if getattr(self.ctx, "live", False) and db.review_pages > 1:
+            prev = btn("← Назад", "secondary", on=lambda: self.ctx.controller.load_reviews(db.review_page - 1), enabled=db.review_page > 1)
+            nxt = btn("Вперёд →", "secondary", on=lambda: self.ctx.controller.load_reviews(db.review_page + 1), enabled=db.review_page < db.review_pages)
+            items.append(row(prev, lbl(f"Страница {db.review_page} из {db.review_pages}", "small"), nxt, STRETCH))
         return card(*items, margins=16, spacing=10)
 
 

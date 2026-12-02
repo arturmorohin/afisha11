@@ -141,6 +141,8 @@ def event_card(screen, e, tid_open, tid_venue=None, tid_fav=None, extra=None, wh
 
 def event_or_404(screen, key="event_id"):
     """Событие по параметру экрана; None, если нет доступа (черновик чужой организатора) или не существует."""
+    if getattr(screen.ctx, "live", False):
+        return screen.db.detail
     e = screen.db.event(screen.params.get(key, 0)) if screen.params.get(key) else None
     if e is None or e["deleted_at"]:
         return None

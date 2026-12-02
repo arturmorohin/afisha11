@@ -237,75 +237,56 @@ class LiveEventsScreen(EventsScreen):
     def go(self, rid, **params): return self.ctx.router.go(rid, **params)
 
 
+class LivePoster(Poster):
+    """Постер прототипа; после согласия может показать реальное изображение."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.image = None
+        self.status_callback = None
+
+    def clear_image(self, text):
+        self.image = None
+        self.update()
+        if self.status_callback: self.status_callback(text)
+
+    def set_image(self, image):
+        self.image = image
+        self.update()
+        if self.status_callback: self.status_callback('Афиша загружена.')
+
+    def paintEvent(self, event):
+        if self.image is None:
+            return super().paintEvent(event)
+        from PySide6.QtGui import QPainter, QPainterPath
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        path = QPainterPath(); path.addRoundedRect(self.rect(), self.radius, self.radius)
+        p.setClipPath(path)
+        size = self.image.size().scaled(self.size(), Qt.KeepAspectRatio)
+        x = (self.width() - size.width()) // 2; y = (self.height() - size.height()) // 2
+        p.drawImage(x, y, self.image.scaled(size, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        p.end()
+
+
 class LiveEventDetailsScreen(EventDetailsScreen):
-    """Адаптация EventDetailsScreen.build к контроллеру и данным API.
+    """Исходный EventDetailsScreen.build с проекцией только подтверждённого API."""
+    def __init__(self, controller, data):
+        from .detail_adapter import DetailData
+        from .media import external_https, map_url, map_tile
+        from .formatting import source_text
+        from .window import PosterLabel
+        db = DetailData(controller, data)
+        venue = data.get('venue') if isinstance(data.get('venue'), dict) else {}
+        source = data.get('source') if isinstance(data.get('source'), dict) else None
+        ctx = SimpleNamespace(live=True, controller=controller, session=controller.shell_context.session,
+                              db=db, router=controller.shell_context.router, poster_class=LivePoster,
+                              map_class=PosterLabel, poster_url=external_https(data.get('image_url')),
+                              map_url=map_url(venue.get('latitude'), venue.get('longitude')),
+                              map_tile=map_tile(venue.get('latitude'), venue.get('longitude')),
+                              source_url=external_https((source or {}).get('url') or data.get('source_url')),
+                              source_info=source_text(source, db.zone) if source else None)
+        super().__init__(ctx, {'event_id': data.get('id')})
+        self.poster_widget.status_callback = controller.notice.setText
 
-    Сохранены порядок и композиция секций прототипа; только модель/действия
-    заменены на Window, а гибкая компоновка защищает длинные подписи.
-    """
-    def __init__(self, controller):
-        super().__init__(live_context(controller))
-
-    def build(self):
-        from .window import (button, edit, label, PosterLabel)
-        c = self.ctx.controller
-        l = self.outer; l.setContentsMargins(0, 0, 0, 0); l.setSpacing(14)
-        header = QWidget(); head = FlowLayout(header, margin=0, hspacing=8, vspacing=8)
-        back = button('← К каталогу', lambda: c.show_page(c.catalog_page), 'link')
-        head.addWidget(back); self.bind('event_details.breadcrumb', back)
-        head.addWidget(button('Обновить мероприятие', lambda: c.open_event(c.current_event_id), 'secondary'))
-        l.addWidget(header)
-        # F07: основная информация слева, остаток/погода/карта справа.
-        c.event_banner = Poster('', None, '', None, h=200, radius=12)
-        c.poster = PosterLabel(); c.poster_button = button('Загрузить афишу', c.load_poster, 'secondary')
-        c.detail_title = label('', 'h1')
-        c.detail_text = label(''); c.detail_text.setObjectName('event_detail'); c.detail_text.hide()
-        # EventDetailsScreen: пары «подпись — значение» в карточке сведений.
-        c.detail_info_values = []
-        info_rows = []
-        for caption in ('Когда', 'Где', 'Цена', 'Возраст', 'Категория', 'Организатор',
-                        'Интересы', 'Рейтинг', 'Билеты', 'Статус', 'Покупка'):
-            name = label(caption, 'small'); name.setFixedWidth(90)
-            value = label(''); policy = value.sizePolicy(); policy.setHorizontalPolicy(QSizePolicy.Ignored)
-            policy.setHeightForWidth(True); value.setSizePolicy(policy)
-            c.detail_info_values.append(value); info_rows.append(row(name, (value, 1), spacing=12))
-        c.detail_info = col(*info_rows, spacing=8)
-
-        c.detail_cancelled_note = note('Мероприятие отменено.', 'error', 'Мероприятие отменено')
-        c.detail_draft_note = note('Это мероприятие ещё не опубликовано.', 'warning', 'Черновик')
-        c.detail_cancelled_note.hide(); c.detail_draft_note.hide()
-        c.detail_description = label(''); c.detail_source = label('', 'small')
-        c.source_button = button('Открыть источник в браузере', c.open_event_source, 'secondary')
-        c.detail_tickets = label('')
-        c.ticket_table = TicketTable(); c.ticket_table.setAccessibleName('Типы билетов')
-        c.ticket_table.hide()
-        c.detail_review_summary = label('')
-        c.review_histogram = QWidget(); histogram = QFormLayout(c.review_histogram); c.review_bars = {}
-        for stars in range(5, 0, -1):
-            bar = QProgressBar(); bar.setAccessibleName(f'{stars} звёзд: количество оценок')
-            bar.setFormat('%v'); histogram.addRow(f'{stars} ★', bar); c.review_bars[stars] = bar
-        c.review_histogram.hide(); c.detail_reviews = label('')
-        reviews_nav = QWidget(); nav = FlowLayout(reviews_nav, margin=0, hspacing=8, vspacing=8)
-        c.review_prev = button('← Предыдущие отзывы', lambda: c.load_reviews(c.review_page - 1), 'secondary')
-        c.review_next = button('Следующие отзывы →', lambda: c.load_reviews(c.review_page + 1), 'secondary')
-        c.review_page_label = label(''); nav.addWidget(c.review_prev); nav.addWidget(c.review_page_label); nav.addWidget(c.review_next)
-        left = col(c.event_banner, c.poster, c.poster_button, c.detail_title,
-                   c.detail_cancelled_note, c.detail_draft_note, card(c.detail_info, c.detail_text, margins=16),
-                   card(label('О мероприятии', 'h3'), c.detail_description, margins=16),
-                   card(label('Билеты', 'h3'), c.detail_tickets, c.ticket_table, margins=16),
-                   card(label('Рейтинг и отзывы', 'h3'), c.detail_review_summary, c.review_histogram,
-                        c.detail_reviews, reviews_nav, margins=16),
-                   card(label('Источник данных', 'h3'), c.detail_source, c.source_button, margins=16), spacing=14)
-        c.detail_price = label('', 'h2')
-        c.ticket_stock_text = label('', 'small')
-        c.ticket_stock_bar = QProgressBar(); c.ticket_stock_bar.setAccessibleName('Доступный остаток билетов с учётом резерва')
-        c.ticket_stock_bar.setTextVisible(False); c.ticket_stock_bar.hide()
-        c.detail_weather = label(''); c.detail_map = label('')
-        c.map_image = PosterLabel(); c.map_image.setObjectName('event_map'); c.map_image.setAccessibleName('Карта площадки')
-        c.map_load_button = button('Загрузить карту', c.load_event_map, 'secondary')
-        c.map_button = button('Открыть карту в браузере', c.open_event_map, 'secondary')
-        right = col(card(c.detail_price, c.ticket_stock_bar, c.ticket_stock_text, margins=16),
-                    card(label('Погода на дату мероприятия', 'h3'), c.detail_weather, margins=16),
-                    card(label('Как добраться', 'h3'), c.detail_map, c.map_image, c.map_load_button,
-                         c.map_button, label('© OpenStreetMap contributors', 'small'), margins=16), spacing=14)
-        l.addWidget(TwoCol(left, right, right_w=330, breakpoint=880)); l.addStretch(1)
+    def can_buy(self, e): return False, 'Покупка будет доступна в следующем блоке'
+    def go(self, rid, **params): return self.ctx.router.go(rid, **params)
