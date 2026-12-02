@@ -54,3 +54,20 @@ def test_venv_guard_allows_detecting_only_exact_differences(tmp_path):
     assert len(compare(req, lambda name: '0.0')) == 2
     req.write_text('requests>=2\n')
     with pytest.raises(ValueError): compare(req, installed)
+
+
+def test_symlink_preflight_cleans_only_its_probe_files(tmp_path, monkeypatch):
+    from client.tools.symlink_probe import main
+    unrelated = tmp_path / 'user-file'; unrelated.write_text('untouched')
+    def denied(self, target):
+        raise OSError('not permitted')
+    monkeypatch.setattr(Path, 'symlink_to', denied)
+    assert main(tmp_path) == 3
+    assert unrelated.read_text() == 'untouched'
+    assert not (tmp_path / 'link-target').exists()
+
+
+def test_symlink_preflight_never_replaces_existing_file(tmp_path):
+    from client.tools.symlink_probe import main
+    target = tmp_path / 'link-target'; target.write_text('existing')
+    assert main(tmp_path) == 1 and target.read_text() == 'existing'
