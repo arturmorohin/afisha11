@@ -487,10 +487,15 @@ class Window(QMainWindow):
         data = {name: widgets[0].text() for name, widgets in self.reg_inputs.items()}
         errors = register_errors(data)
         self.set_field_errors(self.reg_inputs, errors)
+        agreed = self.reg_agree.isChecked()
+        self.reg_agree_error.setText('' if agreed else 'Подтвердите согласие с условиями использования.')
+        self.reg_agree_error.setVisible(not agreed)
         mismatch = not self.reg_confirm.text() or self.reg_confirm.text() != data['password']
         self.reg_confirm_error.setText('Пароли не совпадают' if mismatch else '')
-        if errors: return
+        if errors or not agreed: return
         if mismatch: self.reg_confirm.setFocus(); return
+        city_id = self.reg_city.currentData()
+        if city_id is not None: data['city_id'] = city_id
         self.run_async(lambda: self.api.register(data), self.authenticated,
                        failure=lambda problem: self.set_field_errors(self.reg_inputs, problem.fields), message='Регистрация…', exclusive=True)
 
@@ -608,6 +613,11 @@ class Window(QMainWindow):
 
     def set_dictionaries(self, data):
         self.dictionaries = data
+        current_city = self.reg_city.currentData()
+        self.reg_city.clear(); self.reg_city.addItem('Не указан', None)
+        for city in data.get('cities', []): self.reg_city.addItem(city['name'], city['id'])
+        idx = self.reg_city.findData(current_city)
+        if idx >= 0: self.reg_city.setCurrentIndex(idx)
         for key, name in [('city_id','cities'),('category_id','categories'),('interest_id','interests')]:
             combo = self.filters[key]; combo.clear(); combo.addItem({'category_id':'Все категории','city_id':'Все города','interest_id':'Любой интерес'}[key], None)
             for item in data.get(name, []): combo.addItem(item['name'], item['id'])

@@ -1,8 +1,7 @@
-"""Живые адаптеры представлений UX-прототипа.
+"""Адаптеры клиентских представлений прототипа.
 
-Классы наследуют реальные Screen-классы прототипа; build повторяет их структуру,
-но подключает обработчики Window. Ни MockDB, ни маршрутизатор прототипа в
-рабочем пути не используются. API/сессия принадлежат контроллеру.
+F01–F04 используют исходный build, заменяя обработчики и mock-части.
+F06/F07 пока содержат параллельные build и требуют дальнейшего переноса.
 """
 from types import SimpleNamespace
 from decimal import Decimal, InvalidOperation
@@ -40,107 +39,82 @@ def api_field(title, widget, feedback, hint=''):
     return field
 
 
-class LiveLoginScreen(LoginScreen):
-    """Адаптация LoginScreen.build: убрать только demo и подключить API."""
-    def __init__(self, controller):
-        super().__init__(live_context(controller))
+class FieldFeedback:
+    """Контроллер пишет ошибки в штатное поле прототипа без второй строки."""
+    def __init__(self, field):
+        self.field = field
+        self.value = ''
 
-    def build(self):
-        from .window import button, edit, label
-        c = self.ctx.controller
-        self.outer.setContentsMargins(24, 36, 24, 24)
-        c.login_name = edit('login'); c.login_name.setPlaceholderText('Логин или e-mail')
-        c.login_password = edit('password', True); c.login_password.setPlaceholderText('Пароль')
-        c.login_name_error = label('', 'error'); c.login_password_error = label('', 'error')
-        f_login = api_field('Логин', c.login_name, c.login_name_error)
-        f_pass = api_field('Пароль', c.login_password, c.login_password_error)
-        submit = button('Войти', c.submit_login); submit.setMinimumHeight(38); submit.setObjectName('btn_login')
-        c.login_name.returnPressed.connect(c.submit_login); c.login_password.returnPressed.connect(c.submit_login)
-        reg = button('Регистрация', c.show_register, 'accent'); reg.setObjectName('btn_register')
-        guest = button('Войти как гость', c.show_catalog, 'secondary'); guest.setObjectName('btn_guest')
-        form = card(f_login, f_pass, submit, row(reg, STRETCH, guest), spacing=12, margins=24)
-        self.outer.addWidget(center(form, 'Вход в систему', 'Афиша мероприятий, билеты и рекомендации'))
-        self.outer.addStretch(1)
-        self.bind('login.submit', submit); self.bind('login.register', reg); self.bind('login.guest', guest)
+    def setText(self, value):
+        self.value = value
+        if value: self.field.set_error(value)
+        else: self.field.clear_error()
+
+    def text(self): return self.value
+    def clear(self): self.setText('')
+
+
+def auth_context(controller):
+    return SimpleNamespace(live=True, controller=controller,
+                           session=SimpleNamespace(user=None, pending_user=None), db=None, router=None)
+
+
+class LiveLoginScreen(LoginScreen):
+    def __init__(self, controller):
+        super().__init__(auth_context(controller))
+        controller.login_name, controller.login_password = self.login_edit, self.pass_edit
+        self.login_edit.setAccessibleName('Логин или e-mail')
+        self.pass_edit.setAccessibleName('Пароль')
+        controller.login_name_error, controller.login_password_error = FieldFeedback(self.f_login), FieldFeedback(self.f_pass)
+
+    def on_submit(self): self.ctx.controller.submit_login()
+    def on_guest(self): self.ctx.controller.show_catalog()
+    def go(self, rid, **params):
+        if rid == 'register': self.ctx.controller.show_register()
 
 
 class LiveRegisterScreen(RegisterScreen):
-    """RegisterScreen.build: реальные поля и обработчик вместо MockDB."""
     def __init__(self, controller):
-        super().__init__(live_context(controller))
+        super().__init__(auth_context(controller))
+        controller.reg_inputs = {name: (widget, FieldFeedback(field)) for name, widget, field in (
+            ('login', self.e_login, self.f_login), ('email', self.e_email, self.f_email),
+            ('full_name', self.e_name, self.f_name), ('password', self.e_pw, self.f_pw))}
+        for widget, name in ((self.e_login, 'Регистрация: логин'), (self.e_email, 'Регистрация: e-mail'),
+                             (self.e_name, 'Регистрация: имя и фамилия'), (self.e_pw, 'Регистрация: пароль'),
+                             (self.e_pw2, 'Регистрация: повтор пароля')):
+            widget.setAccessibleName(name)
+        controller.reg_password, controller.reg_confirm = self.e_pw, self.e_pw2
+        controller.reg_confirm_error = FieldFeedback(self.f_pw2)
+        controller.reg_city, controller.reg_agree, controller.reg_agree_error = self.e_city, self.agree, self.err
 
-    def build(self):
-        from .window import button, edit, label
-        c = self.ctx.controller
-        self.outer.setContentsMargins(24, 28, 24, 24)
-        c.reg_inputs = {}; fields = []
-        for name, caption, secret, hint in [
-            ('login', 'Логин *', False, '3–20 символов: латинские буквы, цифры, подчёркивание'),
-            ('email', 'E-mail *', False, ''), ('full_name', 'Имя и фамилия *', False, ''),
-            ('password', 'Пароль *', True, 'Минимум 8 символов, заглавные и строчные буквы, цифра')]:
-            field = edit('register_' + name, secret); error = label('', 'error')
-            c.reg_inputs[name] = (field, error); fields.append(api_field(caption, field, error, hint))
-        c.reg_password = c.reg_inputs['password'][0]
-        strength = StrengthBar(); c.reg_password.textChanged.connect(strength.set_password)
-        c.reg_confirm = edit('register_confirm', True); c.reg_confirm_error = label('', 'error')
-        confirm = api_field('Повтор пароля *', c.reg_confirm, c.reg_confirm_error)
-        submit = button('Создать аккаунт', c.submit_register); submit.setMinimumHeight(38); submit.setObjectName('btn_create')
-        to_login = button('Уже есть аккаунт? Войти', c.show_login, 'link'); to_login.setObjectName('btn_to_login')
-        form = card(*fields, strength, confirm, submit, row(STRETCH, to_login, STRETCH), spacing=10, margins=24)
-        self.outer.addWidget(col(lbl('АФИША 11', 'brand', align=Qt.AlignCenter),
-                                 lbl('Создание аккаунта', 'h2', align=Qt.AlignCenter), 8, form, spacing=4))
-        self.outer.addStretch(1)
-        self.bind('register.submit', submit); self.bind('register.to_login', to_login)
+    def on_submit(self): self.ctx.controller.submit_register()
+    def go(self, rid, **params):
+        if rid == 'login': self.ctx.controller.show_login()
 
 
 class LiveTwoFactorScreen(TwoFactorScreen):
-    """TwoFactorScreen.build: настоящий TOTP вместо демо-кода и mock user."""
     def __init__(self, controller):
-        super().__init__(live_context(controller))
+        super().__init__(auth_context(controller))
+        controller.code_input, controller.code_error = self.code, FieldFeedback(self.f_code)
+        self.code.setAccessibleName('Код двухфакторной проверки')
 
-    def build(self):
-        from .window import button, edit, label
-        c = self.ctx.controller
-        self.outer.setContentsMargins(24, 60, 24, 24)
-        c.code_input = edit('totp_code'); c.code_input.setMaxLength(6)
-        c.code_input.setAlignment(Qt.AlignCenter); c.code_input.setPlaceholderText('••••••')
-        c.code_input.setStyleSheet('font-size: 26px; letter-spacing: 10px; padding: 8px;')
-        c.code_input.returnPressed.connect(c.submit_code)
-        c.code_error = label('', 'error')
-        submit = button('Подтвердить', c.submit_code); submit.setMinimumHeight(38)
-        back = button('Назад', c.show_login, 'link'); back.setObjectName('btn_back')
-        form = card(lbl('Для входа нужен второй фактор.', 'muted', wrap=True, align=Qt.AlignCenter),
-                    api_field('', c.code_input, c.code_error), submit,
-                    lbl('Введите одноразовый код из приложения-аутентификатора.', 'small', wrap=True, align=Qt.AlignCenter),
-                    row(STRETCH, back, STRETCH), spacing=12, margins=24)
-        self.outer.addWidget(col(lbl('АФИША 11', 'brand', align=Qt.AlignCenter),
-                                 lbl('Код подтверждения', 'h2', align=Qt.AlignCenter), 8, form, spacing=4))
-        self.outer.addStretch(1); self.bind('two_factor.ok', submit); self.bind('two_factor.back', back)
+    def on_submit(self): self.ctx.controller.submit_code()
+    def go(self, rid, **params):
+        if rid == 'login':
+            self.ctx.controller.challenge = ''
+            self.ctx.controller.show_login()
 
 
 class LivePasswordChangeScreen(PasswordChangeScreen):
-    """PasswordChangeScreen.build: требования реального POST /auth/password."""
     def __init__(self, controller):
-        super().__init__(live_context(controller))
+        super().__init__(auth_context(controller), {'forced': True})
+        controller.current_password, controller.new_password, controller.confirm_password = self.cur, self.new, self.rep
+        for widget, name in ((self.cur, 'Текущий пароль'), (self.new, 'Новый пароль'), (self.rep, 'Повтор нового пароля')):
+            widget.setAccessibleName(name)
+        controller.current_password_error, controller.new_password_error, controller.confirm_password_error = (
+            FieldFeedback(self.f_cur), FieldFeedback(self.f_new), FieldFeedback(self.f_rep))
 
-    def build(self):
-        from .window import button, edit, label
-        c = self.ctx.controller
-        self.outer.setContentsMargins(24, 40, 24, 24)
-        c.current_password = edit('current_password', True); c.new_password = edit('new_password', True)
-        c.confirm_password = edit('confirm_password', True); c.confirm_password_error = label('', 'error')
-        c.current_password_error = label('', 'error'); c.new_password_error = label('', 'error')
-        current = api_field('Текущий пароль', c.current_password, c.current_password_error)
-        new = api_field('Новый пароль', c.new_password, c.new_password_error,
-                        'Минимум 8 символов, заглавные и строчные буквы, цифра')
-        strength = StrengthBar(); c.new_password.textChanged.connect(strength.set_password)
-        confirm = api_field('Повтор пароля', c.confirm_password, c.confirm_password_error)
-        save = button('Сохранить пароль', c.submit_password); save.setMinimumHeight(38); save.setObjectName('btn_save_password')
-        form = card(note('Для продолжения необходимо сменить временный пароль.', 'warning'),
-                    current, new, strength, confirm, row(save, STRETCH), spacing=10, margins=24)
-        self.outer.addWidget(col(lbl('АФИША 11', 'brand', align=Qt.AlignCenter),
-                                 lbl('Смена пароля', 'h2', align=Qt.AlignCenter), 8, form, spacing=4))
-        self.outer.addStretch(1); self.bind('password_change.save', save)
+    def on_save(self): self.ctx.controller.submit_password()
 
 
 class LivePageBar(PageBar):

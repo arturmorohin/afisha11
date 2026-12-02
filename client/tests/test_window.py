@@ -129,6 +129,7 @@ def test_server_422_fields_preserve_registration_input(qtbot, tmp_path):
     values = {'login': 'sample_user', 'email': 'sample@example.test', 'full_name': 'Имя Фамилия', 'password': 'Пароль123'}
     for name, value in values.items(): win.reg_inputs[name][0].setText(value)
     win.reg_confirm.setText(values['password'])
+    win.reg_agree.setChecked(True)
     win.submit_register()
     qtbot.waitUntil(lambda: win.reg_inputs['email'][1].text() == 'Адрес занят', timeout=5000)
     assert {name: widgets[0].text() for name, widgets in win.reg_inputs.items()} == values
@@ -569,7 +570,7 @@ def test_auth_views_derive_from_prototype_and_use_live_navigation(qtbot, tmp_pat
     assert all((login, register, code, password))
     assert all(screen.maximumWidth() == 560 for screen in (login, register, code, password))
     assert len(login.findChildren(Field)) == 2
-    assert len(register.findChildren(Field)) == 5 and register.findChild(StrengthBar)
+    assert len(register.findChildren(Field)) == 6 and register.findChild(StrengthBar)
     assert code.findChild(Field) and password.findChild(StrengthBar)
     qtbot.mouseClick(login.binds['login.register'], Qt.LeftButton)
     assert win.stack.currentWidget() is win.register_page
@@ -730,6 +731,7 @@ def test_password_confirmations_are_local_and_preserve_api_payload(qtbot, tmp_pa
     win.show(); api = Capture(); win.api = api; win.show_register()
     values = {'login': 'sample_user', 'email': 'sample@example.test', 'full_name': 'Имя Фамилия', 'password': 'Пароль123'}
     for name, value in values.items(): win.reg_inputs[name][0].setText(value)
+    win.reg_agree.setChecked(True)
     win.reg_confirm.setText('Не совпадает'); win.submit_register()
     assert win.reg_confirm_error.text() and api.sent == []
     win.reg_confirm.setText(values['password']); win.submit_register()
@@ -744,3 +746,28 @@ def test_password_confirmations_are_local_and_preserve_api_payload(qtbot, tmp_pa
     qtbot.waitUntil(lambda: len(api.sent) == 2, timeout=5000)
     assert api.sent[1] == ('password', {'current_password': 'Старый123', 'new_password': 'Новый123'})
     qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
+
+
+def test_auth_uses_prototype_build_and_consent_is_not_bypassed(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    from client.app.prototype_views import (LiveLoginScreen, LiveRegisterScreen,
+                                             LiveTwoFactorScreen, LivePasswordChangeScreen)
+    from ux.prototype.app.screens.auth import LoginScreen, RegisterScreen, TwoFactorScreen, PasswordChangeScreen
+    for adapted, original in ((LiveLoginScreen, LoginScreen), (LiveRegisterScreen, RegisterScreen),
+                              (LiveTwoFactorScreen, TwoFactorScreen), (LivePasswordChangeScreen, PasswordChangeScreen)):
+        assert adapted.build is original.build
+    class Capture(Api):
+        def __init__(self): self.sent = []
+        def register(self, payload): self.sent.append(dict(payload)); return {'user': {}}
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    api = Capture(); win.api = api; win.show(); win.show_register()
+    for name, value in {'login':'sample_user', 'email':'sample@example.test',
+                        'full_name':'Имя Фамилия', 'password':'Пароль123'}.items():
+        win.reg_inputs[name][0].setText(value)
+    win.reg_confirm.setText('Пароль123')
+    win.submit_register()
+    assert not api.sent and win.reg_agree_error.isVisible()
+    win.reg_city.addItem('Город из справочника', 42); win.reg_city.setCurrentIndex(1)
+    win.reg_agree.setChecked(True); win.submit_register()
+    qtbot.waitUntil(lambda: bool(api.sent), timeout=5000)
+    assert api.sent[0]['city_id'] == 42
