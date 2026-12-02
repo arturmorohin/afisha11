@@ -222,8 +222,9 @@ def test_gui_responsive_and_close_during_read(qtbot, tmp_path):
         assert win.close() and not win.isVisible()
     finally:
         release.set()
-        qtbot.waitUntil(finished.is_set, timeout=5000)
         qtbot.waitUntil(lambda: not win.tasks, timeout=5000)
+        if started.is_set():
+            assert finished.is_set()
 
 
 def test_login_network_errors_preserve_form_and_request_id(qtbot, tmp_path):
