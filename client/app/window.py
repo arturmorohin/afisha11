@@ -1,6 +1,6 @@
 """Доступная оболочка и первые экраны реального API (без демо-подмены)."""
-from PySide6.QtCore import QByteArray, QBuffer, QIODevice, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QImageReader, QKeySequence, QPixmap, QShortcut
+from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QSettings, Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QImageReader, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -79,11 +79,12 @@ class PosterLabel(QLabel):
 
 
 class Window(QMainWindow):
-    def __init__(self, server='', ca_bundle=True, config_store=None, vault_namespace=None):
+    def __init__(self, server='', ca_bundle=True, config_store=None, vault_namespace=None, geometry_settings=None):
         super().__init__()
         self.setWindowTitle('Афиша 11')
         self.setMinimumSize(1024, 768)
         self.resize(1280, 800)
+        self.geometry_settings = geometry_settings if geometry_settings is not None else QSettings('Afisha11', 'Desktop')
         self.api = None
         self.vault_namespace = vault_namespace
         self.acceptance_url = server_url(server) if vault_namespace else None
@@ -130,7 +131,9 @@ class Window(QMainWindow):
         main = QWidget(); ml = QVBoxLayout(main); ml.setContentsMargins(28, 22, 28, 18)
         self.storage_notice = label('', 'muted'); self.storage_notice.setObjectName('storage_notice'); ml.addWidget(self.storage_notice)
         self.notice = label('', 'muted'); self.notice.setObjectName('notice'); ml.addWidget(self.notice)
-        self.stack = QStackedWidget(); ml.addWidget(self.stack, 1)
+        self.stack = QStackedWidget()
+        self.page_scroll = QScrollArea(); self.page_scroll.setObjectName('page_scroll')
+        self.page_scroll.setWidgetResizable(True); self.page_scroll.setWidget(self.stack); ml.addWidget(self.page_scroll, 1)
         layout.addWidget(main, 1)
         self.configure_page = self.create_configure()
         self.login_page = self.create_login()
@@ -149,10 +152,26 @@ class Window(QMainWindow):
         self.shortcut_refresh.activated.connect(self.refresh_current)
         self.logout_button.hide()
         self.show_page(self.configure_page)
+        self.restore_window_geometry()
         server = server or self.config.load()
         if server:
             self.server_input.setText(server)
             self.connect_server()
+
+    def restore_window_geometry(self):
+        try:
+            value = self.geometry_settings.value('window/geometry')
+            if not isinstance(value, QByteArray) or value.isEmpty() or value.size() > 8192:
+                return
+            if not self.restoreGeometry(value):
+                return
+            # На отключённом мониторе не оставляем окно недоступным.
+            frame = self.frameGeometry()
+            if not any(frame.intersects(screen.availableGeometry()) for screen in QGuiApplication.screens()):
+                screen = QGuiApplication.primaryScreen()
+                if screen: self.move(screen.availableGeometry().topLeft())
+        except (RuntimeError, TypeError, ValueError):
+            return
 
     def show_page(self, page):
         if self.stack.currentWidget() is not page:
@@ -763,4 +782,9 @@ class Window(QMainWindow):
             event.ignore()
             return
         for task in list(self.tasks): task.cancel()
+        try:
+            self.geometry_settings.setValue('window/geometry', self.saveGeometry())
+            self.geometry_settings.sync()
+        except (RuntimeError, TypeError, ValueError):
+            pass
         super().closeEvent(event)

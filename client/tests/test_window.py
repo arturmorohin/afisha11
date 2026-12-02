@@ -367,3 +367,16 @@ def test_detail_failure_clears_loading_and_poster_failure_is_visible(qtbot, tmp_
     monkeypatch.setattr(module, 'fetch_poster', fail)
     win.poster_url = 'https://example.test/a.png'; win.load_poster()
     qtbot.waitUntil(lambda: win.poster.text() == 'Не удалось загрузить афишу', timeout=5000)
+
+
+def test_geometry_round_trip_and_page_scroll(qtbot, tmp_path):
+    from PySide6.QtCore import QSettings
+    from client.app.config import ConfigStore
+    settings = QSettings(str(tmp_path / 'window.ini'), QSettings.IniFormat)
+    first = Window(config_store=ConfigStore(tmp_path / 'client.json'), geometry_settings=settings)
+    qtbot.addWidget(first); first.show(); first.resize(1200, 800); assert first.close()
+    second = Window(config_store=ConfigStore(tmp_path / 'client.json'), geometry_settings=settings)
+    qtbot.addWidget(second); second.show()
+    assert second.width() >= 1024 and second.height() >= 768
+    assert second.page_scroll.widget() is second.stack
+    assert not settings.value('window/geometry').isEmpty()
