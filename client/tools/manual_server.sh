@@ -7,8 +7,8 @@ if [[ ${1:-} == --namespace ]]; then
   BASE=${WORK%/run}; VENV=${PY%/bin/python}
   exec 3<"$BASE" 4<"$VENV"
   # В песочнице агента бинарники PG лежат в HOME, скрываемом ниже.
-  PG_HOME_BIND=0
-  if [[ $B == "$HOME/"* ]]; then exec 5<"$B"; PG_HOME_BIND=1; fi
+  PG_HOME_BIND=0; PG_ROOT=${B%/bin}
+  if [[ $B == "$HOME/"* ]]; then exec 5<"$PG_ROOT"; PG_HOME_BIND=1; fi
   mount --make-rprivate /
   mount -t tmpfs -o "uid=$(id -u),gid=$(id -g),mode=700" tmpfs "$HOME"
   mkdir -p "$BASE" "$VENV"
@@ -16,9 +16,9 @@ if [[ ${1:-} == --namespace ]]; then
   mount -c --bind "/proc/$$/fd/4" "$VENV"
   mount -o remount,bind,ro "$VENV"
   if ((PG_HOME_BIND)); then
-    mkdir -p "$B"
-    mount -c --bind "/proc/$$/fd/5" "$B"
-    mount -o remount,bind,ro "$B"
+    mkdir -p "$PG_ROOT"
+    mount -c --bind "/proc/$$/fd/5" "$PG_ROOT"
+    mount -o remount,bind,ro "$PG_ROOT"
     exec 5<&-
   fi
   exec 3<&- 4<&-
