@@ -130,20 +130,20 @@ def test_pt27_event_card_cache_failure_partial_recovery_and_isolation(client, ku
     assert recovered['stale'] is False and recovered['fetched_at'] and recovered['fetched_at'] > original_b
     # A cached page older than the applied result cannot roll back data or freshness.
     before = call(client, 'GET', '/events/%d' % first)
-    title, tag = before.json()['title'], before.headers['etag']
+    title, tag, last_fetched = before.json()['title'], before.headers['etag'], before.json()['source']['fetched_at']
     db(lambda c: c.exec_driver_sql("""UPDATE api_cache SET fetched_at=now()-interval '1 day',
         response_body=jsonb_set(response_body,'{results,0,title}',to_jsonb('старый ответ'::text))
         WHERE api_source_id=(SELECT id FROM api_source WHERE code='kudago') AND request_url LIKE '%%/events/%%'"""))
     calls = len(upstream.calls)
     assert run_sync('incremental').status == 'done' and len(upstream.calls) == calls
     current = call(client, 'GET', '/events/%d' % first)
-    assert current.json()['title'] == title and current.json()['source']['fetched_at'] == fresh['fetched_at']
+    assert current.json()['title'] == title and current.json()['source']['fetched_at'] == last_fetched
     # Actual timeout, not a mocked exception; ETag must change when staleness changes.
     upstream.delay = 1.2
     assert run_sync('full').status == 'failed'
     timeout_card = call(client, 'GET', '/events/%d' % first, headers={'If-None-Match': tag})
     assert timeout_card.status_code == 200 and timeout_card.json()['source']['stale'] is True
-    assert timeout_card.json()['source']['fetched_at'] == fresh['fetched_at']
+    assert timeout_card.json()['source']['fetched_at'] == last_fetched
     assert scalar("SELECT count(*) FROM api_request_log WHERE api_source_id=(SELECT id FROM api_source WHERE code='kudago') AND http_status IS NULL AND error_message LIKE '%%таймаут%%'") >= 1
     print('PT27_EVENT=PASS live/cache/503/timeout/history/partial/other/local/recovery/etag/old-cache')
 
