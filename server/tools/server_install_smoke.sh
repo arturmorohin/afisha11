@@ -62,20 +62,7 @@ PY
   export AFISHA_LOG_DIR="$WORK/app-logs" AFISHA_DATA_DIR="$WORK/app-data"
   cd "$REPO/server"
   "$PY" -m uvicorn app.main:app --uds "$WORK/app.sock" --no-access-log >"$WORK/logs/server.log" 2>&1 & SERVER_PID=$!
-  run health "$PY" - "$WORK/app.sock" <<'PY'
-import sys,time,httpx
-with httpx.Client(base_url='http://localhost',transport=httpx.HTTPTransport(uds=sys.argv[1]),timeout=3) as c:
- for _ in range(60):
-  try:
-   health=c.get('/api/v1/health');ready=c.get('/api/v1/health/ready')
-   if health.status_code==200 and ready.status_code==200:break
-  except httpx.TransportError:pass
-  time.sleep(.5)
- else:raise RuntimeError('health/readiness failed')
- assert health.json()['status']=='ok'
- r=ready.json();assert r['status']=='ready' and r['database']=='ok' and r['locale']=='ok' and r['schema_version']=='V019'
- print('LIVENESS=PASS READINESS=PASS DB=PASS LOCALE=PASS V019=PASS')
-PY
+  run health "$PY" "$REPO/server/tools/health_uds_probe.py" "$WORK/app.sock"
   exit 0
 fi
 [[ $# == 4 ]] || { echo 'usage: server_install_smoke.sh HEAD NEW_WORK PG_BIN PYTHON' >&2; exit 2; }
