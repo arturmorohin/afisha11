@@ -73,7 +73,7 @@ def test_windows_config_rejects_junction(tmp_path):
     for path in (junction, target):
         assert not any(c in str(path) for c in '"&|<>^%!\r\n'), 'Небезопасный временный путь'
     cmd = str(Path(os.environ['SystemRoot']) / 'System32' / 'cmd.exe')
-    result = subprocess.run([cmd, '/d', '/s', '/c', f'mklink /J "{junction}" "{target}"'],
+    result = subprocess.run([cmd, '/d', '/c', 'mklink', '/J', str(junction), str(target)],
                             capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, 'Не удалось создать тестовый NTFS junction; не повышайте привилегии автоматически'
     try:

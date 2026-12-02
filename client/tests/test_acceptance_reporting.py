@@ -71,3 +71,21 @@ def test_symlink_preflight_never_replaces_existing_file(tmp_path):
     from client.tools.symlink_probe import main
     target = tmp_path / 'link-target'; target.write_text('existing')
     assert main(tmp_path) == 1 and target.read_text() == 'existing'
+
+
+def test_windows_symlink_skip_requires_actual_passing_junction(tmp_path):
+    import xml.etree.ElementTree as ET
+    from client.tools.junit_report import WINDOWS_SYMLINK_SKIP, JUNCTION_TEST
+    path = tmp_path / 'j.xml'; root = ET.Element('testsuites'); suite = ET.SubElement(root, 'testsuite')
+    sym = ET.SubElement(suite, 'testcase', classname='client.tests.test_config', name='test_config_rejects_symlink')
+    ET.SubElement(sym, 'skipped', message=WINDOWS_SYMLINK_SKIP[1])
+    junction = ET.SubElement(suite, 'testcase', classname='client.tests.test_config', name='test_windows_config_rejects_junction')
+    ET.ElementTree(root).write(path, encoding='utf-8')
+    assert summarize(counts(), path, True)['acceptable']
+    assert not summarize(counts(), path, False)['acceptable']
+    ET.SubElement(junction, 'skipped', message='нет junction')
+    ET.ElementTree(root).write(path, encoding='utf-8')
+    c = counts(collected=2, passed=0, skipped=2)
+    assert not summarize(c, path, True)['acceptable']
+    suite.remove(junction); ET.ElementTree(root).write(path, encoding='utf-8')
+    assert not summarize(counts(), path, True)['acceptable']

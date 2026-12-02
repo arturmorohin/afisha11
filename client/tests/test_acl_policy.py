@@ -1,0 +1,66 @@
+"""Модели DACL; не подменяют испытание настоящих ACL Windows."""
+from copy import deepcopy
+import pytest
+from client.tools.acl_policy import evaluate
+
+USER = 'S-1-5-21-1-2-3-1001'; OTHER = 'S-1-5-21-1-2-3-1002'
+ADMINS = 'S-1-5-32-544'; SYSTEM = 'S-1-5-18'; EVERYONE = 'S-1-1-0'
+
+
+def ace(sid, mask, **kwargs):
+    return {'sid': sid, 'mask': mask, 'access': kwargs.get('access', 'allow'),
+            'inherited': kwargs.get('inherited', False), 'inherit_only': kwargs.get('inherit_only', False),
+            'object_inherit': kwargs.get('object_inherit', False), 'container_inherit': kwargs.get('container_inherit', False)}
+
+
+def snapshot(owner=USER, aces=None, **kwargs):
+    return {'current_sid': USER, 'owner_sid': owner, 'elevated': kwargs.get('elevated', False),
+            'is_directory': kwargs.get('is_directory', True), 'dacl_present': kwargs.get('dacl_present', True),
+            'aces': aces if aces is not None else [ace(USER, 0x1f01ff), ace(SYSTEM, 0x1f01ff), ace(ADMINS, 0x1f01ff)]}
+
+
+@pytest.mark.parametrize('owner', [USER, ADMINS, SYSTEM])
+def test_trusted_owner_with_safe_dacl(owner):
+    result = evaluate(snapshot(owner=owner))
+    assert result['acceptable'] and not result['issues']
+
+
+def test_unknown_owner_or_null_dacl_rejected():
+    assert 'UNTRUSTED_OWNER' in evaluate(snapshot(owner=OTHER))['issues']
+    assert 'MISSING_OWNER' in evaluate(snapshot(owner=None))['issues']
+    assert 'NULL_OR_ABSENT_DACL' in evaluate(snapshot(dacl_present=False))['issues']
+
+
+def test_read_is_reported_separately_and_write_delete_denied():
+    result = evaluate(snapshot(aces=[ace(USER, 0x1f01ff), ace(EVERYONE, 0x20089)]))
+    assert result['acceptable'] and result['untrusted_read_aces'] and not result['untrusted_write_delete_aces']
+    result = evaluate(snapshot(aces=[ace(EVERYONE, 0x10002, inherited=True)]))
+    assert not result['acceptable'] and result['untrusted_write_delete_aces'][0]['inherited']
+
+
+def test_changing_permissions_and_ownership_is_not_merely_write():
+    result = evaluate(snapshot(aces=[ace(OTHER, 0x40000 | 0x80000)]))
+    assert 'UNTRUSTED_CHANGE_PERMISSIONS_OR_OWNER' in result['issues']
+    assert not result['untrusted_write_delete_aces'] and result['untrusted_change_rights_aces']
+
+
+def test_inheritance_propagating_ace_not_ignored():
+    rule = ace(EVERYONE, 2, inherit_only=True, object_inherit=True, inherited=True)
+    assert not evaluate(snapshot(aces=[rule]))['acceptable']
+    assert evaluate(snapshot(aces=[rule], is_directory=False))['acceptable']
+    creator = ace('S-1-3-0', 0x1f01ff, inherit_only=True, object_inherit=True)
+    assert evaluate(snapshot(aces=[creator]))['acceptable']
+    assert not evaluate(snapshot(aces=[ace('S-1-3-0', 2)]))['acceptable']
+
+
+def test_deny_never_justifies_untrusted_allow_and_unknown_ace_fails():
+    result = evaluate(snapshot(aces=[ace(EVERYONE, 2, access='deny'), ace(EVERYONE, 2)]))
+    assert not result['acceptable']
+    assert 'UNSUPPORTED_ACE' in evaluate(snapshot(aces=[ace(EVERYONE, 2, access='unsupported')]))['issues']
+
+
+def test_snapshot_validation_is_fail_closed():
+    s = snapshot(); s['elevated'] = 'false'
+    with pytest.raises(ValueError): evaluate(s)
+    s = snapshot(); s['aces'][0]['mask'] = -1
+    with pytest.raises(ValueError): evaluate(s)

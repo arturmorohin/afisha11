@@ -9,7 +9,7 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if (Test-Path -LiteralPath $ReportPath) { throw 'REPORT_ALREADY_EXISTS: не перезаписываем пользовательский файл' }
 $work = Join-Path $env:TEMP ('afisha11-local-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
-$report = [ordered]@{ kind='local'; head=$ExpectedHead; python=$VenvPython; unit=$null; component_qt=$null; windows_acl='NOT_RUN'; symlink_capability='NOT_RUN'; local_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
+$report = [ordered]@{ kind='local'; head=$ExpectedHead; python=$VenvPython; unit=$null; component_qt=$null; windows_acl='NOT_RUN'; acl_diagnostics=@(); symlink_capability='NOT_RUN'; local_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
 $stage = 'REVISION'; $reason = 'NOT_RUN'
 $oldAuto=$env:PYTEST_DISABLE_PLUGIN_AUTOLOAD; $oldOpts=$env:PYTEST_ADDOPTS; $oldCounts=$env:AFISHA_TEST_COUNTS_PATH; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG; $oldQtApi=$env:PYTEST_QT_API
 function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
@@ -48,20 +48,20 @@ try {
     $stage = 'WINDOWS_ACL'
     $settings = Join-Path $work 'settings'
     New-Item -ItemType Directory -Path $settings -ErrorAction Stop | Out-Null
-    Test-PrivateAcl $settings
+    Assert-PrivateAcl $settings $VenvPython 'test_directory' $report
     $env:AFISHA_ACL_TEST_CONFIG = Join-Path $settings 'client.json'
     & $VenvPython -c "import os; from client.app.config import ConfigStore; ConfigStore(os.environ['AFISHA_ACL_TEST_CONFIG']).save('https://example.test')"
     if ($LASTEXITCODE -ne 0) { throw 'ACL_CONFIG_CREATE_FAILED' }
-    Test-PrivateAcl $env:AFISHA_ACL_TEST_CONFIG
+    Assert-PrivateAcl $env:AFISHA_ACL_TEST_CONFIG $VenvPython 'test_config_file' $report
     $report.windows_acl = 'PASS'
     # Диагностика без изменения Windows policies; сам тест symlink всё равно запускается.
     & $VenvPython -m client.tools.symlink_probe $work
     if ($LASTEXITCODE -eq 0) { $report.symlink_capability = 'AVAILABLE' }
-    elseif ($LASTEXITCODE -eq 3) { $report.symlink_capability = 'UNAVAILABLE'; Write-Host 'Нет права создать symlink: соответствующий skip будет неожиданным; настройки ОС не менялись.' }
+    elseif ($LASTEXITCODE -eq 3) { $report.symlink_capability = 'UNAVAILABLE'; Write-Host 'Файловый symlink недоступен: Windows junction будет проверен отдельно; настройки ОС не менялись.' }
     else { $report.symlink_capability = 'ERROR' }
     $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = '1'; $env:PYTEST_ADDOPTS = ''
     $stage = 'UNIT'
-    $report.unit = Run-Test 'unit' @('client/tests/test_api.py','client/tests/test_config.py','client/tests/test_operations.py','client/tests/test_formatting_timezones.py','client/tests/test_acceptance_reporting.py') $false
+    $report.unit = Run-Test 'unit' @('client/tests/test_api.py','client/tests/test_config.py','client/tests/test_operations.py','client/tests/test_formatting_timezones.py','client/tests/test_acceptance_reporting.py','client/tests/test_acl_policy.py') $false
     if ($report.unit.status -ne 'PASS') { throw "UNIT_$($report.unit.reason)" }
     $stage = 'COMPONENT_QT'; Test-QtEnvironment
     $env:PYTEST_QT_API = 'pyside6'

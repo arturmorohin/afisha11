@@ -14,7 +14,7 @@ if ($Base -ceq '/home/serv/a11ui.t9yHbmXz') { throw 'OLD_SERVER_BASE_REJECTED' }
 if (Test-Path -LiteralPath $ReportPath) { throw 'REPORT_ALREADY_EXISTS' }
 $work = Join-Path $env:TEMP ('afisha11-gui-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
-$report = [ordered]@{ kind='gui'; expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; test_url='NOT_RUN'; retained_work='NOT_RUN'; local_unit=$null; local_component_qt=$null; local_acl='NOT_RUN'; api='NOT_RUN'; gui_acl='NOT_RUN'; manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; screenshots='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
+$report = [ordered]@{ kind='gui'; expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; test_url='NOT_RUN'; retained_work='NOT_RUN'; local_unit=$null; local_component_qt=$null; local_acl='NOT_RUN'; api='NOT_RUN'; gui_acl='NOT_RUN'; acl_diagnostics=@(); manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; screenshots='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
 $stage='REVISION'; $ssh=$null; $url=$null; $namespace=$null; $serverSeen=$false; $vaultResult='NOT_RUN'; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG
 try {
     foreach ($tool in @('git','ssh','scp')) { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "MISSING_$tool" } }
@@ -59,23 +59,23 @@ try {
     & $VenvPython -m client.tools.acceptance_probe vault-available --url $url --namespace $namespace
     $hasVault=($LASTEXITCODE -eq 0)
     $settings=Join-Path $work 'settings'; New-Item -ItemType Directory -Path $settings -ErrorAction Stop | Out-Null
-    $stage='WINDOWS_ACL'; Test-PrivateAcl $settings
+    $stage='WINDOWS_ACL'; Assert-PrivateAcl $settings $VenvPython 'gui_directory' $report
     $config=Join-Path $settings 'client.json'
     $env:AFISHA_ACL_TEST_CONFIG=$config
     & $VenvPython -c "import os; from client.app.config import ConfigStore; ConfigStore(os.environ['AFISHA_ACL_TEST_CONFIG']).save('https://example.test')"
     if ($LASTEXITCODE -ne 0) { throw 'ACL_CONFIG_CREATE_FAILED' }
-    Test-PrivateAcl $config
+    Assert-PrivateAcl $config $VenvPython 'gui_config_before_start' $report
     $argsGui=@('-m','client','--server',$url,'--ca-bundle',$ca,'--config-file',$config,'--vault-namespace',$namespace)
     $stage='MANUAL_GUI'
     Write-Host 'Первый запуск: каталог -> карточка -> ошибочный вход -> успешный вход. Закройте окно без выхода.'
     & $VenvPython @argsGui
-    if ($LASTEXITCODE -ne 0) { throw 'GUI_FIRST_FAILED' }; Test-PrivateAcl $config
+    if ($LASTEXITCODE -ne 0) { throw 'GUI_FIRST_FAILED' }; Assert-PrivateAcl $config $VenvPython 'gui_config_after_save' $report
     Write-Host 'Второй запуск: восстановление, выход; регистрация, смена пароля sofia и TOTP admin. Выйдите и закройте окно.'
     & $VenvPython @argsGui
-    if ($LASTEXITCODE -ne 0) { throw 'GUI_SECOND_FAILED' }; Test-PrivateAcl $config
+    if ($LASTEXITCODE -ne 0) { throw 'GUI_SECOND_FAILED' }; Assert-PrivateAcl $config $VenvPython 'gui_config_after_save' $report
     Write-Host 'Третий запуск: проверьте, что сеанс после выхода не восстановился; закройте окно.'
     & $VenvPython @argsGui
-    if ($LASTEXITCODE -ne 0) { throw 'GUI_THIRD_FAILED' }; Test-PrivateAcl $config
+    if ($LASTEXITCODE -ne 0) { throw 'GUI_THIRD_FAILED' }; Assert-PrivateAcl $config $VenvPython 'gui_config_after_save' $report
     $report.gui_acl='PASS'
     $report.manual_gui=Answer 'Основной GUI-путь целиком выполнен?'
     $report.registration=Answer 'Ветвь регистрации выполнена?'
