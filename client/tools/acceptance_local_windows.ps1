@@ -17,7 +17,7 @@ function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
     $env:AFISHA_TEST_COUNTS_PATH = $counts
     $argsTest = @('-m','pytest','-q','-ra','-p','client.tools.pytest_counts')
     if ($Qt) { $argsTest += @('-p','pytestqt.plugin') }
-    $argsTest += @('--junitxml', $junit) + $Tests
+    $argsTest += @('--junitxml', $junit, '--basetemp', (Join-Path $work "pytest-$Name")) + $Tests
     & $VenvPython @argsTest | Out-Host
     $pytestExit = $LASTEXITCODE
     $result = [ordered]@{ status='INCOMPLETE'; collected=$null; passed=$null; failed=$null; errors=$null; skipped=$null; warnings=$null; exit_code=$pytestExit; skips=@(); unexpected_skips=@(); reason='RESULTS_UNAVAILABLE' }
