@@ -380,3 +380,26 @@ def test_geometry_round_trip_and_page_scroll(qtbot, tmp_path):
     assert second.width() >= 1024 and second.height() >= 768
     assert second.page_scroll.widget() is second.stack
     assert not settings.value('window/geometry').isEmpty()
+
+
+def test_map_tile_loading_draws_marker_and_handles_failure(qtbot, tmp_path, monkeypatch):
+    from PySide6.QtCore import QBuffer, QIODevice
+    from PySide6.QtGui import QColor, QImage
+    from PySide6.QtWidgets import QMessageBox
+    from client.app.config import ConfigStore
+    import client.app.window as module
+    monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.Yes)
+    image = QImage(256, 256, QImage.Format_ARGB32); image.fill(QColor('lightgray'))
+    buf = QBuffer(); assert buf.open(QIODevice.WriteOnly); assert image.save(buf, 'PNG'); payload = bytes(buf.data())
+    calls = []
+    monkeypatch.setattr(module, 'fetch_poster', lambda url: calls.append(url) or payload)
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.show(); win.api = Api(); win.show_page(win.detail_page)
+    data = win.api.request('GET', '/events/17'); data['venue'].update(latitude=63.56, longitude=53.69)
+    win.render_detail(data); win.load_event_map()
+    qtbot.waitUntil(lambda: win.map_image.image is not None, timeout=5000)
+    assert calls[0].startswith('https://tile.openstreetmap.org/')
+    assert win.map_image.accessibleDescription() == 'Карта площадки загружена'
+    monkeypatch.setattr(module, 'fetch_poster', lambda _: b'broken')
+    win.load_event_map()
+    qtbot.waitUntil(lambda: 'неподдерживаемый размер' in win.map_image.text(), timeout=5000)

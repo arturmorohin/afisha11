@@ -1,6 +1,6 @@
 import socket
 import pytest
-from client.app.media import MAX_POSTER_BYTES, external_https, fetch_poster, map_url
+from client.app.media import MAX_POSTER_BYTES, external_https, fetch_poster, map_tile, map_url
 
 
 def test_https_validation_and_map_coordinates():
@@ -39,7 +39,7 @@ def test_poster_connection_is_pinned_verified_and_has_no_credentials():
     pool = pools[0]
     assert pool.host == '8.8.8.8' and pool.options['server_hostname'] == pool.options['assert_hostname'] == 'example.test'
     assert pool.options['cert_reqs'] == 'CERT_REQUIRED' and pool.request_options['redirect'] is False
-    assert pool.request_args == ('GET', '/a.png?x=1') and pool.request_options['headers'] == {'Host': 'example.test', 'Accept': 'image/png, image/jpeg, image/webp', 'Accept-Encoding': 'identity'}
+    assert pool.request_args == ('GET', '/a.png?x=1') and pool.request_options['headers'] == {'Host': 'example.test', 'Accept': 'image/png, image/jpeg, image/webp', 'Accept-Encoding': 'identity', 'User-Agent': 'Afisha11Desktop/1.0 (https://github.com/arturmorohin/afisha11)'}
     assert pool.closed and response.closed
 
 
@@ -52,3 +52,12 @@ def test_poster_rejects_private_dns_redirect_type_and_size():
         with pytest.raises(ValueError): fetch_poster('https://example.test/a', resolver=dns, pool_factory=lambda host, **kw: Pool(host, response, **kw))
     redirect = Response(); redirect.status = 302
     with pytest.raises(ValueError): fetch_poster('https://example.test/a', resolver=dns, pool_factory=lambda host, **kw: Pool(host, redirect, **kw))
+
+
+def test_map_tile_is_fixed_provider_and_bounded():
+    url, marker = map_tile(63.56, 53.69)
+    assert url.startswith('https://tile.openstreetmap.org/15/')
+    assert all(0 <= x < 1 for x in marker)
+    assert map_tile(90, 0) is None and map_tile('nan', 1) is None
+    url, marker = map_tile(0, 180)
+    assert all(0 <= x < 1 for x in marker)

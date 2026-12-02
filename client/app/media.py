@@ -43,6 +43,22 @@ def map_url(latitude, longitude):
         return None
 
 
+
+def map_tile(latitude, longitude, zoom=15):
+    """URL одного тайла OSM и положение маркера; полюса Mercator недоступны."""
+    if not map_url(latitude, longitude) or not isinstance(zoom, int) or not 0 <= zoom <= 19:
+        return None
+    lat, lon = float(latitude), float(longitude)
+    if abs(lat) > 85.05112878:
+        return None
+    n = 1 << zoom
+    x = (lon + 180.0) / 360.0 * n
+    y = (1.0 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2.0 * n
+    x = min(max(x, 0.0), math.nextafter(float(n), 0.0))
+    y = min(max(y, 0.0), math.nextafter(float(n), 0.0))
+    tx, ty = int(x), int(y)
+    return f'https://tile.openstreetmap.org/{zoom}/{tx}/{ty}.png', (x - tx, y - ty)
+
 def fetch_poster(value, *, resolver=None, pool_factory=None):
     """Явно разрешённый пользователем запрос; IP закреплён после DNS-проверки.
 
@@ -67,7 +83,8 @@ def fetch_poster(value, *, resolver=None, pool_factory=None):
                             timeout=urllib3.Timeout(connect=4, read=10))
         path = urlunsplit(('', '', parts.path or '/', parts.query, ''))
         response = pool.request('GET', path, headers={'Host': '[' + host + ']' if ':' in host else host,
-                                         'Accept': 'image/png, image/jpeg, image/webp', 'Accept-Encoding': 'identity'},
+                                         'Accept': 'image/png, image/jpeg, image/webp', 'Accept-Encoding': 'identity',
+                                         'User-Agent': 'Afisha11Desktop/1.0 (https://github.com/arturmorohin/afisha11)'},
                                 redirect=False, preload_content=False, retries=False)
         if response.status != 200:
             raise ValueError('Афиша недоступна.')

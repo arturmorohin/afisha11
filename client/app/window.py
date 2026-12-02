@@ -1,6 +1,6 @@
 """Доступная оболочка и первые экраны реального API (без демо-подмены)."""
 from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QSettings, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QGuiApplication, QImageReader, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QImageReader, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -8,7 +8,7 @@ from ux.prototype.app import theme
 from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
 from .operations import Operations
-from .media import external_https, fetch_poster, map_url
+from .media import external_https, fetch_poster, map_tile, map_url
 from .formatting import moment, price, event_detail, ticket_details, review_details, reviews_summary, weather_details, pagination_text
 from .validation import password_error, register_errors
 from .worker import start
@@ -65,7 +65,7 @@ class PosterLabel(QLabel):
 
     def set_image(self, image):
         self.image = image
-        self.setAccessibleDescription('Афиша мероприятия загружена')
+        self.setAccessibleDescription(self.accessibleName() + ' загружена')
         self.rescale()
 
     def rescale(self):
@@ -98,6 +98,8 @@ class Window(QMainWindow):
         self.related_task = None
         self.weather_task = None
         self.poster_task = None
+        self.map_task = None
+        self.map_tile_data = None
         self.poster_url = None
         self.event_map_url = None
         self.event_source_url = None
@@ -221,6 +223,7 @@ class Window(QMainWindow):
             if self.related_task is task: self.related_task = None
             if self.weather_task is task: self.weather_task = None
             if self.poster_task is task: self.poster_task = None
+            if self.map_task is task: self.map_task = None
             if self.saved_filters_task is task: self.saved_filters_task = None
         def ok(value):
             if not self.operations.complete(ticket): return
@@ -665,6 +668,9 @@ class Window(QMainWindow):
         details.addWidget(label('Погода', 'h2')); self.detail_weather = label(''); details.addWidget(self.detail_weather)
         details.addWidget(label('Как добраться', 'h2'))
         self.detail_map = label(''); details.addWidget(self.detail_map)
+        self.map_image = PosterLabel(); self.map_image.setObjectName('event_map')
+        self.map_image.setAccessibleName('Карта площадки'); details.addWidget(self.map_image)
+        self.map_load_button = button('Загрузить карту', self.load_event_map, 'secondary'); details.addWidget(self.map_load_button)
         self.map_button = button('Открыть карту OpenStreetMap в браузере', self.open_event_map, 'secondary'); details.addWidget(self.map_button)
         details.addWidget(label('© OpenStreetMap contributors', 'muted'))
         details.addStretch(); scroll.setWidget(content); l.addWidget(scroll, 1)
@@ -676,9 +682,11 @@ class Window(QMainWindow):
         if self.related_task: self.related_task.cancel()
         if self.weather_task: self.weather_task.cancel()
         if self.poster_task: self.poster_task.cancel()
+        if self.map_task: self.map_task.cancel()
         if not self.show_page(self.detail_page): return
         self.current_event_id = event_id
-        self.poster_url = self.event_map_url = self.event_source_url = None
+        self.poster_url = self.event_map_url = self.event_source_url = self.map_tile_data = None
+        self.map_image.clear_image('Карта не загружена'); self.map_load_button.setEnabled(False)
         self.poster.clear_image('Афиша не загружена')
         self.poster_button.setEnabled(False); self.map_button.setEnabled(False); self.source_button.setEnabled(False)
         self.detail_map.setText('Загрузка…'); self.detail_review_summary.clear()
@@ -702,8 +710,10 @@ class Window(QMainWindow):
         self.poster_url = external_https(data.get('image_url'))
         self.event_source_url = external_https(source.get('url') or data.get('source_url'))
         self.event_map_url = map_url(venue.get('latitude'), venue.get('longitude'))
+        self.map_tile_data = map_tile(venue.get('latitude'), venue.get('longitude'))
         self.poster_button.setEnabled(bool(self.poster_url)); self.source_button.setEnabled(bool(self.event_source_url))
-        self.map_button.setEnabled(bool(self.event_map_url))
+        self.map_button.setEnabled(bool(self.event_map_url)); self.map_load_button.setEnabled(bool(self.map_tile_data))
+        self.map_image.clear_image('Карта не загружена' if self.map_tile_data else 'Карта недоступна без координат площадки')
         self.poster.clear_image('Афиша не загружена' if self.poster_url else 'Афиша отсутствует или адрес недопустим')
         self.detail_map.setText('Координаты площадки: {}, {}'.format(venue.get('latitude'), venue.get('longitude'))
                                 if self.event_map_url else 'Координаты площадки не указаны.')
@@ -757,6 +767,30 @@ class Window(QMainWindow):
             if image.isNull(): self.poster.clear_image('Не удалось прочитать афишу.'); return
             self.poster.set_image(image)
         self.poster_task = self.run_async(load, loaded, failure=lambda p: self.poster.clear_image(p.detail), message='Загрузка афиши…')
+
+    def load_event_map(self):
+        tile = self.map_tile_data
+        if not tile: return
+        if QMessageBox.question(self, 'Внешняя карта',
+                'Загрузить один фрагмент карты с OpenStreetMap? Сервис получит координаты области и ваш IP-адрес.') != QMessageBox.Yes:
+            return
+        if self.map_task: self.map_task.cancel()
+        self.map_image.clear_image('Загрузка карты…')
+        def load():
+            try: return fetch_poster(tile[0])
+            except ValueError as exc: raise Problem(title='Карта недоступна', detail=str(exc)) from None
+        def loaded(payload):
+            buf = QBuffer(); buf.setData(QByteArray(payload)); buf.open(QIODevice.ReadOnly)
+            reader = QImageReader(buf)
+            if reader.size().width() != 256 or reader.size().height() != 256:
+                self.map_image.clear_image('Фрагмент карты имеет неподдерживаемый размер.'); return
+            image = reader.read()
+            if image.isNull(): self.map_image.clear_image('Не удалось прочитать карту.'); return
+            painter = QPainter(image); painter.setRenderHint(QPainter.Antialiasing)
+            painter.setPen(QPen(QColor('white'), 3)); painter.setBrush(QColor('#b91c1c'))
+            painter.drawEllipse(round(tile[1][0] * 255) - 6, round(tile[1][1] * 255) - 6, 12, 12)
+            painter.end(); self.map_image.set_image(image)
+        self.map_task = self.run_async(load, loaded, failure=lambda p: self.map_image.clear_image(p.detail), message='Загрузка карты…')
 
     def open_event_map(self):
         if self.event_map_url:
