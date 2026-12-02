@@ -142,7 +142,8 @@ class MainWindow(QMainWindow):
         self.bind_hotkeys()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
-        self.timer.start(5000)
+        if not getattr(ctx, "live", False):
+            self.timer.start(5000)
         self.refresh_chrome()
         if persist:
             st = QSettings("Afisha11", "Prototype")
@@ -224,7 +225,7 @@ class MainWindow(QMainWindow):
         clear_layout(self.side_lay)
         brand = lbl("АФИША 11", "brand")
         self.side_lay.addWidget(brand)
-        self.side_lay.addWidget(lbl(tr("Прототип") + " · UX", "small"))
+        self.side_lay.addWidget(lbl("Мероприятия и билеты" if getattr(self.ctx, "live", False) else tr("Прототип") + " · UX", "small"))
         self.side_lay.addSpacing(10)
         inner = QWidget()
         il = QVBoxLayout(inner)
@@ -237,7 +238,8 @@ class MainWindow(QMainWindow):
             self.collapsed = {"Мои билеты"} if role == "admin" else set()
         groups = {}
         for r in navmap.ROUTES:
-            if r["menu"] and r["menu"] != "__bottom__" and role in r["roles"]:
+            if (r["menu"] and r["menu"] != "__bottom__" and role in r["roles"]
+                    and (not getattr(self.ctx, "live", False) or r["id"] == "events")):
                 groups.setdefault(r["menu"], []).append(r)
         for g in navmap.MENU_ORDER:
             items = groups.get(g)
@@ -264,7 +266,8 @@ class MainWindow(QMainWindow):
         self.side_lay.addSpacing(6)
         if self.s.is_auth:
             prof = navmap.route("profile")
-            self.side_lay.addWidget(self.nav_button(prof, active == "profile"))
+            if not getattr(self.ctx, "live", False):
+                self.side_lay.addWidget(self.nav_button(prof, active == "profile"))
             lo = btn(tr("Выйти"), "nav", icon="logout")
             lo.clicked.connect(lambda: self.logout())
             self.side_lay.addWidget(lo)
@@ -289,6 +292,8 @@ class MainWindow(QMainWindow):
         self.build_sidebar()
 
     def logout(self):
+        if getattr(self.ctx, "live", False):
+            return self.ctx.controller.logout()
         self.s.logout()
         self.r.replace("login")
         self.ctx.info("Вы вышли из аккаунта.")
@@ -315,7 +320,7 @@ class MainWindow(QMainWindow):
             pill = lbl(tr("Офлайн"), None)
             pill.setProperty("badge", "warning")
             self.top_lay.addWidget(pill)
-        if self.s.is_auth:
+        if self.s.is_auth and not getattr(self.ctx, "live", False):
             bell = icon_btn("bell", tr("Уведомления"), lambda: self.r.go("notifications"))
             bell.setObjectName("bell")
             self.top_lay.addWidget(bell)
@@ -330,7 +335,11 @@ class MainWindow(QMainWindow):
                 self.top_lay.addWidget(dot)
         self.top_lay.addWidget(icon_btn("sun" if theme.is_dark() else "moon", tr("Тема"), self.toggle_theme))
         self.lang_btn = btn("EN" if self.s.lang == "ru" else "RU", "ghost", on=self.toggle_lang, tip="Language / Язык")
-        self.top_lay.addWidget(self.lang_btn)
+        if not getattr(self.ctx, "live", False):
+            self.top_lay.addWidget(self.lang_btn)
+        else:
+            self.lang_btn.deleteLater()
+            self.top_lay.addWidget(icon_btn("settings", "Настройка подключения", self.ctx.controller.show_configuration))
         if self.s.is_auth:
             self.top_lay.addWidget(self.user_chip())
         else:
@@ -347,6 +356,12 @@ class MainWindow(QMainWindow):
         tb.setIcon(QIcon(Avatar(u["full_name"], 28).grab()))
         tb.setIconSize(QSize(28, 28))
         m = QMenu(tb)
+        if getattr(self.ctx, "live", False):
+            head = m.addAction(u.get("full_name") or u.get("login") or "Пользователь")
+            head.setEnabled(False)
+            m.addAction(tr("Выйти")).triggered.connect(self.logout)
+            tb.setMenu(m)
+            return tb
         head = m.addAction(f"{u['full_name']} · {role_name(self.s.role)}")
         head.setEnabled(False)
         m.addSeparator()
@@ -378,6 +393,8 @@ class MainWindow(QMainWindow):
                 self.crumb_lay.addWidget(lbl(tr(title), "h3"))
             else:
                 b = btn(tr(title), "linkblue", on=lambda rid=rid, p=params: self.r.go(rid, **p))
+                if getattr(self.ctx, "live", False) and rid not in ("events", "event_details"):
+                    b.setEnabled(False)
                 b.setObjectName("crumb_" + rid)
                 self.crumb_lay.addWidget(b)
                 self.crumb_lay.addWidget(lbl("›", "muted"))
@@ -398,6 +415,11 @@ class MainWindow(QMainWindow):
     # ---- строка состояния
     def build_status(self):
         clear_layout(self.status_lay)
+        if getattr(self.ctx, "live", False):
+            self.status_lay.addWidget(lbl("Подключение настроено" if self.ctx.controller.api else "Сервер не выбран", "small"))
+            self.status_lay.addStretch(1)
+            self.status_lay.addWidget(lbl(role_name(self.s.role), "small"))
+            return
         dot = QLabel("●")
         dot.setStyleSheet(f"color: {theme.c('warning' if self.s.offline else 'success')};")
         self.status_lay.addWidget(dot)
@@ -422,7 +444,10 @@ class MainWindow(QMainWindow):
         name = "dark" if not theme.is_dark() else "light"
         self.s.theme = name
         theme.apply(QApplication.instance(), name)
-        self.rebuild_all()
+        if getattr(self.ctx, "live", False):
+            self.refresh_chrome()
+        else:
+            self.rebuild_all()
 
     def toggle_lang(self):
         self.s.lang = "en" if self.s.lang == "ru" else "ru"
@@ -478,7 +503,11 @@ class MainWindow(QMainWindow):
             sc.setEnabled(False)
             sc.deleteLater()
         self._shortcuts = []
-        handlers = {"search": self.hk_search, "save": self.hk_save, "new": self.hk_new, "import": lambda: self.hk_go("import_wizard"),
+        if getattr(self.ctx, "live", False):
+            handlers = {"search": self.ctx.controller.focus_search, "refresh": self.ctx.controller.refresh_current,
+                        "back": self.r.back, "forward": self.r.forward}
+        else:
+            handlers = {"search": self.hk_search, "save": self.hk_save, "new": self.hk_new, "import": lambda: self.hk_go("import_wizard"),
                     "export": lambda: self.hk_go("export_wizard"), "refresh": self.hk_refresh, "cache": self.hk_cache,
                     "sync": self.hk_sync, "back": self.r.back, "forward": self.r.forward,
                     "profile": lambda: self.r.go("profile" if self.s.is_auth else "login"), "help": self.show_hotkeys}

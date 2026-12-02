@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timedelta
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit
+from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit, QSizePolicy
 
 from .. import mock
 from ..registry import page
@@ -63,13 +63,16 @@ class LoginScreen(Screen):
         if self.params.get("reason") == "need_login":
             msg = "Чтобы продолжить, войдите в аккаунт."
         form = card(f_login, f_pass, self.err, self.submit, row(reg, STRETCH, guest), spacing=12, margins=24)
-        demo_chips = [btn(name, "chip", on=lambda lg=lg: self.fill(lg)) for name, lg in DEMO]
-        demo = card(lbl("Демо-доступ", "h3"),
-                    lbl("Нажмите роль, чтобы подставить учётную запись. Пароль: «Логин#2026», например Artur#2026.", "small", wrap=True),
-                    row(*demo_chips, STRETCH, spacing=6), spacing=8, margins=16)
+        demo = None
+        if not getattr(self.ctx, "live", False):
+            demo_chips = [btn(name, "chip", on=lambda lg=lg: self.fill(lg)) for name, lg in DEMO]
+            demo = card(lbl("Демо-доступ", "h3"),
+                        lbl("Нажмите роль, чтобы подставить учётную запись. Пароль: «Логин#2026», например Artur#2026.", "small", wrap=True),
+                        row(*demo_chips, STRETCH, spacing=6), spacing=8, margins=16)
         top = center(form, "Вход в систему", msg or "Афиша мероприятий, билеты и рекомендации")
         self.outer.addWidget(top)
-        self.outer.addWidget(demo)
+        if demo is not None:
+            self.outer.addWidget(demo)
         self.outer.addStretch(1)
         self.bind("login.submit", self.submit)
         self.bind("login.submit_2fa", self.submit)
@@ -143,13 +146,23 @@ class RegisterScreen(Screen):
         self.e_email = line_edit("name@example.com")
         self.e_name = line_edit("Имя и фамилия")
         self.e_city = QComboBox()
-        for cid, name in mock.CITIES:
+        cities = [] if getattr(self.ctx, "live", False) else mock.CITIES
+        if getattr(self.ctx, "live", False):
+            self.e_city.addItem("Не указан", None)
+        for cid, name in cities:
             self.e_city.addItem(name, cid)
         self.e_pw = line_edit("Не короче 8 символов", password=True)
         self.e_pw2 = line_edit("Повторите пароль", password=True)
         self.strength = StrengthBar()
         self.e_pw.textChanged.connect(self.strength.set_password)
-        self.agree = QCheckBox("Я принимаю условия использования и политику обработки персональных данных")
+        agree_text = "Я принимаю условия использования и политику обработки персональных данных"
+        self.agree = QCheckBox()
+        self.agree.setAccessibleName(agree_text)
+        self.agree_text = lbl(agree_text, None, wrap=True)
+        self.agree_text.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        # Click on the complete, wrapped text toggles the same accessible checkbox.
+        self.agree_text.mouseReleaseEvent = lambda event: self.agree.toggle() if event.button() == Qt.LeftButton else None
+        agree_row = row(self.agree, (self.agree_text, 1), spacing=8, align=Qt.AlignTop)
         self.f_login = Field("Логин *", self.e_login, "3–20 символов: латинские буквы, цифры, подчёркивание",
                              rule=lambda: self._rule_login())
         self.f_email = Field("E-mail *", self.e_email, rule=lambda: "" if EMAIL_RE.match(self.e_email.text().strip()) else "Введите корректный e-mail")
@@ -166,7 +179,7 @@ class RegisterScreen(Screen):
         to_login = btn("Уже есть аккаунт? Войти", "link", on=lambda: self.go("login"))
         to_login.setObjectName("btn_to_login")
         form = card(self.f_login, self.f_email, self.f_name, Field("Город", self.e_city),
-                    self.f_pw, self.strength, self.f_pw2, self.agree, self.err, self.submit, row(STRETCH, to_login, STRETCH),
+                    self.f_pw, self.strength, self.f_pw2, agree_row, self.err, self.submit, row(STRETCH, to_login, STRETCH),
                     spacing=10, margins=24)
         self.outer.addWidget(col(lbl("АФИША 11", "brand", align=Qt.AlignCenter),
                                  lbl("Создание аккаунта", "h2", align=Qt.AlignCenter), 8, form, spacing=4))
@@ -217,7 +230,7 @@ class TwoFactorScreen(Screen):
 
     def build(self):
         self.outer.setContentsMargins(24, 60, 24, 24)
-        u = self.s.pending_user or self.db.user_by_login("admin")
+        u = (self.s.pending_user or {"login": ""}) if getattr(self.ctx, "live", False) else (self.s.pending_user or self.db.user_by_login("admin"))
         self.pending = u
         self.code = QLineEdit()
         self.code.setMaxLength(6)
@@ -233,9 +246,12 @@ class TwoFactorScreen(Screen):
         self.submit.setMinimumHeight(38)
         back = btn("Назад", "link", on=lambda: (self.s.__setattr__("pending_user", None), self.go("login")))
         back.setObjectName("btn_back")
-        form = card(lbl(f"Для входа как «{u['login']}» нужен второй фактор.", "muted", wrap=True, align=Qt.AlignCenter),
+        live = getattr(self.ctx, "live", False)
+        description = "Для входа нужен второй фактор." if live else f"Для входа как «{u['login']}» нужен второй фактор."
+        hint = "Введите одноразовый код из приложения-аутентификатора." if live else "Демо-код: 123456. В боевой версии — одноразовый код TOTP из приложения-аутентификатора."
+        form = card(lbl(description, "muted", wrap=True, align=Qt.AlignCenter),
                     self.f_code, self.err, self.submit,
-                    lbl("Демо-код: 123456. В боевой версии — одноразовый код TOTP из приложения-аутентификатора.", "small", wrap=True, align=Qt.AlignCenter),
+                    lbl(hint, "small", wrap=True, align=Qt.AlignCenter),
                     row(STRETCH, back, STRETCH), spacing=12, margins=24)
         self.outer.addWidget(col(lbl("АФИША 11", "brand", align=Qt.AlignCenter),
                                  lbl("Код подтверждения", "h2", align=Qt.AlignCenter), 8, form, spacing=4))
@@ -288,7 +304,8 @@ class PasswordChangeScreen(Screen):
         items = []
         if forced:
             items.append(note("Администратор сбросил ваш пароль. Задайте новый, чтобы продолжить работу.", "warning"))
-        else:
+        if not forced or getattr(self.ctx, "live", False):
+            # Контракт POST /auth/password требует текущий пароль и при сбросе.
             items.append(self.f_cur)
         items += [self.f_new, self.strength, self.f_rep, row(save, cancel, STRETCH)]
         form = card(*items, spacing=10, margins=24)
