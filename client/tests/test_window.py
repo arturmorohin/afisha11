@@ -49,7 +49,7 @@ def test_catalog_and_detail_components(qtbot, tmp_path):
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win); win.show(); win.api = Api(); win.show_catalog()
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
     item = win.findChild(EventCard, 'event_17')
-    assert item is not None
+    assert item is not None and item.title_label.testAttribute(Qt.WA_TransparentForMouseEvents)
     qtbot.mouseClick(item, Qt.LeftButton)
     qtbot.waitUntil(lambda: win.detail_title.text() == 'Тестовый концерт', timeout=5000)
     assert 'Источник: Поставщик' in win.detail_source.text()

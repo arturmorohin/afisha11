@@ -105,7 +105,8 @@ class EventCard(ClickableFrame):
             except (TypeError, ValueError, ZoneInfoNotFoundError): date = None
         layout.addWidget(Poster(title, event.get('category_id'), str(event.get('category_name') or ''), date, h=124))
         self.title_label = label(title, 'h3'); self.title_label.setObjectName('event_card_title')
-        self.title_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        title_policy = self.title_label.sizePolicy(); title_policy.setHorizontalPolicy(QSizePolicy.Ignored)
+        title_policy.setHeightForWidth(True); self.title_label.setSizePolicy(title_policy)
         layout.addWidget(self.title_label)
         layout.addWidget(label(str(event.get('venue_name') or event.get('city_name') or 'Площадка не указана'), 'muted'))
         layout.addWidget(label(moment(event.get('start_at'), zone), 'small'))
@@ -115,6 +116,8 @@ class EventCard(ClickableFrame):
         stock = event.get('tickets_available')
         if type(stock) is int and stock >= 0:
             layout.addWidget(label(f'Доступно: {stock} (с учётом резерва)', 'small'))
+        # Дочерние подписи/постер не перехватывают щелчок по карточке.
+        for child in self.findChildren(QWidget): child.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.clicked.connect(lambda: open_event(event['id']))
 
     def hasHeightForWidth(self):
