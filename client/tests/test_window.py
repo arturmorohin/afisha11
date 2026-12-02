@@ -525,7 +525,7 @@ def test_prototype_event_cards_wrap_and_grid_does_not_overlap(qtbot, tmp_path):
     long_title = 'Очень длинное название мероприятия с несколькими словами ' * 5
     items = [{'id': i, 'title': long_title + str(i), 'city_name': 'Город', 'price_min': '10'} for i in range(1, 7)]
     win.render_events({'page': 1, 'pages': 1, 'total': len(items), 'items': items})
-    qtbot.waitUntil(lambda: all(win.result_layout.itemAt(i).widget().isVisible() for i in range(len(items))), timeout=5000)
+    qtbot.waitUntil(lambda: bool(all(win.result_layout.itemAt(i).widget().isVisible() for i in range(len(items)))), timeout=5000)
     qtbot.waitUntil(lambda: not win.result_layout.itemAt(0).geometry().intersects(win.result_layout.itemAt(1).geometry()), timeout=5000)
     for index in range(len(items)):
         item = win.result_layout.itemAt(index); widget = item.widget()
@@ -632,16 +632,16 @@ def test_both_themes_block_one_layout_and_long_detail(qtbot, tmp_path):
                 for page in (win.configure_page, win.login_page, win.register_page, win.code_page,
                              win.password_page, win.setup_page):
                     assert win.show_page(page)
-                    qtbot.waitUntil(lambda: page.isVisible(), timeout=5000)
+                    qtbot.waitUntil(lambda: bool(page.isVisible()), timeout=5000)
                     for field in page.findChildren(Field):
-                        assert field.widget.width() > 0 and field.widget.height() >= field.widget.minimumSizeHint().height()
+                        qtbot.waitUntil(lambda: bool(field.widget.width() > 0 and field.widget.height() >= field.widget.minimumSizeHint().height()), timeout=5000)
                 win.show_page(win.catalog_page)
                 long = 'Длинное название мероприятия и площадки ' * 8
                 win.render_events({'page': 1, 'pages': 1, 'total': 1,
                                    'items': [{'id': 1, 'title': long, 'venue_name': long}]})
-                qtbot.waitUntil(lambda: win.result_layout.itemAt(0).widget().isVisible(), timeout=5000)
+                qtbot.waitUntil(lambda: bool(win.result_layout.itemAt(0).widget().isVisible()), timeout=5000)
                 card = win.result_layout.itemAt(0).widget()
-                qtbot.waitUntil(lambda: card.width() > 100 and card.title_label.height() >= card.title_label.heightForWidth(card.title_label.width()), timeout=5000)
+                qtbot.waitUntil(lambda: bool(card.width() > 100 and card.title_label.height() >= card.title_label.heightForWidth(card.title_label.width())), timeout=5000)
                 win.catalog_view.setCurrentIndex(1)
                 assert win.event_table.item(0, 0).text() == long
                 assert win.event_table.item(0, 0).toolTip() == long
@@ -650,7 +650,7 @@ def test_both_themes_block_one_layout_and_long_detail(qtbot, tmp_path):
                 win.render_detail({'id': 17, 'title': long, 'description': long,
                                    'venue': {'name': long, 'address': long},
                                    'organizer': {'name': long}, 'status': 'cancelled'})
-                qtbot.waitUntil(lambda: win.detail_info_values[1].text().endswith(long), timeout=5000)
+                qtbot.waitUntil(lambda: bool(win.detail_info_values[1].text().endswith(long)), timeout=5000)
                 qtbot.waitUntil(lambda: win.detail_info_values[1].height() >= win.detail_info_values[1].heightForWidth(win.detail_info_values[1].width()), timeout=5000)
                 assert win.detail_info_values[9].text() == 'Мероприятие отменено'
                 assert not win.detail_cancelled_note.isHidden() and win.detail_draft_note.isHidden()
@@ -673,10 +673,10 @@ def test_api_pager_navigation_and_failure_restore(qtbot, tmp_path):
                     'items': [{'id': page, 'title': f'Мероприятие {page}'}]}
     win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
     win.api = Paging(); win.show(); win.show_catalog()
-    qtbot.waitUntil(lambda: win.pager.page == 1 and win.pager.next.isEnabled(), timeout=5000)
+    qtbot.waitUntil(lambda: bool(win.pager.page == 1 and win.pager.next.isEnabled()), timeout=5000)
     assert 'Показано 1–1 из 4' in win.pager.page_label.text()
     qtbot.mouseClick(win.pager.next, Qt.LeftButton)
-    qtbot.waitUntil(lambda: win.page == 2 and win.pager.isEnabled(), timeout=5000)
+    qtbot.waitUntil(lambda: bool(win.page == 2 and win.pager.isEnabled()), timeout=5000)
     assert 'Страница 2 из 4' in win.pager.page_label.text()
     qtbot.mouseClick(win.pager.next, Qt.LeftButton)
     qtbot.waitUntil(lambda: 'Не удалось загрузить каталог' in win.result_info.text(), timeout=5000)
