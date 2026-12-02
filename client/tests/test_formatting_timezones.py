@@ -30,3 +30,11 @@ def test_unavailable_timezone_database_is_explicit(monkeypatch):
 
 def test_bad_zone_key_is_explicit():
     assert 'часовой пояс не найден' in moment('2026-10-01T12:00:00+00:00', '../Invalid')
+
+
+def test_review_summary_and_author_are_facts_only():
+    from client.app.formatting import reviews_summary, review_details, ticket_details
+    assert '5 ★: 3' in reviews_summary({'rating_avg': 4.5, 'rating_count': 4, 'distribution': {'5': 3}})
+    assert '4 ★: неизвестно' in reviews_summary({'distribution': {}})
+    assert 'Автор' in review_details({'items': [{'rating': 5, 'author': 'Автор', 'content': 'Хорошо'}]})
+    assert 'Распродано' in ticket_details({'items': [{'sale_status': 'sold_out'}]})

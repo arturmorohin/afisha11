@@ -84,7 +84,9 @@ def ticket_details(data):
         quantity = item.get('quantity_available')
         lines.append('{} · {} · Осталось: {} · {}'.format(
             item.get('name') or 'Тип не указан', price(item.get('price'), None),
-            quantity if quantity is not None else 'неизвестно', item.get('sale_status') or 'статус неизвестен'))
+            quantity if quantity is not None else 'неизвестно',
+            {'on_sale': 'В продаже', 'not_started': 'Продажа не началась', 'ended': 'Продажа завершена',
+             'sold_out': 'Распродано'}.get(item.get('sale_status'), 'статус неизвестен')))
     return '\n'.join(lines) if lines else 'Сведения о билетах недоступны.'
 
 
@@ -100,9 +102,23 @@ def review_details(data, zone=None):
         rating = item.get('rating')
         lines.append('{} · {}\n{}'.format(
             (str(rating) + '/5') if rating is not None else 'Оценка не указана',
-            moment(item.get('created_at'), zone), item.get('content') or item.get('comment') or item.get('text') or 'Без текста'))
+            str(item.get('author') or 'Автор не указан') + ' · ' + moment(item.get('created_at'), zone), item.get('content') or item.get('comment') or item.get('text') or 'Без текста'))
     return '\n\n'.join(lines) if lines else 'Отзывы недоступны.'
 
+
+
+
+def reviews_summary(value):
+    if not isinstance(value, dict):
+        return 'Сводка оценок недоступна.'
+    average = value.get('rating_avg')
+    count = value.get('rating_count')
+    dist = value.get('distribution')
+    lines = ['Средняя оценка: ' + (str(average) + '/5' if average is not None else 'нет оценок'),
+             'Всего оценок: ' + (str(count) if count is not None else 'неизвестно')]
+    if isinstance(dist, dict):
+        lines.extend(f"{stars} ★: {dist.get(str(stars), 'неизвестно')}" for stars in range(5, 0, -1))
+    return '\n'.join(lines)
 
 
 def weather_details(data, zone=None):

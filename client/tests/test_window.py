@@ -323,3 +323,47 @@ def test_fields_and_catalog_controls_have_readable_accessible_names(qtbot, tmp_p
     assert win.filter_edits['date_from'].accessibleName() == 'Дата с, год месяц день'
     assert win.filters['city_id'].accessibleName() == 'Город'
     assert win.sort.accessibleName() == 'Сортировка'
+
+
+def test_detail_media_links_and_summary_are_bound_to_event(qtbot, tmp_path, monkeypatch):
+    from client.app.config import ConfigStore
+    from PySide6.QtWidgets import QMessageBox
+    from PySide6.QtGui import QDesktopServices
+    import client.app.window as module
+    opened = []
+    monkeypatch.setattr(QDesktopServices, 'openUrl', lambda url: opened.append(url.toString()) or True)
+    monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.Yes)
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.show(); win.api = Api(); win.show_catalog()
+    qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
+    data = win.api.request('GET', '/events/17')
+    data.update(image_url='https://example.test/a.png', source_url='https://example.test/event',
+                reviews={'rating_avg': 4.5, 'rating_count': 1, 'distribution': {'5': 1}})
+    data['venue'].update(latitude=63.56, longitude=53.69)
+    win.show_page(win.detail_page); win.render_detail(data)
+    assert win.poster_button.isEnabled() and win.map_button.isEnabled() and win.source_button.isEnabled()
+    assert '5 ★: 1' in win.detail_review_summary.text()
+    win.open_event_map(); win.open_event_source()
+    assert opened[0].startswith('https://www.openstreetmap.org/') and opened[1] == 'https://example.test/event'
+    win.open_event(17)
+    assert not win.map_button.isEnabled() and not win.source_button.isEnabled() and not win.poster_button.isEnabled()
+
+
+def test_detail_failure_clears_loading_and_poster_failure_is_visible(qtbot, tmp_path, monkeypatch):
+    from client.app.api import Problem
+    from client.app.config import ConfigStore
+    from PySide6.QtWidgets import QMessageBox
+    import client.app.window as module
+    class Missing(Api):
+        def request(self, method, path, **kwargs):
+            if path == '/events/404': raise Problem(status=404, title='Не найдено')
+            return super().request(method, path, **kwargs)
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.show(); win.api = Missing(); win.open_event(404)
+    qtbot.waitUntil(lambda: win.detail_title.text() == 'Мероприятие не найдено', timeout=5000)
+    assert win.detail_tickets.text() == 'Нет данных' and win.detail_weather.text() == 'Нет данных'
+    monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.Yes)
+    def fail(_): raise ValueError('Не удалось загрузить афишу')
+    monkeypatch.setattr(module, 'fetch_poster', fail)
+    win.poster_url = 'https://example.test/a.png'; win.load_poster()
+    qtbot.waitUntil(lambda: win.poster.text() == 'Не удалось загрузить афишу', timeout=5000)

@@ -1,6 +1,6 @@
 """Доступная оболочка и первые экраны реального API (без демо-подмены)."""
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtCore import QByteArray, QBuffer, QIODevice, Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QImageReader, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -8,7 +8,8 @@ from ux.prototype.app import theme
 from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
 from .operations import Operations
-from .formatting import moment, price, event_detail, ticket_details, review_details, weather_details, pagination_text
+from .media import external_https, fetch_poster, map_url
+from .formatting import moment, price, event_detail, ticket_details, review_details, reviews_summary, weather_details, pagination_text
 from .validation import password_error, register_errors
 from .worker import start
 
@@ -47,6 +48,36 @@ def button(text, callback, variant=None):
     return w
 
 
+class PosterLabel(QLabel):
+    """Изображение масштабируется в логических единицах Qt без растяжения."""
+    def __init__(self):
+        super().__init__()
+        self.image = None
+        self.setWordWrap(True)
+        self.setAccessibleName('Афиша мероприятия')
+        self.setObjectName('event_poster')
+
+    def clear_image(self, text):
+        self.image = None
+        self.clear()
+        self.setText(text)
+        self.setAccessibleDescription(text)
+
+    def set_image(self, image):
+        self.image = image
+        self.setAccessibleDescription('Афиша мероприятия загружена')
+        self.rescale()
+
+    def rescale(self):
+        if self.image is not None:
+            self.setPixmap(QPixmap.fromImage(self.image).scaled(max(1, self.width()), 320,
+                           Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.rescale()
+
+
 class Window(QMainWindow):
     def __init__(self, server='', ca_bundle=True, config_store=None, vault_namespace=None):
         super().__init__()
@@ -65,6 +96,10 @@ class Window(QMainWindow):
         self.detail_task = None
         self.related_task = None
         self.weather_task = None
+        self.poster_task = None
+        self.poster_url = None
+        self.event_map_url = None
+        self.event_source_url = None
         self.saved_filters_task = None
         self.current_event_id = None
         self.dictionaries = {}
@@ -166,6 +201,7 @@ class Window(QMainWindow):
             if self.detail_task is task: self.detail_task = None
             if self.related_task is task: self.related_task = None
             if self.weather_task is task: self.weather_task = None
+            if self.poster_task is task: self.poster_task = None
             if self.saved_filters_task is task: self.saved_filters_task = None
         def ok(value):
             if not self.operations.complete(ticket): return
@@ -600,10 +636,18 @@ class Window(QMainWindow):
         l.addWidget(button('Обновить мероприятие', lambda: self.open_event(self.current_event_id), 'secondary'))
         scroll = QScrollArea(); scroll.setWidgetResizable(True)
         content = QWidget(); details = QVBoxLayout(content)
+        self.poster = PosterLabel(); details.addWidget(self.poster)
+        self.poster_button = button('Загрузить афишу', self.load_poster, 'secondary'); details.addWidget(self.poster_button)
         self.detail_text = label(''); self.detail_text.setObjectName('event_detail'); details.addWidget(self.detail_text)
+        self.source_button = button('Открыть источник в браузере', self.open_event_source, 'secondary'); details.addWidget(self.source_button)
         details.addWidget(label('Билеты', 'h2')); self.detail_tickets = label(''); details.addWidget(self.detail_tickets)
-        details.addWidget(label('Отзывы', 'h2')); self.detail_reviews = label(''); details.addWidget(self.detail_reviews)
+        details.addWidget(label('Отзывы', 'h2')); self.detail_review_summary = label(''); details.addWidget(self.detail_review_summary)
+        self.detail_reviews = label(''); details.addWidget(self.detail_reviews)
         details.addWidget(label('Погода', 'h2')); self.detail_weather = label(''); details.addWidget(self.detail_weather)
+        details.addWidget(label('Как добраться', 'h2'))
+        self.detail_map = label(''); details.addWidget(self.detail_map)
+        self.map_button = button('Открыть карту OpenStreetMap в браузере', self.open_event_map, 'secondary'); details.addWidget(self.map_button)
+        details.addWidget(label('© OpenStreetMap contributors', 'muted'))
         details.addStretch(); scroll.setWidget(content); l.addWidget(scroll, 1)
         return w
 
@@ -612,18 +656,38 @@ class Window(QMainWindow):
         if self.detail_task: self.detail_task.cancel()
         if self.related_task: self.related_task.cancel()
         if self.weather_task: self.weather_task.cancel()
+        if self.poster_task: self.poster_task.cancel()
         if not self.show_page(self.detail_page): return
         self.current_event_id = event_id
+        self.poster_url = self.event_map_url = self.event_source_url = None
+        self.poster.clear_image('Афиша не загружена')
+        self.poster_button.setEnabled(False); self.map_button.setEnabled(False); self.source_button.setEnabled(False)
+        self.detail_map.setText('Загрузка…'); self.detail_review_summary.clear()
         self.detail_title.setText('Загрузка…'); self.detail_text.clear()
         self.detail_tickets.setText('Загрузка…'); self.detail_reviews.setText('Загрузка…'); self.detail_weather.setText('Загрузка…')
         api = self.api
+        def failed(problem):
+            self.detail_title.setText('Мероприятие не найдено' if problem.status == 404 else 'Не удалось загрузить мероприятие')
+            self.detail_tickets.setText('Нет данных'); self.detail_reviews.setText('Нет данных')
+            self.detail_weather.setText('Нет данных'); self.detail_map.setText('Нет данных')
         self.detail_task = self.run_async(lambda: api.request('GET', f'/events/{event_id}'), self.render_detail,
-                       failure=lambda _: self.detail_title.setText('Не удалось загрузить мероприятие'))
+                                          failure=failed)
 
     def render_detail(self, data):
         zone = next((c.get('timezone') for c in self.dictionaries.get('cities', []) if c['id'] == data.get('city_id')), None)
         self.detail_title.setText(data.get('title') or 'Без названия')
         self.detail_text.setText(event_detail(data, zone))
+        self.detail_review_summary.setText(reviews_summary(data.get('reviews')))
+        venue = data.get('venue') if isinstance(data.get('venue'), dict) else {}
+        source = data.get('source') if isinstance(data.get('source'), dict) else {}
+        self.poster_url = external_https(data.get('image_url'))
+        self.event_source_url = external_https(source.get('url') or data.get('source_url'))
+        self.event_map_url = map_url(venue.get('latitude'), venue.get('longitude'))
+        self.poster_button.setEnabled(bool(self.poster_url)); self.source_button.setEnabled(bool(self.event_source_url))
+        self.map_button.setEnabled(bool(self.event_map_url))
+        self.poster.clear_image('Афиша не загружена' if self.poster_url else 'Афиша отсутствует или адрес недопустим')
+        self.detail_map.setText('Координаты площадки: {}, {}'.format(venue.get('latitude'), venue.get('longitude'))
+                                if self.event_map_url else 'Координаты площадки не указаны.')
         event_id = data['id']; api = self.api
         def related():
             result = []
@@ -650,6 +714,41 @@ class Window(QMainWindow):
             lambda: api.request('GET', f'/events/{event_id}/weather'),
             lambda result: self.detail_weather.setText(weather_details(result, zone)),
             failure=weather_failed, message='Загрузка прогноза…')
+
+    def load_poster(self):
+        from urllib.parse import urlsplit
+        url = self.poster_url
+        if not url: return
+        host = urlsplit(url).hostname
+        if QMessageBox.question(self, 'Внешняя афиша',
+                f'Загрузить афишу с внешнего сайта {host}? Токены приложения не передаются.') != QMessageBox.Yes:
+            return
+        if self.poster_task: self.poster_task.cancel()
+        self.poster.clear_image('Загрузка афиши…')
+        def load():
+            try: return fetch_poster(url)
+            except ValueError as exc: raise Problem(title='Афиша недоступна', detail=str(exc)) from None
+        def loaded(payload):
+            buf = QBuffer(); buf.setData(QByteArray(payload)); buf.open(QIODevice.ReadOnly)
+            reader = QImageReader(buf); reader.setAutoTransform(True)
+            size = reader.size()
+            if not size.isValid() or size.width() * size.height() > 16000000:
+                self.poster.clear_image('Формат афиши не поддерживается или изображение слишком велико.'); return
+            image = reader.read()
+            if image.isNull(): self.poster.clear_image('Не удалось прочитать афишу.'); return
+            self.poster.set_image(image)
+        self.poster_task = self.run_async(load, loaded, failure=lambda p: self.poster.clear_image(p.detail), message='Загрузка афиши…')
+
+    def open_event_map(self):
+        if self.event_map_url:
+            QDesktopServices.openUrl(QUrl(self.event_map_url))
+
+    def open_event_source(self):
+        from urllib.parse import urlsplit
+        if not self.event_source_url: return
+        host = urlsplit(self.event_source_url).hostname
+        if QMessageBox.question(self, 'Внешний источник', f'Открыть внешний сайт {host} в браузере?') == QMessageBox.Yes:
+            QDesktopServices.openUrl(QUrl(self.event_source_url))
 
     def focus_search(self):
         if self.api and not self.restricted and self.show_page(self.catalog_page): self.search.setFocus()
