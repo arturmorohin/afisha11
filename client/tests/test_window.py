@@ -290,3 +290,11 @@ def test_setup_retry_requires_confirmation(qtbot, tmp_path, monkeypatch):
     win.retry_setup(); assert not calls
     monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.Yes)
     win.retry_setup(); assert calls == ['setup']
+
+
+def test_empty_catalog_has_no_fictitious_pages(qtbot, tmp_path):
+    from client.app.config import ConfigStore
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    win.show(); win.render_events({'page': 1, 'pages': 0, 'total': 0, 'items': []})
+    assert 'ничего не найдено' in win.result_info.text()
+    assert win.page_label.text() == 'Нет страниц' and not win.prev.isEnabled() and not win.next.isEnabled()

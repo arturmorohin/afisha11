@@ -274,3 +274,9 @@ def test_login_rejects_incomplete_challenge_or_wrong_token_types():
         with pytest.raises(Problem) as error:
             api.login('sample', 'synthetic')
         assert error.value.title == 'Некорректный ответ' and api.tokens is None
+
+
+def test_pagination_does_not_invent_a_page_for_empty_results():
+    from client.app.formatting import pagination_text
+    assert pagination_text(1, 0) == 'Нет страниц'
+    assert pagination_text(2, 3) == 'Страница 2 из 3'

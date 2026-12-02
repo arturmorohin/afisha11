@@ -8,7 +8,7 @@ from ux.prototype.app import theme
 from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
 from .operations import Operations
-from .formatting import moment, price, event_detail, ticket_details, review_details, weather_details
+from .formatting import moment, price, event_detail, ticket_details, review_details, weather_details, pagination_text
 from .validation import password_error, register_errors
 from .worker import start
 
@@ -509,7 +509,7 @@ class Window(QMainWindow):
         if self.catalog_task: self.catalog_task.cancel()
         self.result_info.setText('Загрузка…')
         def failed(problem):
-            self.result_info.setText('Не удалось загрузить каталог. Исправьте фильтр или повторите.')
+            self.result_info.setText('Не удалось загрузить каталог. Если ниже есть результаты, это прежний список; повторите поиск.')
             for key, error in self.filter_errors.items(): error.setText(problem.fields.get(key, ''))
         self.catalog_task = self.run_async(lambda: self.api.request('GET','/events',params=params), self.render_events, failure=failed)
 
@@ -571,7 +571,7 @@ class Window(QMainWindow):
         while self.result_layout.count():
             item = self.result_layout.takeAt(0)
             if item.widget(): item.widget().deleteLater()
-        self.page = data['page']; self.pages = data['pages']; self.page_label.setText(f'Страница {self.page} из {self.pages}')
+        self.page = data['page']; self.pages = data['pages']; self.page_label.setText(pagination_text(self.page, self.pages))
         self.prev.setEnabled(self.page > 1); self.next.setEnabled(self.page < self.pages)
         self.result_info.setText(f"Найдено: {data['total']}" if data['total'] else 'По вашему запросу ничего не найдено.')
         zones = {x['id']: x.get('timezone') for x in self.dictionaries.get('cities', [])}

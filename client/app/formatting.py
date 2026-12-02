@@ -119,3 +119,10 @@ def weather_details(data, zone=None):
              source_text({'name': data.get('source') or 'неизвестен',
                           'fetched_at': data.get('fetched_at'), 'stale': data.get('stale')}, zone)]
     return '\n'.join(lines)
+
+
+
+def pagination_text(page, pages):
+    if pages <= 0:
+        return 'Нет страниц'
+    return f'Страница {page} из {pages}'
