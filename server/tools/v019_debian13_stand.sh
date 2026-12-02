@@ -6,6 +6,21 @@ umask 077
 
 if [[ ${1:-} == --network ]]; then
   shift
+  REPO=$1 WORK=$2 B=$3 PY=$4
+  BASE=${WORK%/check}; VENV=${PY%/bin/python}
+  # Сначала открываем только два допустимых дерева, затем скрываем домашний
+  # каталог и системные Unix-сокеты в отдельном mount namespace.
+  exec 3<"$BASE" 4<"$VENV"
+  mount --make-rprivate /
+  mount -t tmpfs -o "uid=$(id -u),gid=$(id -g),mode=700" tmpfs "$HOME"
+  mkdir -p "$BASE" "$VENV"
+  mount -c --bind "/proc/$$/fd/3" "$BASE"
+  mount -c --bind "/proc/$$/fd/4" "$VENV"
+  mount -o remount,bind,ro "$VENV"
+  exec 3<&- 4<&-
+  mount -t tmpfs -o "uid=$(id -u),gid=$(id -g),mode=700" tmpfs /tmp
+  mount -t tmpfs -o "uid=$(id -u),gid=$(id -g),mode=700" tmpfs /run
+  cd "$REPO"
   ip link set dev lo up
   exec setpriv --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /bin/bash "$0" --inside "$@"
 fi
@@ -52,6 +67,8 @@ from pathlib import Path
 assert os.getuid() != 0 and os.geteuid() != 0
 caps = [x.split(':',1)[1].strip() for x in Path('/proc/self/status').read_text().splitlines() if x.startswith('Cap')]
 assert caps and all(int(x,16)==0 for x in caps)
+assert not Path('/run/postgresql').exists()
+assert ' - tmpfs ' in next(x for x in Path('/proc/self/mountinfo').read_text().splitlines() if x.split()[4] == '/run')
 assert {x.split(':',1)[0].strip() for x in Path('/proc/net/dev').read_text().splitlines()[2:] if ':' in x} == {'lo'}
 with socket.socket() as server:
     server.bind(('127.0.0.1',0)); server.listen()
@@ -138,9 +155,12 @@ report() {
       state=NOT_RUN; code=-; [[ ! -f $WORK/status/$name ]] || read -r state code <"$WORK/status/$name"
       printf '%s=%s CODE=%s\n' "$name" "$state" "$code"
     done
+    local first_missing=1 migration_state=NOT_RUN
+    [[ ! -f $WORK/status/migration ]] || read -r migration_state _ <"$WORK/status/migration"
     for name in clean_verify v018_synthetic_events upgrade_data_acl_null repeat_up guard_atomic down_up_verify; do
       if [[ -f $WORK/logs/migration.log ]] && grep -Fxq "V019_STEP=$name PASS" "$WORK/logs/migration.log"; then echo "v019_$name=PASS"
-      else echo "v019_$name=NOT_RUN_OR_FAIL (см. migration)"; fi
+      elif [[ $migration_state == FAIL && $first_missing == 1 ]]; then echo "v019_$name=FAIL"; first_missing=0
+      else echo "v019_$name=NOT_RUN"; fi
     done
     [[ ! -f $WORK/status/pytest-counts ]] || cat "$WORK/status/pytest-counts"
     echo 'FULL_PYTEST=NOT_RUN (не требуется)'
@@ -158,8 +178,8 @@ if [[ $MODE == debian13 ]]; then
   . /etc/os-release
   if [[ ${ID:-} != debian || ${VERSION_ID:-} != 13 || $(git -C "$REPO" remote get-url origin) != 'git@github.com:arturmorohin/afisha11.git' ]]; then mark preconditions FAIL 1; exit 1; fi
 fi
-for cmd in unshare ip setpriv git realpath locale sha256sum; do command -v "$cmd" >/dev/null || { mark preconditions FAIL 1; exit 1; }; done
-for cmd in postgres initdb pg_ctl psql; do [[ -x $B/$cmd ]] || { mark preconditions FAIL 1; exit 1; }; done
+for cmd in unshare ip setpriv mount git realpath locale sha256sum; do command -v "$cmd" >/dev/null || { mark preconditions FAIL 1; exit 1; }; done
+for cmd in postgres initdb pg_ctl psql pg_dump; do [[ -x $B/$cmd ]] || { mark preconditions FAIL 1; exit 1; }; done
 if ! "$PY" - "$MODE" "$REPO/server/requirements.txt" "$REPO/server/requirements-dev.txt" >"$WORK/logs/preconditions.log" 2>&1 <<'PY'
 import importlib.metadata as m, pathlib, re, sys
 mode=sys.argv[1]
@@ -184,6 +204,6 @@ printf 'PYTHON=%s\nPOSTGRES=%s\n' "$("$PY" --version 2>&1)" "$VERSION" >"$WORK/s
 mark preconditions PASS 0
 rc=0
 env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" PATH=/usr/bin:/bin LANG=C.UTF-8 \
-  unshare --user --map-current-user --net --keep-caps /bin/bash "$0" --network "$REPO" "$WORK" "$B" "$PY" "$EXPECTED_NUM" || rc=$?
+  unshare --user --map-current-user --mount --net --keep-caps /bin/bash "$0" --network "$REPO" "$WORK" "$B" "$PY" "$EXPECTED_NUM" || rc=$?
 if [[ ! -f $WORK/status/network ]]; then mark network FAIL "$rc"; fi
 exit "$rc"
