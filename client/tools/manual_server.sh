@@ -23,6 +23,7 @@ if [[ ${1:-} == --inside ]]; then
   shift; REPO=$1 WORK=$2 B=$3 PY=$4 EXPECTED_NUM=$5 HEAD=$6 MODE=$7
   export PGHOST="$WORK/socket" PGPORT=55449 PGUSER="$(id -un)" TMPDIR="$WORK/tmp" PATH="$B:/usr/bin:/bin"
   DATA="$WORK/data"; RUNNING=0; SERVER_PID=; STAGE=ISOLATION; READY=NOT_RUN
+  printf '%s\n' "$$" >"$WORK/runner.pid"
   cleanup() {
     local rc=$? safe=1 result=FAIL; trap - EXIT INT TERM HUP
     if [[ -n $SERVER_PID ]]; then
@@ -36,7 +37,7 @@ if [[ ${1:-} == --inside ]]; then
       elif [[ -s "$DATA/postmaster.pid" ]]; then safe=0; fi
     fi
     if ((safe)) && [[ ! -e "$DATA/postmaster.pid" ]]; then
-      rm -rf -- "$DATA" "$WORK/tmp" "$WORK/app-data" "$WORK/app-logs" "$WORK/tls.key" || safe=0
+      rm -rf -- "$DATA" "$WORK/tmp" "$WORK/app-data" "$WORK/app-logs" "$WORK/tls.key" "$WORK/runner.pid" "$WORK/app.sock" || safe=0
     else safe=0; fi
     if ((safe)) && [[ $rc == 0 && $READY == PASS ]]; then result=PASS; else rc=1; fi
     {
@@ -142,5 +143,27 @@ for binary in postgres initdb pg_ctl psql; do [[ -x $B/$binary ]]; done
 "$PY" -m pip check > /dev/null
 mkdir -m 700 "$BASE/run" "$BASE/run/socket" "$BASE/run/tmp" "$BASE/run/logs"
 WORK="$BASE/run"
-exec env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" PATH=/usr/bin:/bin LANG=C.UTF-8 \
-  unshare --user --map-current-user --mount --net --keep-caps /bin/bash "$0" --namespace "$REPO" "$WORK" "$B" "$PY" "$EXPECTED_NUM" "$HEAD" "$MODE"
+# unshare при отображении UID создаёт дочерний процесс: сигнал оболочке
+# нужно явно доставить внутреннему runner, иначе БД останется работающей.
+stop_requested=0
+stop_runner() {
+  stop_requested=1
+  if [[ -s $WORK/runner.pid ]]; then
+    local pid; read -r pid <"$WORK/runner.pid"
+    [[ $pid =~ ^[0-9]+$ ]] && kill -TERM "$pid" 2>/dev/null || :
+  fi
+}
+trap stop_runner INT TERM HUP
+env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" PATH=/usr/bin:/bin LANG=C.UTF-8 \
+  unshare --user --map-current-user --mount --net --keep-caps /bin/bash "$0" --namespace "$REPO" "$WORK" "$B" "$PY" "$EXPECTED_NUM" "$HEAD" "$MODE" & child=$!
+# Если сигнал пришёл во время запуска, дождаться pid и доставить его один раз.
+while kill -0 "$child" 2>/dev/null && [[ ! -s $WORK/runner.pid && ! -e $BASE/REPORT.txt ]]; do
+  if ((stop_requested)); then kill -TERM "$child" 2>/dev/null || :; break; fi
+  sleep .1
+done
+if ((stop_requested)); then stop_runner; fi
+rc=0
+wait "$child" || rc=$?
+# wait может прерваться trap-сигналом до окончания уборки.
+if ((stop_requested)) && kill -0 "$child" 2>/dev/null; then rc=0; wait "$child" || rc=$?; fi
+exit "$rc"
