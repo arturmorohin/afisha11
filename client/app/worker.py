@@ -38,17 +38,20 @@ class Task(QRunnable):
 
 class Delivery(QObject):
     """Приёмник создаётся в GUI-потоке; Qt доставляет сигналы через очередь."""
-    def __init__(self, success, failure, finished):
+    def __init__(self, success, failure, finished, cancelled):
         super().__init__()
         self.success, self.failure, self.finished = success, failure, finished
+        self.cancelled = cancelled
 
     @Slot(object)
     def deliver_result(self, result):
-        self.success(result)
+        if not self.cancelled.is_set():
+            self.success(result)
 
     @Slot(object)
     def deliver_error(self, error):
-        self.failure(error)
+        if not self.cancelled.is_set():
+            self.failure(error)
 
     @Slot()
     def deliver_finished(self):
@@ -58,7 +61,7 @@ class Delivery(QObject):
 
 def start(call, success, failure, finished=None):
     task = Task(call)
-    task.delivery = Delivery(success, failure, finished)
+    task.delivery = Delivery(success, failure, finished, task.cancelled)
     task.signals.result.connect(task.delivery.deliver_result)
     task.signals.error.connect(task.delivery.deliver_error)
     task.signals.finished.connect(task.delivery.deliver_finished)

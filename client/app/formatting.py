@@ -23,11 +23,16 @@ def moment(value, zone=None):
 
 def price(low, high):
     try:
-        if low is None:
+        lo = Decimal(str(low)) if low is not None else None
+        hi = Decimal(str(high)) if high is not None else None
+        if any(not x.is_finite() or x < 0 for x in (lo, hi) if x is not None):
             return 'Цена не указана'
-        lo = Decimal(str(low))
-        if high is not None and Decimal(str(high)) != lo:
-            return f'{lo:.2f}–{Decimal(str(high)):.2f} ₽'
+        if lo is None:
+            return f'До {hi:.2f} ₽' if hi is not None else 'Цена не указана'
+        if hi is not None and hi < lo:
+            return 'Цена не указана'
+        if hi is not None and hi != lo:
+            return f'{lo:.2f}–{hi:.2f} ₽'
         return f'{lo:.2f} ₽'
     except (InvalidOperation, ValueError):
         return 'Цена не указана'

@@ -148,3 +148,18 @@ def test_acceptance_mode_rejects_server_change(qtbot, tmp_path):
     win.server_input.setText('https://other.example.test')
     win.connect_server()
     assert 'адрес сервера менять нельзя' in win.notice.text()
+
+
+def test_cancelled_queued_delivery_never_updates_widgets(qtbot):
+    import threading
+    from client.app.worker import Delivery
+    cancelled = threading.Event()
+    called = []
+    delivery = Delivery(lambda value: called.append(('ok', value)),
+                        lambda value: called.append(('error', value)),
+                        lambda: called.append(('finished', None)), cancelled)
+    cancelled.set()
+    delivery.deliver_result('old result')
+    delivery.deliver_error('old error')
+    delivery.deliver_finished()
+    assert called == [('finished', None)]

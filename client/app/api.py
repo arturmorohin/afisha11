@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import threading
 from dataclasses import dataclass, field
@@ -106,9 +107,11 @@ class Vault:
 class ApiClient:
     def __init__(self, url, *, ca_bundle=True, vault=None, transport=requests):
         self.url = server_url(url)
-        self.verify = ca_bundle
-        if ca_bundle is False:
+        # requests treats any false-y verify argument as verify=False.
+        if ca_bundle is not True and (not isinstance(ca_bundle, (str, os.PathLike))
+                                      or not os.fspath(ca_bundle).strip()):
             raise ValueError('Проверку TLS отключать нельзя')
+        self.verify = ca_bundle
         self.vault = vault or Vault(self.url)
         self.transport = transport
         self.lock = threading.RLock()
@@ -191,6 +194,8 @@ class ApiClient:
     def login(self, login, password):
         with self.lock:
             data = self._send('POST', '/auth/login', payload={'login': login, 'password': password})
+            if not isinstance(data, dict):
+                raise Problem(title='Некорректный ответ', detail='Сервер вернул данные в неизвестном формате.')
             return data if data.get('two_factor_required') else self._accept(data)
 
     def verify_code(self, challenge, code):
@@ -232,7 +237,13 @@ class ApiClient:
             if method.upper() not in {'GET', 'HEAD', 'OPTIONS'}:
                 raise Problem(401, 'Сеанс обновлён', 'Действие автоматически не повторялось. Проверьте состояние и повторите вручную.',
                               code='manual_retry_required')
-            return self._send(method, path, payload=payload, params=params, token=self.tokens['access_token'])
+            try:
+                return self._send(method, path, payload=payload, params=params, token=self.tokens['access_token'])
+            except Problem as exc:
+                # A freshly refreshed token can itself be revoked before the retry.
+                if exc.status == 401:
+                    self.clear()
+                raise
 
     def clear(self):
         self.tokens = None

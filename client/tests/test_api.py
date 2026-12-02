@@ -193,3 +193,36 @@ def test_acceptance_vault_is_namespaced_and_addressed_only(monkeypatch):
     assert normal.save(pair()) and a.save(pair()) and b.save(pair())
     assert a.clear() and normal.load() == pair() and b.load() == pair() and a.load() is None
     with pytest.raises(ValueError): SystemVault(url, '../not-a-test-namespace')
+
+
+@pytest.mark.parametrize('value', [None, False, 0, '', '   '])
+def test_tls_cannot_be_disabled_by_falsy_verify_values(value):
+    with pytest.raises(ValueError):
+        ApiClient('https://example.test', ca_bundle=value, vault=Vault())
+
+
+def test_second_unauthorized_after_refresh_clears_revoked_session():
+    v = Vault(); v.value = pair()
+    transport = Transport([Reply(401, {}), Reply(200, pair('next-a', 'next-r')), Reply(401, {})])
+    api = ApiClient('https://example.test', vault=v, transport=transport)
+    api.tokens = pair()
+    with pytest.raises(Problem) as error:
+        api.request('GET', '/me', authenticated=True)
+    assert error.value.status == 401
+    assert api.tokens is None and v.value is None and len(transport.calls) == 3
+
+
+def test_invalid_login_response_is_a_safe_problem():
+    api = ApiClient('https://example.test', vault=Vault(), transport=Transport([Reply(200, None)]))
+    with pytest.raises(Problem) as error:
+        api.login('test', 'synthetic')
+    assert error.value.title == 'Некорректный ответ' and api.tokens is None
+
+
+@pytest.mark.parametrize('lower,upper,expected', [
+    (None, '10', 'До 10.00 ₽'), ('0', None, '0.00 ₽'),
+    ('NaN', None, 'Цена не указана'), ('-1', None, 'Цена не указана'),
+    ('20', '10', 'Цена не указана'), ('1', 'Infinity', 'Цена не указана'),
+])
+def test_price_handles_missing_and_invalid_values(lower, upper, expected):
+    assert price(lower, upper) == expected
