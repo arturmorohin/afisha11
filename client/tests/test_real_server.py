@@ -136,3 +136,28 @@ def test_real_event_related_resources(api):
     assert 'organizer' in event and 'reviews' in event and 'source' in event
     assert tickets['event_id'] == event_id and isinstance(tickets['items'], list)
     assert isinstance(reviews['items'], list) and reviews['page'] == 1
+
+
+
+def test_saved_catalog_filter_survives_login_and_is_private(api):
+    suffix = secrets.token_hex(4)
+    password = 'T' + secrets.token_hex(8) + 'a9'
+    login = 'f_' + suffix
+    api.register({'login': login, 'password': password, 'email': login + '@example.test', 'full_name': 'Тест Пользователь'})
+    payload = {'name': 'Концерты', 'screen': 'events', 'filter_params': {'q': 'концерт', 'price_max': '3000'}, 'is_default': False}
+    saved = api.request('POST', '/me/filters', payload=payload, authenticated=True)
+    assert saved['filter_params'] == payload['filter_params']
+    api.logout(); api.login(login, password)
+    found = api.request('GET', '/me/filters', params={'screen': 'events'}, authenticated=True)
+    assert any(x['id'] == saved['id'] and x['filter_params'] == payload['filter_params'] for x in found)
+    other = ApiClient(URL, ca_bundle=CA, vault=MemoryVault())
+    other_login = 'g_' + suffix
+    other.register({'login': other_login, 'password': password, 'email': other_login + '@example.test', 'full_name': 'Другой Пользователь'})
+    assert not any(x['id'] == saved['id'] for x in other.request('GET', '/me/filters', params={'screen': 'events'}, authenticated=True))
+    with pytest.raises(Problem) as denied:
+        other.request('DELETE', f"/me/filters/{saved['id']}", authenticated=True)
+    assert denied.value.status in (403, 404)
+    other.logout()
+    api.request('DELETE', f"/me/filters/{saved['id']}", authenticated=True)
+    assert not any(x['id'] == saved['id'] for x in api.request('GET', '/me/filters', params={'screen': 'events'}, authenticated=True))
+    api.logout()

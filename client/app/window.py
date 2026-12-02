@@ -8,7 +8,7 @@ from ux.prototype.app import theme
 from .api import ApiClient, Problem, Vault, server_url
 from .config import ConfigStore
 from .operations import Operations
-from .formatting import moment, price, source_text
+from .formatting import moment, price, event_detail, ticket_details, review_details
 from .validation import password_error, register_errors
 from .worker import start
 
@@ -53,6 +53,9 @@ class Window(QMainWindow):
         self.tasks = set()
         self.catalog_task = None
         self.detail_task = None
+        self.related_task = None
+        self.saved_filters_task = None
+        self.current_event_id = None
         self.dictionaries = {}
         self.page = 1
         self.pages = 1
@@ -150,6 +153,8 @@ class Window(QMainWindow):
             self.tasks.discard(task)
             if self.catalog_task is task: self.catalog_task = None
             if self.detail_task is task: self.detail_task = None
+            if self.related_task is task: self.related_task = None
+            if self.saved_filters_task is task: self.saved_filters_task = None
         def ok(value):
             if not self.operations.complete(ticket): return
             self.notice.clear()
@@ -158,8 +163,7 @@ class Window(QMainWindow):
             if not self.operations.complete(ticket): return
             self.show_problem(problem)
             if had_session and problem.status == 401 and self.api and not self.api.tokens:
-                self.identity.setText('Гость'); self.login_button.show(); self.logout_button.hide()
-                self.restricted = ''
+                self.clear_session_ui()
                 self.show_page(self.login_page)
             if failure: failure(problem)
         task = start(action, ok, err, done)
@@ -251,6 +255,8 @@ class Window(QMainWindow):
         def errors(problem):
             self.login_name_error.setText(problem.fields.get('login', ''))
             self.login_password_error.setText(problem.fields.get('password', ''))
+            if problem.fields.get('login'): self.login_name.setFocus()
+            elif problem.fields.get('password'): self.login_password.setFocus()
         self.run_async(lambda: self.api.login(login, password), self.login_result, failure=errors, message='Выполняется вход…', exclusive=True)
 
     def login_result(self, data):
@@ -339,6 +345,8 @@ class Window(QMainWindow):
         def field_errors(problem):
             self.current_password_error.setText(problem.fields.get('current_password', ''))
             self.new_password_error.setText(problem.fields.get('new_password', ''))
+            if problem.fields.get('current_password'): self.current_password.setFocus()
+            elif problem.fields.get('new_password'): self.new_password.setFocus()
         def done(_):
             self.current_password.clear(); self.new_password.clear()
             if self.pending_setup:
@@ -353,10 +361,13 @@ class Window(QMainWindow):
         self.setup_secret = label(''); l.addWidget(self.setup_secret)
         self.setup_code = edit('setup_code'); self.setup_code.setMaxLength(6); l.addWidget(self.setup_code)
         self.setup_code_error = label('', 'error'); l.addWidget(self.setup_code_error)
-        l.addWidget(button('Включить двухфакторную проверку', self.enable_setup)); l.addStretch(); return w
+        l.addWidget(button('Включить двухфакторную проверку', self.enable_setup))
+        l.addWidget(button('Получить новый секрет', self.begin_setup, 'secondary'))
+        l.addStretch(); return w
 
     def begin_setup(self):
-        self.show_page(self.setup_page)
+        if not self.show_page(self.setup_page): return
+        self.setup_secret.clear(); self.setup_code.clear()
         self.run_async(lambda: self.api.request('POST', '/me/2fa/setup', authenticated=True),
                        lambda result: self.setup_secret.setText('Секрет: ' + result['secret']), exclusive=True)
 
@@ -369,13 +380,16 @@ class Window(QMainWindow):
         self.run_async(lambda: self.api.request('POST', '/me/2fa/enable', payload={'code': code}, authenticated=True), done,
                        failure=lambda problem: self.setup_code_error.setText(problem.fields.get('code', '')), exclusive=True)
 
+    def clear_session_ui(self):
+        self.identity.setText('Гость'); self.logout_button.hide(); self.login_button.show(); self.restricted = ''
+        self.challenge = ''; self.pending_setup = False
+        self.code_input.clear(); self.setup_code.clear(); self.setup_secret.clear()
+        self.current_password.clear(); self.new_password.clear()
+        self.saved_filters.clear(); self.saved_filters.addItem('Мои фильтры', None)
+
     def logout(self):
         def finish(_=None):
-            self.identity.setText('Гость'); self.logout_button.hide(); self.login_button.show(); self.restricted = ''
-            self.challenge = ''; self.pending_setup = False
-            self.code_input.clear(); self.setup_code.clear(); self.setup_secret.clear()
-            self.current_password.clear(); self.new_password.clear()
-            self.show_catalog()
+            self.clear_session_ui(); self.show_catalog()
         def failed(problem):
             finish()
             message = 'Локальный выход выполнен, но серверный сеанс не подтверждён как завершённый. Проверьте сеть и завершите сеанс в профиле.'
@@ -400,6 +414,13 @@ class Window(QMainWindow):
         self.sort = QComboBox()
         for title, value in [('По дате','start_at'),('По названию','title'),('По цене','price_min'),('По рейтингу','-rating_avg')]: self.sort.addItem(title,value)
         row.addWidget(label('Сортировка')); row.addWidget(self.sort); l.addLayout(row)
+        saved = QHBoxLayout(); self.saved_name = edit('saved_filter_name')
+        self.saved_name.setPlaceholderText('Название фильтра'); self.saved_name.setMaxLength(80)
+        self.saved_filters = QComboBox(); self.saved_filters.setAccessibleName('Сохранённые фильтры')
+        self.saved_filters.addItem('Мои фильтры', None)
+        saved.addWidget(self.saved_name); saved.addWidget(button('Сохранить фильтр', self.save_filter, 'secondary'))
+        saved.addWidget(self.saved_filters); saved.addWidget(button('Применить', self.apply_filter, 'secondary'))
+        saved.addWidget(button('Удалить фильтр', self.delete_filter, 'secondary')); l.addLayout(saved)
         self.search.returnPressed.connect(lambda: self.load_events(1))
         self.result_info = label('', 'muted'); l.addWidget(self.result_info)
         scroll = QScrollArea(); scroll.setWidgetResizable(True); self.results = QWidget(); self.result_layout = QVBoxLayout(self.results)
@@ -419,6 +440,7 @@ class Window(QMainWindow):
             self.run_async(lambda: self.api.request('GET','/dictionaries'), self.set_dictionaries)
         else:
             self.load_events(1)
+            self.load_saved_filters()
 
     def set_dictionaries(self, data):
         self.dictionaries = data
@@ -426,6 +448,7 @@ class Window(QMainWindow):
             combo = self.filters[key]; combo.clear(); combo.addItem('Все', None)
             for item in data.get(name, []): combo.addItem(item['name'], item['id'])
         self.load_events(1)
+        self.load_saved_filters()
 
     def reset_filters(self):
         self.search.clear()
@@ -434,8 +457,8 @@ class Window(QMainWindow):
         self.has_tickets.setChecked(False)
         self.sort.setCurrentIndex(0); self.load_events(1)
 
-    def load_events(self, page):
-        if page < 1: return
+    def catalog_params(self, page):
+        if page < 1: return None
         from datetime import date
         from decimal import Decimal, InvalidOperation
         errors = {}
@@ -457,7 +480,9 @@ class Window(QMainWindow):
         if values['age_max'] and (not values['age_max'].isascii() or not values['age_max'].isdigit() or int(values['age_max']) > 21):
             errors['age_max'] = 'Возраст от 0 до 21'
         for key, error in self.filter_errors.items(): error.setText(errors.get(key, ''))
-        if errors: return
+        if errors:
+            next(self.filter_edits[key] for key in self.filter_edits if key in errors).setFocus()
+            return None
         params = {'page': page, 'page_size': 12, 'sort': self.sort.currentData()}
         if self.has_tickets.isChecked(): params['has_tickets'] = 'true'
         if self.search.text().strip(): params['q'] = self.search.text().strip()
@@ -465,12 +490,71 @@ class Window(QMainWindow):
             if combo.currentData() is not None: params[key] = combo.currentData()
         for key, field in self.filter_edits.items():
             if field.text().strip(): params[key] = field.text().strip()
+        return params
+
+    def load_events(self, page):
+        params = self.catalog_params(page)
+        if params is None: return
         if self.catalog_task: self.catalog_task.cancel()
         self.result_info.setText('Загрузка…')
         def failed(problem):
             self.result_info.setText('Не удалось загрузить каталог. Исправьте фильтр или повторите.')
             for key, error in self.filter_errors.items(): error.setText(problem.fields.get(key, ''))
         self.catalog_task = self.run_async(lambda: self.api.request('GET','/events',params=params), self.render_events, failure=failed)
+
+    def load_saved_filters(self):
+        if self.saved_filters_task: self.saved_filters_task.cancel()
+        self.saved_filters.clear(); self.saved_filters.addItem('Мои фильтры', None)
+        if not self.api or not self.api.tokens: return
+        def loaded(items):
+            for item in items:
+                if isinstance(item, dict) and item.get('id') is not None:
+                    self.saved_filters.addItem(str(item.get('name') or 'Без названия'), item)
+        self.saved_filters_task = self.run_async(
+            lambda: self.api.request('GET', '/me/filters', params={'screen': 'events'}, authenticated=True),
+            loaded, message='Загрузка сохранённых фильтров…')
+
+    def save_filter(self):
+        if not self.api or not self.api.tokens:
+            self.notice.setText('Для сохранения фильтра войдите в аккаунт.'); return
+        name = self.saved_name.text().strip()
+        if not name:
+            self.notice.setText('Введите название фильтра.'); self.saved_name.setFocus(); return
+        params = self.catalog_params(1)
+        if params is None: return
+        params.pop('page'); params.pop('page_size')
+        payload = {'name': name, 'screen': 'events', 'filter_params': params, 'is_default': False}
+        def saved(_):
+            self.saved_name.clear(); self.load_saved_filters()
+        self.run_async(lambda: self.api.request('POST', '/me/filters', payload=payload, authenticated=True),
+                       saved, message='Сохранение фильтра…', exclusive=True)
+
+    def apply_filter(self):
+        item = self.saved_filters.currentData()
+        if not isinstance(item, dict) or not isinstance(item.get('filter_params'), dict):
+            self.notice.setText('Выберите сохранённый фильтр.'); return
+        params = item['filter_params']
+        self.search.setText(str(params.get('q') or ''))
+        for key, combo in self.filters.items():
+            target = params.get(key)
+            index = next((i for i in range(combo.count()) if str(combo.itemData(i)) == str(target)), 0)
+            combo.setCurrentIndex(index)
+        for key, field in self.filter_edits.items():
+            value = params.get(key); field.setText('' if value is None else str(value))
+        self.has_tickets.setChecked(str(params.get('has_tickets', '')).lower() == 'true')
+        index = self.sort.findData(params.get('sort'))
+        self.sort.setCurrentIndex(max(0, index)); self.load_events(1)
+
+    def delete_filter(self):
+        item = self.saved_filters.currentData()
+        if not self.api or not self.api.tokens:
+            self.notice.setText('Для удаления фильтра войдите в аккаунт.'); return
+        if not isinstance(item, dict) or not isinstance(item.get('id'), int):
+            self.notice.setText('Выберите сохранённый фильтр.'); return
+        if QMessageBox.question(self, 'Удалить фильтр', 'Удалить выбранный сохранённый фильтр?') != QMessageBox.Yes:
+            return
+        self.run_async(lambda: self.api.request('DELETE', f"/me/filters/{item['id']}", authenticated=True),
+                       lambda _: self.load_saved_filters(), message='Удаление фильтра…', exclusive=True)
 
     def render_events(self, data):
         while self.result_layout.count():
@@ -489,40 +573,55 @@ class Window(QMainWindow):
     def create_detail(self):
         w = QWidget(); l = QVBoxLayout(w); l.addWidget(button('← К каталогу', lambda: self.show_page(self.catalog_page), 'ghost'))
         self.detail_title = label('', 'h1'); l.addWidget(self.detail_title)
-        self.detail_text = label(''); self.detail_text.setObjectName('event_detail')
-        scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(self.detail_text); l.addWidget(scroll, 1)
+        l.addWidget(button('Обновить мероприятие', lambda: self.open_event(self.current_event_id), 'secondary'))
+        scroll = QScrollArea(); scroll.setWidgetResizable(True)
+        content = QWidget(); details = QVBoxLayout(content)
+        self.detail_text = label(''); self.detail_text.setObjectName('event_detail'); details.addWidget(self.detail_text)
+        details.addWidget(label('Билеты', 'h2')); self.detail_tickets = label(''); details.addWidget(self.detail_tickets)
+        details.addWidget(label('Отзывы', 'h2')); self.detail_reviews = label(''); details.addWidget(self.detail_reviews)
+        details.addStretch(); scroll.setWidget(content); l.addWidget(scroll, 1)
         return w
 
     def open_event(self, event_id):
+        if event_id is None: return
         if self.detail_task: self.detail_task.cancel()
+        if self.related_task: self.related_task.cancel()
         if not self.show_page(self.detail_page): return
+        self.current_event_id = event_id
         self.detail_title.setText('Загрузка…'); self.detail_text.clear()
+        self.detail_tickets.setText('Загрузка…'); self.detail_reviews.setText('Загрузка…')
         self.detail_task = self.run_async(lambda: self.api.request('GET', f'/events/{event_id}'), self.render_detail,
                        failure=lambda _: self.detail_title.setText('Не удалось загрузить мероприятие'))
 
     def render_detail(self, data):
         zone = next((c.get('timezone') for c in self.dictionaries.get('cities', []) if c['id'] == data.get('city_id')), None)
         self.detail_title.setText(data.get('title') or 'Без названия')
-        venue = data.get('venue') or {}
-        details = [moment(data.get('start_at'), zone) + ' — ' + moment(data.get('end_at'), zone),
-                   (data.get('city_name') or 'Город не указан') + ' · ' + (venue.get('name') or data.get('venue_name') or 'Площадка не указана'),
-                   venue.get('address') or data.get('venue_address') or 'Адрес не указан',
-                   price(data.get('price_min'), data.get('price_max')),
-                   'Возраст: ' + (str(data['age_limit']) + '+' if data.get('age_limit') is not None else 'не указан'),
-                   'Категория: ' + str(data.get('category_name') or 'не указана'),
-                   'Организатор: ' + str((data.get('organizer') or {}).get('name') or (data.get('organizer') or {}).get('full_name') or 'не указан'),
-                   'Интересы: ' + (', '.join(str(i.get('name', '')) for i in data.get('interests', []) if isinstance(i, dict) and i.get('name')) or 'не указаны'),
-                   'Рейтинг: ' + (str(data['rating_avg']) if data.get('rating_avg') is not None else 'нет оценок'),
-                   'Доступно билетов: ' + (str(data['tickets_available']) if data.get('tickets_available') is not None else 'неизвестно'),
-                   'Статус: ' + str(data.get('status') or 'не указан'),
-                   data.get('description') or 'Описание не указано', source_text(data.get('source'), zone)]
-        self.detail_text.setText('\n\n'.join(details))
+        self.detail_text.setText(event_detail(data, zone))
+        event_id = data['id']
+        def related():
+            result = []
+            for suffix in ('ticket-types', 'reviews'):
+                try:
+                    result.append(self.api.request('GET', f'/events/{event_id}/{suffix}'))
+                except Problem as problem:
+                    result.append(problem)
+            return result
+        def loaded(results):
+            tickets, reviews = results
+            def unavailable(problem):
+                text = 'Не удалось загрузить. Обновите мероприятие.'
+                if problem.request_id: text += ' Номер запроса: ' + problem.request_id
+                return text
+            self.detail_tickets.setText(unavailable(tickets) if isinstance(tickets, Problem) else ticket_details(tickets))
+            self.detail_reviews.setText(unavailable(reviews) if isinstance(reviews, Problem) else review_details(reviews, zone))
+        self.related_task = self.run_async(related, loaded, message='Загрузка билетов и отзывов…')
 
     def focus_search(self):
         if self.api and not self.restricted and self.show_page(self.catalog_page): self.search.setFocus()
 
     def refresh_current(self):
         if self.stack.currentWidget() == self.catalog_page and self.api: self.load_events(self.page)
+        elif self.stack.currentWidget() == self.detail_page and self.api: self.open_event(self.current_event_id)
 
     def closeEvent(self, event):
         if not self.operations.close():

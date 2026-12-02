@@ -39,9 +39,66 @@ def price(low, high):
 
 
 def source_text(source, zone=None):
-    if not source:
-        return 'Источник: местное мероприятие'
+    if not isinstance(source, dict) or not source:
+        return 'Источник: не указан'
     state = {True: 'возможно устарело', False: 'данные обновлены', None: 'состояние неизвестно'}
     return ('Источник: ' + str(source.get('name') or source.get('code') or 'неизвестен') + '\n'
             + 'Получено: ' + moment(source.get('fetched_at'), zone) + '\n'
             + 'Актуальность: ' + state.get(source.get('stale'), 'состояние неизвестно'))
+
+
+
+def event_detail(data, zone=None):
+    """Только факты ответа: отсутствующие значения не подменяются вымышленными."""
+    venue = data.get('venue') if isinstance(data.get('venue'), dict) else {}
+    organizer = data.get('organizer') if isinstance(data.get('organizer'), dict) else {}
+    interests = data.get('interests') if isinstance(data.get('interests'), list) else []
+    names = [str(item['name']) for item in interests if isinstance(item, dict) and item.get('name')]
+    age = data.get('age_limit')
+    rating = data.get('rating_avg')
+    available = data.get('tickets_available')
+    lines = [moment(data.get('start_at'), zone) + ' — ' + moment(data.get('end_at'), zone),
+             (data.get('city_name') or 'Город не указан') + ' · ' + (venue.get('name') or data.get('venue_name') or 'Площадка не указана'),
+             venue.get('address') or data.get('venue_address') or 'Адрес не указан',
+             price(data.get('price_min'), data.get('price_max')),
+             'Возраст: ' + (str(age) + '+' if age is not None else 'не указан'),
+             'Категория: ' + str(data.get('category_name') or 'не указана'),
+             'Организатор: ' + str(organizer.get('name') or organizer.get('full_name') or 'не указан'),
+             'Интересы: ' + (', '.join(names) or 'не указаны'),
+             'Рейтинг: ' + (str(rating) if rating is not None else 'нет оценок'),
+             'Доступно билетов: ' + (str(available) if available is not None else 'неизвестно'),
+             'Статус: ' + str(data.get('status') or 'не указан'),
+             data.get('description') or 'Описание не указано', source_text(data.get('source'), zone)]
+    return '\n\n'.join(str(x) for x in lines)
+
+
+def ticket_details(data):
+    if not isinstance(data, dict) or not isinstance(data.get('items'), list):
+        return 'Сведения о билетах недоступны.'
+    if not data['items']:
+        return 'Информация о типах билетов отсутствует.'
+    lines = []
+    for item in data['items']:
+        if not isinstance(item, dict):
+            continue
+        quantity = item.get('quantity_available')
+        lines.append('{} · {} · Осталось: {} · {}'.format(
+            item.get('name') or 'Тип не указан', price(item.get('price'), None),
+            quantity if quantity is not None else 'неизвестно', item.get('sale_status') or 'статус неизвестен'))
+    return '\n'.join(lines) if lines else 'Сведения о билетах недоступны.'
+
+
+def review_details(data, zone=None):
+    if not isinstance(data, dict) or not isinstance(data.get('items'), list):
+        return 'Отзывы недоступны.'
+    if not data['items']:
+        return 'Пока нет опубликованных отзывов.'
+    lines = []
+    for item in data['items']:
+        if not isinstance(item, dict):
+            continue
+        rating = item.get('rating')
+        lines.append('{} · {}\n{}'.format(
+            (str(rating) + '/5') if rating is not None else 'Оценка не указана',
+            moment(item.get('created_at'), zone), item.get('comment') or item.get('text') or 'Без текста'))
+    return '\n\n'.join(lines) if lines else 'Отзывы недоступны.'

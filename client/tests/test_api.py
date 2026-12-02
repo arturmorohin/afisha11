@@ -226,3 +226,21 @@ def test_invalid_login_response_is_a_safe_problem():
 ])
 def test_price_handles_missing_and_invalid_values(lower, upper, expected):
     assert price(lower, upper) == expected
+
+
+def test_detail_and_related_data_use_explicit_missing_values():
+    from client.app.formatting import event_detail, ticket_details, review_details
+    data = {'city_name': 'Ухта', 'start_at': '2026-10-01T12:00:00Z', 'age_limit': 0,
+            'organizer': {'name': 'Организатор'}, 'interests': [{'name': 'Музыка'}],
+            'source': {'name': 'Источник', 'fetched_at': None, 'stale': True}}
+    detail = event_detail(data, 'Europe/Moscow')
+    for part in ('UTC+0300', 'Возраст: 0+', 'Организатор: Организатор', 'Интересы: Музыка',
+                 'возможно устарело', 'Получено: Неизвестно'):
+        assert part in detail
+    assert 'Источник: не указан' in event_detail({})
+    assert 'Нет оценок' not in event_detail({'rating_avg': 0})
+    assert 'Информация о типах билетов отсутствует' in ticket_details({'items': []})
+    ticket = {'items': [{'name': 'Стандарт', 'price': '100', 'quantity_available': 0, 'sale_status': 'sold_out'}]}
+    assert '100.00 ₽' in ticket_details(ticket) and 'Осталось: 0' in ticket_details(ticket)
+    assert 'Пока нет опубликованных отзывов' in review_details({'items': []})
+    assert 'Отзывы недоступны' in review_details(None)

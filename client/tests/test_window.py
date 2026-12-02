@@ -17,6 +17,10 @@ class Api:
         if path == '/events':
             return {'page': 1, 'pages': 1, 'total': 1, 'items': [{'id': 17, 'title': 'Тестовый концерт',
                 'start_at': '2026-12-15T14:00:00Z', 'city_id': 1, 'city_name': 'Город', 'price_min': '300.00'}]}
+        if path == '/events/17/ticket-types':
+            return {'event_id': 17, 'items': [{'name': 'Стандарт', 'price': '300', 'quantity_available': 3, 'sale_status': 'on_sale'}]}
+        if path == '/events/17/reviews':
+            return {'items': [], 'page': 1, 'pages': 0, 'total': 0}
         if path == '/events/17':
             return {'id': 17, 'title': 'Тестовый концерт', 'start_at': '2026-12-15T14:00:00Z',
                     'end_at': '2026-12-15T16:00:00Z', 'city_id': 1, 'city_name': 'Город',
@@ -48,6 +52,8 @@ def test_catalog_and_detail_components(qtbot, tmp_path):
     assert 'Источник: Поставщик' in win.detail_text.text()
     assert 'Получено: Неизвестно' in win.detail_text.text()
     assert 'состояние неизвестно' in win.detail_text.text()
+    qtbot.waitUntil(lambda: 'Стандарт' in win.detail_tickets.text(), timeout=5000)
+    assert '300.00 ₽' in win.detail_tickets.text() and 'Пока нет опубликованных отзывов' in win.detail_reviews.text()
 
 
 def test_repeated_login_and_close_during_mutation(qtbot, tmp_path):
@@ -245,3 +251,27 @@ def test_revoked_restore_continues_as_guest_without_discarding_catalog(qtbot, tm
     win.show(); win.server_input.setText('https://example.test'); win.connect_server()
     qtbot.waitUntil(lambda: win.result_info.text() == 'Найдено: 1', timeout=5000)
     assert win.identity.text() == 'Гость' and 'отозван' in win.storage_notice.text()
+
+
+def test_saved_filter_roundtrip_uses_api_and_preserves_inputs_on_error(qtbot, tmp_path, monkeypatch):
+    from client.app.config import ConfigStore
+    from PySide6.QtWidgets import QMessageBox
+    class FilterApi(Api):
+        tokens = {'access_token': 'token'}
+        def __init__(self): self.filters = []
+        def request(self, method, path, **kwargs):
+            if path == '/me/filters' and method == 'GET': return self.filters[:]
+            if path == '/me/filters' and method == 'POST':
+                self.filters.append({'id': 12, **kwargs['payload']}); return self.filters[-1]
+            if path == '/me/filters/12' and method == 'DELETE': self.filters.clear(); return None
+            return super().request(method, path, **kwargs)
+    win = Window(config_store=ConfigStore(tmp_path / 'client.json')); qtbot.addWidget(win)
+    api = FilterApi(); win.api = api; win.dictionaries = {'cities': []}; win.show(); win.show_page(win.catalog_page)
+    win.search.setText('концерт'); win.filter_edits['price_max'].setText('3000'); win.saved_name.setText('Концерты')
+    win.save_filter(); qtbot.waitUntil(lambda: win.saved_filters.count() == 2, timeout=5000)
+    assert api.filters[0]['filter_params']['price_max'] == '3000'
+    win.search.clear(); win.filter_edits['price_max'].clear(); win.saved_filters.setCurrentIndex(1); win.apply_filter()
+    assert win.search.text() == 'концерт' and win.filter_edits['price_max'].text() == '3000'
+    monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.Yes)
+    win.delete_filter(); qtbot.waitUntil(lambda: win.saved_filters.count() == 1, timeout=5000)
+    assert not api.filters
