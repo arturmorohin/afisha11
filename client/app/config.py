@@ -18,13 +18,24 @@ def default_config_path():
     return root / 'afisha11' / 'client.json'
 
 
+def _redirects_path(path):
+    """Отказ симлинкам и Windows reparse points (в том числе junction)."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, 'st_file_attributes', 0) & getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x400)
+    )
+
+
 class ConfigStore:
     def __init__(self, path=None):
         self.path = Path(path) if path is not None else default_config_path()
 
     def load(self):
         try:
-            if self.path.is_symlink() or self.path.parent.is_symlink():
+            if _redirects_path(self.path) or _redirects_path(self.path.parent):
                 return ''
             info = self.path.stat()
             parent = self.path.parent.stat()
@@ -43,10 +54,10 @@ class ConfigStore:
 
     def save(self, url):
         normalized = server_url(url)
-        if self.path.is_symlink():
+        if _redirects_path(self.path):
             raise OSError('Ссылка вместо файла настроек')
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if self.path.parent.is_symlink():
+        if _redirects_path(self.path.parent):
             raise OSError('Ссылка вместо каталога настроек')
         if os.name != 'nt' and (self.path.parent.stat().st_uid != os.getuid() or stat.S_IMODE(self.path.parent.stat().st_mode) & 0o077):
             raise OSError('Небезопасные права каталога настроек')
@@ -57,7 +68,7 @@ class ConfigStore:
             with os.fdopen(fd, 'w', encoding='utf8') as f:
                 json.dump({'server_url': normalized}, f, ensure_ascii=False)
                 f.write('\n')
-            if self.path.is_symlink():
+            if _redirects_path(self.path):
                 raise OSError('Ссылка вместо файла настроек')
             os.replace(temporary, self.path)
         finally:

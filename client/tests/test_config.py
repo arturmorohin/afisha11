@@ -3,6 +3,7 @@ import os
 import stat
 import pytest
 from client.app.config import ConfigStore
+from pathlib import Path
 
 
 def test_only_valid_server_url_is_saved(tmp_path):
@@ -33,7 +34,9 @@ def test_config_rejects_symlink(tmp_path):
     store = ConfigStore(tmp_path / 'client.json')
     other = tmp_path / 'other'; other.write_text('original')
     try: store.path.symlink_to(other)
-    except (OSError, NotImplementedError): pytest.skip('нет возможности создать символическую ссылку')
+    except (OSError, NotImplementedError):
+        if os.name == 'nt': pytest.skip('Windows: символьная ссылка недоступна без дополнительных прав')
+        raise
     assert store.load() == ''
     with pytest.raises(OSError): store.save('https://example.test')
     assert other.read_text() == 'original'
@@ -49,3 +52,34 @@ def test_insecure_permissions_do_not_restore(tmp_path):
     store.path.parent.chmod(0o777)
     assert store.load() == ''
     with pytest.raises(OSError): store.save('https://example.test')
+
+
+def test_reparse_attribute_rejected_without_following(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from client.app.config import _redirects_path
+    fake = tmp_path / 'fake'
+    monkeypatch.setattr(type(fake), 'lstat', lambda self: SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0x400))
+    assert _redirects_path(fake)
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows junction проверяется только на Windows')
+def test_windows_config_rejects_junction(tmp_path):
+    import subprocess
+    target = tmp_path / 'actual'; target.mkdir()
+    existing = target / 'client.json'; existing.write_text('original', encoding='utf8')
+    junction = tmp_path / 'junction'
+    # cmd.exe имеет собственный синтаксис; запрещаем метасимволы вместо
+    # подстановки непроверенного пути в командную строку.
+    for path in (junction, target):
+        assert not any(c in str(path) for c in '"&|<>^%!\r\n'), 'Небезопасный временный путь'
+    cmd = str(Path(os.environ['SystemRoot']) / 'System32' / 'cmd.exe')
+    result = subprocess.run([cmd, '/d', '/s', '/c', f'mklink /J "{junction}" "{target}"'],
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, 'Не удалось создать тестовый NTFS junction; не повышайте привилегии автоматически'
+    try:
+        store = ConfigStore(junction / 'client.json')
+        assert store.load() == ''
+        with pytest.raises(OSError): store.save('https://example.test')
+        assert existing.read_text(encoding='utf8') == 'original'
+    finally:
+        os.rmdir(junction)
