@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-f]{40}$')][string]$ExpectedHead,
     [Parameter(Mandatory=$true)][ValidatePattern('^serv@[A-Za-z0-9._-]+$')][string]$Vm,
     [Parameter(Mandatory=$true)][ValidatePattern('^/home/serv/a11ui\.[A-Za-z0-9]{8}$')][string]$Base
