@@ -89,3 +89,24 @@ def test_windows_symlink_skip_requires_actual_passing_junction(tmp_path):
     assert not summarize(c, path, True)['acceptable']
     suite.remove(junction); ET.ElementTree(root).write(path, encoding='utf-8')
     assert not summarize(counts(), path, True)['acceptable']
+
+
+def test_junction_failure_does_not_authorize_symlink_skip(tmp_path):
+    import xml.etree.ElementTree as ET
+    from client.tools.junit_report import WINDOWS_SYMLINK_SKIP
+    root = ET.Element('testsuites'); suite = ET.SubElement(root, 'testsuite')
+    sym = ET.SubElement(suite, 'testcase', classname='client.tests.test_config', name='test_config_rejects_symlink')
+    ET.SubElement(sym, 'skipped', message=WINDOWS_SYMLINK_SKIP[1])
+    junction = ET.SubElement(suite, 'testcase', classname='client.tests.test_config', name='test_windows_config_rejects_junction')
+    ET.SubElement(junction, 'failure', message='failed')
+    path = tmp_path / 'j.xml'; ET.ElementTree(root).write(path, encoding='utf-8')
+    result = summarize(counts(collected=2, passed=0, failed=1, skipped=1, exit_code=1), path, True)
+    assert not result['acceptable'] and not result['skips'][0]['allowed']
+
+
+def test_component_with_no_symlink_skip_does_not_require_junction(tmp_path):
+    import xml.etree.ElementTree as ET
+    root = ET.Element('testsuites'); suite = ET.SubElement(root, 'testsuite')
+    ET.SubElement(suite, 'testcase', classname='client.tests.test_window', name='test_window')
+    path = tmp_path / 'j.xml'; ET.ElementTree(root).write(path, encoding='utf-8')
+    assert summarize(counts(collected=1, passed=1, skipped=0), path, True)['acceptable']

@@ -64,3 +64,19 @@ def test_snapshot_validation_is_fail_closed():
     with pytest.raises(ValueError): evaluate(s)
     s = snapshot(); s['aces'][0]['mask'] = -1
     with pytest.raises(ValueError): evaluate(s)
+
+
+def test_cli_keeps_read_only_diagnostic_on_rejection(tmp_path):
+    import json
+    import subprocess
+    import sys
+    data = snapshot(owner=OTHER, aces=[ace(EVERYONE, 0x40000, inherited=True)])
+    source = tmp_path / 'input.json'; result = tmp_path / 'output.json'
+    source.write_text(json.dumps(data), encoding='utf8')
+    run = subprocess.run([sys.executable, '-m', 'client.tools.acl_policy', str(source), str(result)],
+                         capture_output=True, text=True, timeout=10)
+    assert run.returncode == 1
+    actual = json.loads(result.read_text(encoding='utf8'))
+    assert actual['owner_sid'] == OTHER and actual['current_sid'] == USER and actual['elevated'] is False
+    assert not actual['acceptable'] and 'UNTRUSTED_OWNER' in actual['issues']
+    assert actual['untrusted_change_rights_aces'][0]['sid'] == EVERYONE
