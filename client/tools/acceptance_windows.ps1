@@ -19,8 +19,10 @@ $reportDir = [IO.Path]::GetFullPath((Split-Path -Parent $ReportPath))
 if ([IO.Path]::GetDirectoryName($reportDir) -ine $baseLocal -or [IO.Path]::GetFileName($reportDir) -cnotmatch '^afisha11-gui-report-[0-9a-f]{32}$' -or
     [IO.Path]::GetFileName($ReportPath) -cne 'gui.json') { throw 'REPORT_PATH_MUST_BE_NEW_PRIVATE_LOCALAPPDATA_DIRECTORY' }
 New-ProtectedDirectory $reportDir
+Assert-VenvPathAcl $reportDir $false
 $work = Join-Path $baseLocal ('afisha11-gui-' + [guid]::NewGuid().ToString('N'))
 New-ProtectedDirectory $work
+Assert-VenvPathAcl $work $false
 $report = [ordered]@{ kind='gui'; expected_head=$ExpectedHead; server_head='NOT_RUN'; run_id='NOT_RUN'; test_url='NOT_RUN'; retained_work='NOT_RUN'; local_unit=$null; local_component_qt=$null; local_acl='NOT_RUN'; api='NOT_RUN'; gui_acl='NOT_RUN'; acl_diagnostics=@(); manual_gui='NOT_RUN'; registration='NOT_RUN'; password_change='NOT_RUN'; totp='NOT_RUN'; screenshots='NOT_RUN'; system_keyring='NOT_RUN'; client_cleanup='NOT_RUN'; server_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
 $stage='REVISION'; $ssh=$null; $url=$null; $namespace=$null; $serverSeen=$false; $vaultResult='NOT_RUN'; $oldAcl=$env:AFISHA_ACL_TEST_CONFIG
 try {

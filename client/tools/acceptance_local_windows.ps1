@@ -15,6 +15,7 @@ $reportDir = [IO.Path]::GetFullPath((Split-Path -Parent $ReportPath))
 if ([IO.Path]::GetDirectoryName($reportDir) -ine $base -or [IO.Path]::GetFileName($reportDir) -cnotmatch '^afisha11-report-[0-9a-f]{32}$' -or
     [IO.Path]::GetFileName($ReportPath) -cne 'local.json') { throw 'REPORT_PATH_MUST_BE_NEW_PRIVATE_LOCALAPPDATA_DIRECTORY' }
 New-ProtectedDirectory $reportDir
+Assert-VenvPathAcl $reportDir $false
 $work = Join-Path $base ('afisha11-local-' + [guid]::NewGuid().ToString('N'))
 $workCreated = $false
 $report = [ordered]@{ kind='local'; head=$ExpectedHead; python=$VenvPython; unit=$null; component_qt=$null; venv_acl='NOT_RUN'; windows_acl='NOT_RUN'; acl_diagnostics=@(); symlink_capability='NOT_RUN'; local_cleanup='NOT_RUN'; overall='INCOMPLETE'; failed_stage='NOT_RUN'; stop_reason='NOT_RUN' }
@@ -50,7 +51,7 @@ function Run-Test([string]$Name, [string[]]$Tests, [bool]$Qt) {
     return [pscustomobject]$result
 }
 try {
-    $stage = 'WORK_DIRECTORY'; New-ProtectedDirectory $work; $workCreated = $true
+    $stage = 'WORK_DIRECTORY'; New-ProtectedDirectory $work; $workCreated = $true; Assert-VenvPathAcl $work $false
     $stage = 'REVISION'
     foreach ($tool in @('git')) { if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "MISSING_$tool" } }
     Test-Revision $Repo $ExpectedHead
